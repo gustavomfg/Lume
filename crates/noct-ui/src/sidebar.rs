@@ -42,6 +42,8 @@ pub struct Shared {
     pub suggestions_requests: RwSignal<u64>,
     /// Counts the times the suggestions may have changed; Sugestões and the lamp read them again each time.
     pub suggestions_version: RwSignal<u64>,
+    /// The agent whose editor Ajustes opens next, from the chip over the composer: `review`, `build` or `docs`.
+    pub agent_edit: RwSignal<Option<&'static str>>,
 }
 
 impl Shared {

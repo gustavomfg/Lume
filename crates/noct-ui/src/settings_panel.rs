@@ -85,7 +85,7 @@ pub fn settings_panel(
 
             {provider_panel::model_group(shared)}
             {provider_panel::permissions_group(shared)}
-            {agents_panel::agents_group()}
+            {agents_panel::agents_group(shared)}
 
             <div class="group">
                 <div class="group__title">"Aparência"</div>

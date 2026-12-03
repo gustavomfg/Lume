@@ -66,6 +66,7 @@ pub fn App() -> impl IntoView {
         docs_requests: RwSignal::new(0),
         suggestions_requests: RwSignal::new(0),
         suggestions_version: RwSignal::new(0),
+        agent_edit: RwSignal::new(None),
     };
     let settings_open = shared.settings_open;
 

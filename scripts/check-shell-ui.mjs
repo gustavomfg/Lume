@@ -364,8 +364,8 @@ function installMock(config) {
   // The agents of the modes, as the shell starts them. The texts are the shell's defaults (noct_core::agents).
   const AGENT_DEFAULTS = {
     review: 'Você responde perguntas sobre o projeto. Use o contexto abaixo e diga quando ele não bastar.',
-    build: 'Você gera a alteração de uma sugestão aceita no projeto.',
-    docs: 'Você gera a alteração de uma sugestão aceita no projeto.',
+    build: 'Você ajuda a construir o projeto. Explique o que mudar e, quando for o caso, proponha alterações pequenas, uma por arquivo, que a pessoa aprova uma a uma.',
+    docs: 'Você ajuda a documentar o projeto. Explique o que escrever e, quando for o caso, proponha o texto novo de arquivos Markdown, que a pessoa aprova uma a uma.',
   }
   const AGENT_NAMES = { review: 'Revisão', build: 'Construção', docs: 'Documentação' }
   const agentsState = ['review', 'build', 'docs'].map((mode) => ({ mode, name: AGENT_NAMES[mode], instruction: AGENT_DEFAULTS[mode], model: null }))
@@ -573,20 +573,27 @@ async function agentsFlow(page, check) {
   await review.waitFor({ timeout: 8000 })
   const listed = await agents.getByTestId(/^agent-(review|build|docs)$/).count()
   check(listed === 3, 'the three agents are listed in Ajustes')
-  await review.locator('textarea').fill('Responda em tópicos.')
-  await review.getByRole('button', { name: 'Salvar', exact: true }).click()
-  await review.getByText('Agente salvo.', { exact: true }).waitFor({ timeout: 8000 })
+  check((await agents.locator('textarea').count()) === 0, 'no form is open until "Editar" is pressed')
+  check((await review.textContent())?.includes('Só lê') && (await review.textContent())?.includes('Padrão do projeto'), 'a row shows the seal of its mode and the project model')
+  check((await agents.getByRole('button', { name: 'Novo agente', exact: true }).isDisabled()), '"Novo agente" is there and off')
+  await review.getByRole('button', { name: 'Editar', exact: true }).click()
+  const editor = agents.getByTestId('agent-editor')
+  await editor.waitFor({ timeout: 8000 })
+  check((await editor.textContent())?.includes('/ 4 KiB'), 'the instruction counts its size against 4 KiB')
+  await editor.locator('textarea').fill('Responda em tópicos.')
+  await editor.getByRole('button', { name: 'Salvar', exact: true }).click()
+  await editor.getByText('Agente salvo', { exact: true }).waitFor({ timeout: 8000 })
   const saves = (await calls()).filter((call) => call.command === 'agents_set')
   check(
     saves.length === 1 && saves[0].payload.input.mode === 'review' && saves[0].payload.input.instruction === 'Responda em tópicos.' && saves[0].payload.input.model === null,
     'a save names its agent and sends the instruction as typed, with the project model',
   )
-  await review.getByRole('button', { name: 'Restaurar padrão', exact: true }).click()
-  await review.getByText('Padrão restaurado.', { exact: true }).waitFor({ timeout: 8000 })
+  await editor.getByRole('button', { name: 'Restaurar padrão', exact: true }).click()
+  await editor.getByText('Padrão restaurado', { exact: true }).waitFor({ timeout: 8000 })
   const restores = (await calls()).filter((call) => call.command === 'agents_restore')
   check(restores.length === 1 && restores[0].payload.input.mode === 'review', 'a restore names its agent only')
   check(
-    (await review.locator('textarea').inputValue()) === 'Você responde perguntas sobre o projeto. Use o contexto abaixo e diga quando ele não bastar.',
+    (await editor.locator('textarea').inputValue()) === 'Você responde perguntas sobre o projeto. Use o contexto abaixo e diga quando ele não bastar.',
     'a restore puts the default instruction back in the field',
   )
 }
@@ -810,8 +817,10 @@ async function chatFlow(page, scenario, check) {
   const current = await page.locator('.proj[aria-current="true"] .project__name').textContent()
   check(current?.trim() === 'alpha', 'the question goes to the project that the sidebar has chosen')
   // A suggestion fills the composer, and sends nothing.
-  await page.locator('.suggest button', { hasText: 'Resumo do projeto' }).click()
-  check((await question.inputValue()) === 'Resumo do projeto', 'a suggestion fills the composer')
+  // Each mode starts with its own four starting points.
+  const starter = asksInBuild ? 'Corrigir um erro' : 'Resumo do projeto'
+  await page.locator('.suggest button', { hasText: starter }).click()
+  check((await question.inputValue()) === starter, 'a suggestion fills the composer')
   check(!(await calls()).some((call) => call.command === 'provider_chat_send'), 'a suggestion sends nothing')
   await question.fill(CHAT_QUESTION)
   // The permission of the project is read first, and the send button waits for that reply: the line says so until it comes.
@@ -858,14 +867,21 @@ async function chatFlow(page, scenario, check) {
     check(text.includes('1 alteração proposta') && text.includes('src/x.rs'), 'the answer names the change it proposed')
     check((await page.getByTestId('chat-proposals-refused').textContent())?.includes('1 bloco'), 'a refused block is counted')
     check((await answer.textContent())?.includes('[alteração proposta: src/x.rs]'), 'the block is shown as one line, not the whole file')
-    const named = await page.getByText('Construção · openai/gpt-4o', { exact: true }).count()
-    check(named === 1, 'the answer names the agent that gave it and its model')
+    const head = (await page.getByTestId('answer-agent').first().textContent()) ?? ''
+    check(head.includes('Construção') && head.includes('Propõe') && head.includes('openai/gpt-4o'), 'the answer names its agent, the seal of its mode and its model')
+    const chip = page.getByTestId('agent-chip')
+    check((await chip.textContent())?.includes('Construção'), 'the chip over the composer names the agent of the mode')
     check(!((await answer.textContent()) ?? '').includes('fn x()'), 'the text of the file is not in the conversation')
     check(!(await calls()).some((call) => call.command.startsWith('file_change_')), 'nothing is approved from the conversation')
     await page.getByTestId('open-build').click()
     await page.getByRole('heading', { name: 'Construir', level: 1 }).waitFor({ timeout: 8000 })
     await page.getByTestId('change').filter({ hasText: 'src/x.rs' }).waitFor({ timeout: 8000 })
     check((await page.getByTestId('change').filter({ hasText: 'src/x.rs' }).count()) === 1, 'the proposed change waits in Construir')
+    // The chip of the active agent opens its editor in Ajustes, with the focus in its instruction.
+    await page.getByTestId('open-conversation').click()
+    await page.getByTestId('agent-chip').click()
+    await page.getByTestId('agents').getByTestId('agent-editor').waitFor({ timeout: 8000 })
+    await page.waitForFunction(() => document.activeElement?.id === 'agent-build-instruction')
     return
   }
   if (chat.kind === 'markdown') {
