@@ -1,15 +1,17 @@
-//! The agents of the modes in Ajustes › Agentes: each agent's instruction and model, the save of either, and the way back to
-//! the default. The shell keeps the agents and checks every value; this view sends what the person typed and shows what the
-//! shell answered. Each editor keeps its own signals, so a save updates the values in place and the field keeps the focus.
-//! The rules that do not touch the page are here too, so that they are tested natively.
+//! The agents of the modes in Ajustes › Agentes, and the pieces of them the conversation shows: the icon, the name and the
+//! seal of what the mode may do. The list is one row per agent; "Editar" opens one agent's instruction and model under its
+//! row. The shell keeps the agents and checks every value, and the seal only repeats the mode's rule, which the shell
+//! applies. The rules that do not touch the page are here too, so that they are tested natively.
 
 use leptos::prelude::*;
 use noct_core::limits::agents::MAXIMUM_INSTRUCTION_BYTES;
 use serde::Deserialize;
 use serde_json::json;
 
+use crate::dom;
 use crate::ipc::{self, Failure, Outcome};
-use crate::select::{self, Choice};
+use crate::model_picker::{self, CatalogView};
+use crate::sidebar::Shared;
 
 /// The shell's commands of the agents.
 pub const LIST: &str = "agents_list";
@@ -18,20 +20,6 @@ pub const RESTORE: &str = "agents_restore";
 
 /// The modes in the order the shell lists them.
 const MODES: [&str; 3] = ["review", "build", "docs"];
-
-/// The two choices of an agent's model: the project's model, or one of its own.
-const PROJECT: &str = "project";
-const OWN: &str = "own";
-const MODEL_CHOICES: [Choice; 2] = [
-    Choice {
-        value: PROJECT,
-        label: "Modelo do projeto",
-    },
-    Choice {
-        value: OWN,
-        label: "Modelo próprio",
-    },
-];
 
 /// One agent as the shell sends it. The name is the shell's and is not edited.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -63,45 +51,81 @@ pub fn settle(outcome: Outcome) -> Result<Vec<Agent>, Failure> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Ids {
     pub testid: &'static str,
-    pub choice: &'static str,
+    pub editor: &'static str,
     pub instruction: &'static str,
     pub size: &'static str,
-    pub model: &'static str,
+    pub models: &'static str,
+    pub typed: &'static str,
 }
 
 pub fn ids_of(mode: &str) -> Ids {
     match mode {
         "build" => Ids {
             testid: "agent-build",
-            choice: "agent-build-choice",
+            editor: "agent-build-editor",
             instruction: "agent-build-instruction",
             size: "agent-build-size",
-            model: "agent-build-model",
+            models: "agent-build-models",
+            typed: "agent-build-typed",
         },
         "docs" => Ids {
             testid: "agent-docs",
-            choice: "agent-docs-choice",
+            editor: "agent-docs-editor",
             instruction: "agent-docs-instruction",
             size: "agent-docs-size",
-            model: "agent-docs-model",
+            models: "agent-docs-models",
+            typed: "agent-docs-typed",
         },
         _ => Ids {
             testid: "agent-review",
-            choice: "agent-review-choice",
+            editor: "agent-review-editor",
             instruction: "agent-review-instruction",
             size: "agent-review-size",
-            model: "agent-review-model",
+            models: "agent-review-models",
+            typed: "agent-review-typed",
         },
     }
 }
 
-/// The line under an agent's name. Only the chat calls the model of Revisão today; the other two keep their instruction
-/// until a call uses it, and the line says so.
+/// The name of a mode's agent, as the shell names it.
+pub fn name_of(mode: &str) -> &'static str {
+    match mode {
+        "build" => "Construção",
+        "docs" => "Documentação",
+        _ => "Revisão",
+    }
+}
+
+/// The one line under an agent's name.
 pub fn description_of(mode: &str) -> &'static str {
     match mode {
-        "review" => "Responde no chat do modo Revisar.",
-        _ => "Ainda sem chamada de IA própria. A instrução fica guardada.",
+        "build" => "Responde em Construir e propõe alterações",
+        "docs" => "Responde em Documentar e propõe textos em Markdown",
+        _ => "Responde em Revisar com análise e achados",
     }
+}
+
+/// The seal of what a mode may do: the rule the shell applies to the mode, in two words.
+pub fn permission_of(mode: &str) -> &'static str {
+    match mode {
+        "build" => "Propõe",
+        "docs" => "Só .md",
+        _ => "Só lê",
+    }
+}
+
+/// The longer words of the seal, for its tooltip and for screen readers.
+pub fn permission_hint(mode: &str) -> &'static str {
+    match mode {
+        "build" => "Propõe alterações, cada uma espera a sua aprovação",
+        "docs" => "Propõe alterações só em arquivos Markdown",
+        _ => "Só lê o projeto e não cria alterações",
+    }
+}
+
+/// The model an agent answers with, as the list shows it.
+pub fn model_words(model: Option<&str>) -> String {
+    model.map_or_else(|| "Padrão do projeto".to_string(), str::to_string)
 }
 
 /// The mode name of a value of the shell, as a static name, or `None` when it is not a mode.
@@ -119,28 +143,11 @@ pub fn restore_payload(mode: &str) -> String {
     json!({"input": {"mode": mode}}).to_string()
 }
 
-/// What the person typed for an agent: its instruction, and its model when the agent has its own.
+/// What the person changed for an agent: its instruction, and its own model or `None` for the project's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Draft {
     pub instruction: String,
     pub model: Option<String>,
-}
-
-/// The draft as it would be saved, or `None` when it cannot be: an own model with no name is not a model.
-pub fn draft_of(instruction: &str, own_model: bool, model_text: &str) -> Option<Draft> {
-    let model = if own_model {
-        let id = model_text.trim();
-        if id.is_empty() {
-            return None;
-        }
-        Some(id.to_string())
-    } else {
-        None
-    };
-    Some(Draft {
-        instruction: instruction.to_string(),
-        model,
-    })
 }
 
 /// Whether a draft can be saved: its instruction has text, fits the limit in bytes, and differs from the saved one. The
@@ -152,23 +159,75 @@ pub fn can_save(draft: &Draft, saved: &Agent) -> bool {
     fits && changed
 }
 
-/// The size of an instruction under its limit, in the bytes the shell counts.
+/// The size of an instruction against its limit, in the bytes the shell counts: "94 B / 4 KiB", "1,5 KiB / 4 KiB".
 pub fn size_words(text: &str) -> String {
-    format!("{} de {} bytes", text.len(), MAXIMUM_INSTRUCTION_BYTES)
+    let limit = MAXIMUM_INSTRUCTION_BYTES / 1024;
+    let bytes = text.len();
+    if bytes < 1024 {
+        format!("{bytes} B / {limit} KiB")
+    } else {
+        let tenths = (bytes * 10 + 512) / 1024;
+        format!("{},{} KiB / {limit} KiB", tenths / 10, tenths % 10)
+    }
 }
 
-/// One agent being edited: what the shell last saved, and the draft the person is changing. Its signals belong to the group,
-/// so a save or a restore updates them in place.
+/// Whether an instruction is past the limit, so the counter reads as an error.
+pub fn too_long(text: &str) -> bool {
+    text.len() > MAXIMUM_INSTRUCTION_BYTES
+}
+
+/// The icon of a mode's agent: a lens for Revisão, code brackets for Construção, a page for Documentação.
+pub fn icon(mode: &str) -> AnyView {
+    match mode {
+        "build" => view! {
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m8 7-5 5 5 5" />
+                <path d="m16 7 5 5-5 5" />
+            </svg>
+        }
+        .into_any(),
+        "docs" => view! {
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+                <path d="M14 3v6h6" />
+                <path d="M8 13h8M8 17h5" />
+            </svg>
+        }
+        .into_any(),
+        _ => view! {
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+            </svg>
+        }
+        .into_any(),
+    }
+}
+
+/// The seal of a mode, drawn as a small tag. Its class follows the rule, not the agent.
+pub fn seal(mode: &str) -> impl IntoView {
+    let class = match mode {
+        "build" => "seal seal--propose",
+        "docs" => "seal seal--docs",
+        _ => "seal",
+    };
+    view! { <span class=class title=permission_hint(mode)>{permission_of(mode)}</span> }
+}
+
+/// One agent: what the shell last saved, and the draft the person is changing. Its signals belong to the group, so a save
+/// or a restore updates them in place.
 #[derive(Clone, Copy)]
 struct Editor {
     mode: &'static str,
     saved: RwSignal<Agent>,
     instruction: RwSignal<String>,
-    own_model: RwSignal<bool>,
-    model: RwSignal<String>,
+    model: RwSignal<Option<String>>,
+    picking: RwSignal<bool>,
+    typed: RwSignal<String>,
     busy: RwSignal<bool>,
     notice: RwSignal<Option<&'static str>>,
     failure: RwSignal<Option<String>>,
+    picker_error: RwSignal<Option<String>>,
 }
 
 impl Editor {
@@ -177,26 +236,37 @@ impl Editor {
         Some(Self {
             mode,
             instruction: RwSignal::new(agent.instruction.clone()),
-            own_model: RwSignal::new(agent.model.is_some()),
-            model: RwSignal::new(agent.model.clone().unwrap_or_default()),
+            model: RwSignal::new(agent.model.clone()),
             saved: RwSignal::new(agent),
+            picking: RwSignal::new(false),
+            typed: RwSignal::new(String::new()),
             busy: RwSignal::new(false),
             notice: RwSignal::new(None),
             failure: RwSignal::new(None),
+            picker_error: RwSignal::new(None),
         })
     }
 
-    fn draft(&self) -> Option<Draft> {
-        draft_of(
-            &self.instruction.get(),
-            self.own_model.get(),
-            &self.model.get(),
-        )
+    fn draft(&self) -> Draft {
+        Draft {
+            instruction: self.instruction.get(),
+            model: self.model.get(),
+        }
     }
 
     fn savable(&self) -> bool {
-        self.draft()
-            .is_some_and(|draft| can_save(&draft, &self.saved.get()))
+        can_save(&self.draft(), &self.saved.get())
+    }
+
+    /// Puts the draft back to what the shell saved.
+    fn reset(&self) {
+        self.saved.with_untracked(|agent| {
+            self.instruction.set(agent.instruction.clone());
+            self.model.set(agent.model.clone());
+        });
+        self.picking.set(false);
+        self.failure.set(None);
+        self.notice.set(None);
     }
 }
 
@@ -211,8 +281,7 @@ fn apply(editors: RwSignal<Vec<Editor>>, mode: &str, agents: Vec<Agent>) {
         return;
     };
     editor.instruction.set(agent.instruction.clone());
-    editor.own_model.set(agent.model.is_some());
-    editor.model.set(agent.model.clone().unwrap_or_default());
+    editor.model.set(agent.model.clone());
     editor.saved.set(agent);
 }
 
@@ -232,6 +301,7 @@ fn run(
         match settle(outcome) {
             Ok(agents) => {
                 apply(editors, editor.mode, agents);
+                editor.picking.set(false);
                 editor.notice.set(Some(done));
             }
             Err(failure) => editor.failure.set(Some(failure.message)),
@@ -240,143 +310,309 @@ fn run(
 }
 
 fn save(editor: Editor, editors: RwSignal<Vec<Editor>>) {
-    let Some(draft) = editor.draft() else {
-        return;
-    };
+    let draft = editor.draft();
     let payload = set_payload(editor.mode, &draft.instruction, draft.model.as_deref());
-    run(editor, editors, SET, payload, "Agente salvo.");
+    run(editor, editors, SET, payload, "Agente salvo");
 }
 
 fn restore(editor: Editor, editors: RwSignal<Vec<Editor>>) {
     let payload = restore_payload(editor.mode);
-    run(editor, editors, RESTORE, payload, "Padrão restaurado.");
+    run(editor, editors, RESTORE, payload, "Padrão restaurado");
 }
 
-/// The Ajustes group of the agents. The list is read when the group is drawn; a failure says why and offers nothing to edit.
-pub fn agents_group() -> impl IntoView {
+/// The Ajustes group of the agents: a list with one row per agent. The list is read when the group is drawn. A request to
+/// edit one agent (the chip over the composer) opens that agent's editor and puts the focus in its instruction.
+pub fn agents_group(shared: Shared) -> impl IntoView {
     let editors = RwSignal::new(Vec::<Editor>::new());
     let loaded = RwSignal::new(false);
     let load_failure = RwSignal::new(None::<Failure>);
-    ipc::call(LIST, move |outcome| match settle(outcome) {
-        Ok(agents) => {
-            editors.set(agents.into_iter().filter_map(Editor::of).collect());
-            loaded.set(true);
+    let open = RwSignal::new(None::<&'static str>);
+    let read = move || {
+        load_failure.set(None);
+        ipc::call(LIST, move |outcome| match settle(outcome) {
+            Ok(agents) => {
+                editors.set(agents.into_iter().filter_map(Editor::of).collect());
+                loaded.set(true);
+            }
+            Err(failure) => load_failure.set(Some(failure)),
+        });
+    };
+    read();
+    Effect::new(move |_| {
+        if !loaded.get() {
+            return;
         }
-        Err(failure) => load_failure.set(Some(failure)),
+        if let Some(mode) = shared.agent_edit.get() {
+            shared.agent_edit.set(None);
+            open.set(Some(mode));
+            let target = ids_of(mode).instruction;
+            dom::next_frame(move || dom::focus(target));
+        }
     });
     view! {
         <div class="group" data-testid="agents">
-            <div class="group__title">"Agentes"</div>
-            {move || {
-                load_failure
-                    .get()
-                    .map(|failure| {
+            <div class="group__head">
+                <div class="group__title">"Agentes"</div>
+                <button class="btn btn--ghost btn--sm" type="button" disabled=true title="Em breve">
+                    "Novo agente"
+                </button>
+            </div>
+            <div class="list">
+                {move || {
+                    if let Some(failure) = load_failure.get() {
                         view! {
-                            <p class="note note--error" role="alert" data-testid="agents-error">{failure.message}</p>
+                            <div class="item error-card" role="alert" data-testid="agents-error">
+                                <div class="item__txt">
+                                    <div class="item__name">"Os agentes não puderam ser lidos"</div>
+                                    <div class="item__desc">{failure.message}</div>
+                                </div>
+                                <button class="btn btn--sm" type="button" on:click=move |_| read()>"Tentar de novo"</button>
+                            </div>
                         }
-                    })
-            }}
-            {move || {
-                (!loaded.get() && load_failure.get().is_none())
-                    .then(|| {
+                        .into_any()
+                    } else if !loaded.get() {
                         view! {
-                            <p class="note" role="status" data-testid="agents-loading">"Carregando agentes…"</p>
+                            <div class="item" role="status" data-testid="agents-loading">
+                                <div class="item__desc">"Carregando agentes…"</div>
+                            </div>
                         }
-                    })
-            }}
-            <For
-                each=move || editors.get()
-                key=|editor| editor.mode
-                children=move |editor| agent_view(editor, editors)
-            />
+                        .into_any()
+                    } else if editors.with(Vec::is_empty) {
+                        view! {
+                            <div class="item" data-testid="agents-empty">
+                                <div class="item__desc">"Nenhum agente"</div>
+                            </div>
+                        }
+                        .into_any()
+                    } else {
+                        view! {
+                            <For
+                                each=move || editors.get()
+                                key=|editor| editor.mode
+                                children=move |editor| agent_view(shared, editor, editors, open)
+                            />
+                        }
+                        .into_any()
+                    }
+                }}
+            </div>
         </div>
     }
 }
 
-fn agent_view(editor: Editor, editors: RwSignal<Vec<Editor>>) -> impl IntoView {
+fn agent_view(
+    shared: Shared,
+    editor: Editor,
+    editors: RwSignal<Vec<Editor>>,
+    open: RwSignal<Option<&'static str>>,
+) -> impl IntoView {
     let ids = ids_of(editor.mode);
+    let mode = editor.mode;
+    let expanded = move || open.get() == Some(mode);
     let name = move || editor.saved.with(|agent| agent.name.clone());
-    let size = move || size_words(&editor.instruction.get());
-    let choice = Signal::derive(move || {
-        if editor.own_model.get() {
-            OWN.to_string()
+    let shown_model = move || {
+        editor
+            .saved
+            .with(|agent| model_words(agent.model.as_deref()))
+    };
+    let own = move || editor.saved.with(|agent| agent.model.is_some());
+    let toggle = move |_| {
+        if expanded() {
+            editor.reset();
+            open.set(None);
         } else {
-            PROJECT.to_string()
+            editor.reset();
+            open.set(Some(mode));
+            dom::next_frame(move || dom::focus(ids.instruction));
         }
-    });
-    let choose = move |value: &'static str| editor.own_model.set(value == OWN);
+    };
     view! {
-        <div class="item agent" data-testid=ids.testid>
+        <div class="item agent-row" data-testid=ids.testid>
+            <span class="agent-icon" aria-hidden="true">{icon(mode)}</span>
             <div class="item__txt">
-                <div class="item__name">{name}</div>
-                <div class="item__desc">{description_of(editor.mode)}</div>
+                <div class="agent-row__name">
+                    <span class="item__name">{name}</span>
+                    {seal(mode)}
+                </div>
+                <div class="item__desc agent-row__desc">{description_of(mode)}</div>
             </div>
+            <span
+                class=move || if own() { "agent-row__model mono" } else { "agent-row__model" }
+                data-testid="agent-model"
+            >
+                {shown_model}
+            </span>
+            <button
+                class="btn btn--sm"
+                type="button"
+                aria-expanded=move || expanded().to_string()
+                aria-controls=ids.editor
+                on:click=toggle
+            >
+                {move || if expanded() { "Fechar" } else { "Editar" }}
+            </button>
+        </div>
+        {move || expanded().then(|| editor_view(shared, editor, editors, open))}
+    }
+}
+
+fn editor_view(
+    shared: Shared,
+    editor: Editor,
+    editors: RwSignal<Vec<Editor>>,
+    open: RwSignal<Option<&'static str>>,
+) -> impl IntoView {
+    let ids = ids_of(editor.mode);
+    let size = move || size_words(&editor.instruction.get());
+    let counter_class = move || {
+        if too_long(&editor.instruction.get()) {
+            "agent-count is-over"
+        } else {
+            "agent-count"
+        }
+    };
+    let chosen = Signal::derive(move || editor.model.get().unwrap_or_default());
+    let choose = move |model: String| {
+        editor.model.set(Some(model));
+        editor.picking.set(false);
+    };
+    let cancel_pick = move || editor.picking.set(false);
+    let use_typed = move || {
+        let id = editor.typed.get_untracked().trim().to_string();
+        if !id.is_empty() {
+            editor.model.set(Some(id));
+            editor.typed.set(String::new());
+            editor.picking.set(false);
+        }
+    };
+    view! {
+        <div class="item item--stack agent-editor" id=ids.editor data-testid="agent-editor">
             <div class="agent-field">
-                <label class="item__name" for=ids.instruction>"Instrução"</label>
+                <div class="agent-field__head">
+                    <label class="agent-field__label" for=ids.instruction>"Instrução"</label>
+                    <span class=counter_class id=ids.size>{size}</span>
+                </div>
                 <textarea
                     class="field agent-instruction"
                     id=ids.instruction
-                    rows="6"
+                    rows="5"
                     aria-describedby=ids.size
                     prop:value=move || editor.instruction.get()
-                    on:input=move |event| editor.instruction.set(event_target_value(&event))
+                    on:input=move |event| {
+                        editor.notice.set(None);
+                        editor.instruction.set(event_target_value(&event));
+                    }
                     disabled=move || editor.busy.get()
                 ></textarea>
-                <div class="note" id=ids.size>{size}</div>
+                {move || {
+                    editor
+                        .failure
+                        .get()
+                        .map(|message| view! { <p class="note note--error" role="alert" data-testid="agent-error">{message}</p> })
+                }}
             </div>
             <div class="agent-field">
-                <label class="item__name" for=ids.choice>"Modelo"</label>
-                {select::select(
-                    ids.choice,
-                    MODEL_CHOICES.to_vec(),
-                    choice,
-                    PROJECT,
-                    Signal::derive(move || editor.busy.get()),
-                    choose,
-                )}
-                <div class="agent-model" hidden=move || !editor.own_model.get()>
-                    <label class="item__desc" for=ids.model>"Identificador do modelo"</label>
-                    <input
-                        class="field field--mono"
-                        id=ids.model
-                        type="text"
-                        placeholder="vendor/modelo"
-                        prop:value=move || editor.model.get()
-                        on:input=move |event| editor.model.set(event_target_value(&event))
-                        disabled=move || editor.busy.get()
-                    />
+                <div class="agent-field__head">
+                    <span class="agent-field__label">"Modelo"</span>
                 </div>
+                <div class="agent-model">
+                    <span class=move || if editor.model.with(Option::is_some) { "agent-model__current mono" } else { "agent-model__current" }>
+                        {move || model_words(editor.model.get().as_deref())}
+                    </span>
+                    <button
+                        class="btn btn--ghost btn--sm"
+                        type="button"
+                        aria-expanded=move || editor.picking.get().to_string()
+                        disabled=move || editor.busy.get()
+                        on:click=move |_| editor.picking.update(|open| *open = !*open)
+                    >
+                        "Trocar"
+                    </button>
+                    {move || {
+                        editor.model.with(Option::is_some).then(|| {
+                            view! {
+                                <button
+                                    class="btn btn--ghost btn--sm"
+                                    type="button"
+                                    disabled=move || editor.busy.get()
+                                    on:click=move |_| {
+                                        editor.model.set(None);
+                                        editor.picking.set(false);
+                                    }
+                                >
+                                    "Usar o padrão do projeto"
+                                </button>
+                            }
+                        })
+                    }}
+                </div>
+                {move || {
+                    editor.picking.get().then(|| match shared.catalog.get() {
+                        CatalogView::Failed(_) => view! {
+                            <div class="agent-model__typed">
+                                <label class="sr-only" for=ids.typed>"Id do modelo"</label>
+                                <input
+                                    class="field field--mono"
+                                    id=ids.typed
+                                    type="text"
+                                    placeholder="vendor/modelo"
+                                    prop:value=move || editor.typed.get()
+                                    on:input=move |event| editor.typed.set(event_target_value(&event))
+                                    on:keydown=move |event: leptos::web_sys::KeyboardEvent| {
+                                        if event.key() == "Enter" {
+                                            event.prevent_default();
+                                            use_typed();
+                                        }
+                                    }
+                                />
+                                <button class="btn btn--sm" type="button" on:click=move |_| use_typed()>"Usar"</button>
+                                <button class="btn btn--ghost btn--sm" type="button" on:click=move |_| model_picker::reload(shared)>
+                                    "Tentar a lista de novo"
+                                </button>
+                            </div>
+                        }
+                        .into_any(),
+                        _ => model_picker::catalog_picker(shared, ids.models, chosen, choose, cancel_pick, editor.picker_error)
+                            .into_any(),
+                    })
+                }}
             </div>
-            <div class="actions">
+            <div class="agent-editor__foot">
                 <button
-                    class="btn"
-                    type="button"
-                    disabled=move || editor.busy.get() || !editor.savable()
-                    on:click=move |_| save(editor, editors)
-                >
-                    "Salvar"
-                </button>
-                <button
-                    class="btn btn--ghost"
+                    class="btn btn--ghost btn--sm"
                     type="button"
                     disabled=move || editor.busy.get()
                     on:click=move |_| restore(editor, editors)
                 >
                     "Restaurar padrão"
                 </button>
+                {move || {
+                    editor
+                        .notice
+                        .get()
+                        .map(|words| view! { <span class="note note--ok" role="status">{words}</span> })
+                }}
+                <span class="agent-editor__spacer"></span>
+                <button
+                    class="btn btn--ghost btn--sm"
+                    type="button"
+                    disabled=move || editor.busy.get()
+                    on:click=move |_| {
+                        editor.reset();
+                        open.set(None);
+                    }
+                >
+                    "Cancelar"
+                </button>
+                <button
+                    class="btn btn--primary btn--sm"
+                    type="button"
+                    disabled=move || editor.busy.get() || !editor.savable()
+                    on:click=move |_| save(editor, editors)
+                >
+                    "Salvar"
+                </button>
             </div>
-            {move || {
-                editor
-                    .notice
-                    .get()
-                    .map(|words| view! { <p class="note" role="status">{words}</p> })
-            }}
-            {move || {
-                editor
-                    .failure
-                    .get()
-                    .map(|message| view! { <p class="note note--error" role="alert">{message}</p> })
-            }}
         </div>
     }
 }
@@ -455,31 +691,43 @@ mod tests {
         assert_eq!(restored["input"]["mode"], "build");
     }
 
+    fn draft(instruction: &str, model: Option<&str>) -> Draft {
+        Draft {
+            instruction: instruction.to_string(),
+            model: model.map(str::to_string),
+        }
+    }
+
     #[test]
-    fn an_own_model_without_a_name_has_no_draft() {
-        assert!(draft_of("Oi.", true, "   ").is_none());
-        assert_eq!(draft_of("Oi.", false, "vendor/m").unwrap().model, None);
-        assert_eq!(
-            draft_of("Oi.", true, " vendor/m ")
-                .unwrap()
-                .model
-                .as_deref(),
-            Some("vendor/m")
-        );
+    fn the_list_says_the_project_model_when_the_agent_has_none() {
+        assert_eq!(model_words(None), "Padrão do projeto");
+        assert_eq!(model_words(Some("vendor/m")), "vendor/m");
+    }
+
+    #[test]
+    fn each_mode_has_its_seal_and_no_label_ends_in_a_stop() {
+        assert_eq!(permission_of("review"), "Só lê");
+        assert_eq!(permission_of("build"), "Propõe");
+        assert_eq!(permission_of("docs"), "Só .md");
+        for mode in MODES {
+            for words in [description_of(mode), permission_of(mode), name_of(mode)] {
+                assert!(!words.ends_with('.'), "{words}");
+            }
+        }
     }
 
     #[test]
     fn a_draft_can_be_saved_only_when_it_has_text_fits_and_changes() {
         let saved = agent("review", "Oi.", None);
-        let same = draft_of("Oi.", false, "").unwrap();
+        let same = draft("Oi.", None);
         assert!(!can_save(&same, &saved), "an unchanged draft is not saved");
-        let changed = draft_of("Outro.", false, "").unwrap();
+        let changed = draft("Outro.", None);
         assert!(can_save(&changed, &saved));
-        let empty = draft_of("  ", false, "").unwrap();
+        let empty = draft("  ", None);
         assert!(!can_save(&empty, &saved));
-        let too_long = draft_of(&"a".repeat(MAXIMUM_INSTRUCTION_BYTES + 1), false, "").unwrap();
-        assert!(!can_save(&too_long, &saved));
-        let only_model = draft_of("Oi.", true, "vendor/m").unwrap();
+        let over = draft(&"a".repeat(MAXIMUM_INSTRUCTION_BYTES + 1), None);
+        assert!(!can_save(&over, &saved));
+        let only_model = draft("Oi.", Some("vendor/m"));
         assert!(
             can_save(&only_model, &saved),
             "a new model alone is a change"
@@ -488,8 +736,11 @@ mod tests {
 
     #[test]
     fn the_size_counts_the_bytes_the_shell_counts() {
-        assert_eq!(size_words("abc"), "3 de 4096 bytes");
-        assert_eq!(size_words("á"), "2 de 4096 bytes");
+        assert_eq!(size_words("abc"), "3 B / 4 KiB");
+        assert_eq!(size_words("á"), "2 B / 4 KiB");
+        assert_eq!(size_words(&"a".repeat(1536)), "1,5 KiB / 4 KiB");
+        assert!(!too_long(&"a".repeat(MAXIMUM_INSTRUCTION_BYTES)));
+        assert!(too_long(&"a".repeat(MAXIMUM_INSTRUCTION_BYTES + 1)));
     }
 
     #[test]

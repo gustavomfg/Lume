@@ -149,12 +149,46 @@ pub fn picker(
     id: &'static str,
     on_done: impl Fn(bool) + Copy + Send + Sync + 'static,
 ) -> impl IntoView {
+    let busy = RwSignal::new(false);
+    let error = RwSignal::new(None::<String>);
+    let choose = move |model: String| {
+        if busy.get_untracked() {
+            return;
+        }
+        busy.set(true);
+        error.set(None);
+        save_default_model(shared, Some(model), move |result| {
+            busy.set(false);
+            match result {
+                Ok(()) => on_done(true),
+                Err(message) => error.set(Some(message)),
+            }
+        });
+    };
+    catalog_picker(
+        shared,
+        id,
+        Signal::derive(move || saved_id(shared)),
+        choose,
+        move || on_done(false),
+        error,
+    )
+}
+
+/// The list itself: the search, the free filter, the keyboard and the models. `selected` is the id marked as chosen,
+/// `choose` takes the id the person picked, and `cancel` runs on Esc. The default model and an agent's model share it.
+pub fn catalog_picker(
+    shared: Shared,
+    id: &'static str,
+    selected: Signal<String>,
+    choose: impl Fn(String) + Copy + Send + Sync + 'static,
+    cancel: impl Fn() + Copy + Send + Sync + 'static,
+    error: RwSignal<Option<String>>,
+) -> impl IntoView {
     load(shared);
     let search = RwSignal::new(String::new());
     let free_only = RwSignal::new(true);
     let active = RwSignal::new(0usize);
-    let busy = RwSignal::new(false);
-    let error = RwSignal::new(None::<String>);
     let list_id = format!("{id}-list");
     let option_id = move |index: usize| format!("{id}-option-{index}");
 
@@ -184,21 +218,6 @@ pub fn picker(
         active.set(0);
     });
 
-    let choose = move |model: String| {
-        if busy.get_untracked() {
-            return;
-        }
-        busy.set(true);
-        error.set(None);
-        save_default_model(shared, Some(model), move |result| {
-            busy.set(false);
-            match result {
-                Ok(()) => on_done(true),
-                Err(message) => error.set(Some(message)),
-            }
-        });
-    };
-
     let list_for_keys = list_id.clone();
     let on_key = move |event: KeyboardEvent| {
         let count = shown.with_untracked(|(items, _)| items.len());
@@ -226,7 +245,7 @@ pub fn picker(
             }
             "Escape" => {
                 event.prevent_default();
-                on_done(false);
+                cancel();
             }
             _ => {}
         }
@@ -288,7 +307,7 @@ pub fn picker(
             }}
             <ul class="picker__list" id=list_attr role="listbox" aria-label="Modelos do OpenRouter">
                 {move || {
-                    let saved = saved_id(shared);
+                    let saved = selected.get();
                     shown
                         .get()
                         .0

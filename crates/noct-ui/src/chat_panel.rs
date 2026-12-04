@@ -10,6 +10,7 @@ use leptos::prelude::*;
 use leptos::web_sys::KeyboardEvent;
 use noct_core::limits::provider_chat::MAXIMUM_QUESTION_CHARACTERS;
 
+use crate::agents_panel;
 use crate::chat::{self, CreatedConversation, Phase, Session};
 use crate::dom;
 use crate::ipc;
@@ -24,6 +25,8 @@ use crate::workspaces::WorkspacesView;
 #[derive(Clone)]
 pub struct Turn {
     pub id: u64,
+    /// The mode the question was asked in: its agent answers, and the head of the answer names it.
+    pub mode: &'static str,
     pub question: String,
     pub session: RwSignal<Session>,
     pub copy_note: RwSignal<Option<&'static str>>,
@@ -266,6 +269,7 @@ impl ChatState {
         self.turns.update(|turns| {
             turns.push(Turn {
                 id,
+                mode: self.mode.get_untracked(),
                 question: question.clone(),
                 session,
                 copy_note,
@@ -467,10 +471,18 @@ fn turn_view(state: ChatState, turn: Turn) -> impl IntoView {
     let copy_note = turn.copy_note;
     let phase = move || session.with(|session| session.phase().clone());
     let answer = move || session.with(|session| session.answer().to_string());
-    // The agent that answered and its model, as the shell named them; before the shell names them, the project's model.
-    let head = move || match session.with(|session| session.agent().cloned()) {
-        Some((name, model)) => format!("{name} · {model}"),
-        None => state.model_label(),
+    // The agent that answers and its model, as the shell named them; before the shell names them, the mode's agent and
+    // the project's model.
+    let mode = turn.mode;
+    let agent_name = move || {
+        session
+            .with(|session| session.agent().map(|(name, _)| name.clone()))
+            .unwrap_or_else(|| agents_panel::name_of(mode).to_string())
+    };
+    let agent_model = move || {
+        session
+            .with(|session| session.agent().map(|(_, model)| model.clone()))
+            .unwrap_or_else(|| state.model_label())
     };
     // The answer as Markdown blocks, each keyed by its position and content, so a streaming answer redraws only the
     // block that grows. A proposal block is shown as its one line, as before.
@@ -496,13 +508,12 @@ fn turn_view(state: ChatState, turn: Turn) -> impl IntoView {
     view! {
         <div class="msg-user">{turn.question.clone()}</div>
         <div class="msg-ai">
-            <div class="msg-ai__head">
-                <span class="avatar" aria-hidden="true">"N"</span>
-                <span>{move || head()}</span>
-                {move || match phase() {
-                    Phase::Asking => " · enviando",
-                    _ => "",
-                }}
+            <div class="msg-ai__head agent-head" data-testid="answer-agent">
+                <span class="agent-icon agent-icon--sm" aria-hidden="true">{agents_panel::icon(mode)}</span>
+                <span class="agent-head__name">{agent_name}</span>
+                {agents_panel::seal(mode)}
+                {move || matches!(phase(), Phase::Asking).then(|| view! { <span class="agent-head__state">"enviando"</span> })}
+                <span class="agent-head__model mono">{agent_model}</span>
             </div>
             {move || {
                 has_text.get().then(|| {
@@ -703,6 +714,27 @@ pub fn composer(state: ChatState) -> impl IntoView {
             }}
             {move || need_view(state)}
             <div class="composer">
+                {move || {
+                    let mode = state.mode.get();
+                    view! {
+                        <div class="agent-chips" role="group" aria-label="Agente ativo">
+                            <button
+                                class="agent-chip"
+                                type="button"
+                                data-testid="agent-chip"
+                                title="Editar o agente em Ajustes"
+                                on:click=move |_| {
+                                    state.shared.agent_edit.set(Some(mode));
+                                    state.shared.open_settings();
+                                }
+                            >
+                                <span class="agent-icon agent-icon--sm" aria-hidden="true">{agents_panel::icon(mode)}</span>
+                                <span class="agent-chip__name">{agents_panel::name_of(mode)}</span>
+                                {agents_panel::seal(mode)}
+                            </button>
+                        </div>
+                    }
+                }}
                 <label for="chat-question" class="sr-only">"Pergunte sobre o projeto"</label>
                 <div class="grow" data-value=move || state.question.get()>
                 <textarea
@@ -1039,27 +1071,65 @@ fn empty_state(state: ChatState) -> AnyView {
 }
 
 /// The first question of a project, with the four suggestions. A suggestion fills the composer, and sends nothing.
-fn suggestions_view(state: ChatState) -> impl IntoView {
-    const SUGGESTIONS: [(&str, &str); 4] = [
-        ("Resumo do projeto", "O que é e como está organizado"),
-        (
-            "Onde está a lógica principal?",
-            "Encontrar arquivos e funções",
+/// The first question of a project in each mode: what the mode is for, what it may do, and four starting points.
+fn start_of(
+    mode: &str,
+) -> (
+    &'static str,
+    &'static str,
+    [(&'static str, &'static str); 4],
+) {
+    match mode {
+        "build" => (
+            "construir",
+            "Cada alteração proposta espera a sua aprovação. Nada é executado.",
+            [
+                ("Corrigir um erro", "Descreva o que falha"),
+                ("Adicionar um teste", "Para uma função existente"),
+                ("Refatorar um trecho", "Sem mudar o comportamento"),
+                ("Planejar uma mudança", "Quais arquivos ela tocaria"),
+            ],
         ),
-        ("Riscos de segurança", "Pontos para revisar primeiro"),
-        ("O que mudou recentemente", "Pelos arquivos escolhidos"),
-    ];
+        "docs" => (
+            "documentar",
+            "Só arquivos Markdown. Cada alteração proposta espera a sua aprovação.",
+            [
+                ("Atualizar o README", "Com o estado atual do projeto"),
+                ("Documentar um módulo", "O que faz e como usar"),
+                ("Guia de contribuição", "Os passos para começar"),
+                ("Notas da versão", "A partir das mudanças recentes"),
+            ],
+        ),
+        _ => (
+            "entender",
+            "Somente leitura. Nada é executado nem alterado.",
+            [
+                ("Resumo do projeto", "O que é e como está organizado"),
+                (
+                    "Onde está a lógica principal?",
+                    "Encontrar arquivos e funções",
+                ),
+                ("Riscos de segurança", "Pontos para revisar primeiro"),
+                ("O que mudou recentemente", "Pelos arquivos escolhidos"),
+            ],
+        ),
+    }
+}
+
+fn suggestions_view(state: ChatState) -> impl IntoView {
+    let mode = state.mode.get();
+    let (verb, lead, suggestions) = start_of(mode);
     let title = match sidebar::current_name(state.shared) {
-        Some(name) => format!("O que você quer entender em {name}?"),
-        None => "O que você quer entender neste projeto?".to_string(),
+        Some(name) => format!("O que você quer {verb} em {name}?"),
+        None => format!("O que você quer {verb} neste projeto?"),
     };
     view! {
         <section class="empty" data-testid="empty-project">
-            <div class="empty__icon" aria-hidden="true">{search_icon()}</div>
+            <div class="empty__icon" aria-hidden="true">{agents_panel::icon(mode)}</div>
             <h1 class="empty__title">{title}</h1>
-            <p class="empty__lead">"Somente leitura. Nada é executado nem alterado."</p>
+            <p class="empty__lead">{lead}</p>
             <div class="suggest">
-                {SUGGESTIONS
+                {suggestions
                     .iter()
                     .map(|(text, note)| {
                         let text = *text;
@@ -1110,15 +1180,6 @@ fn no_project_view(shared: Shared) -> impl IntoView {
                 </button>
             </div>
         </section>
-    }
-}
-
-fn search_icon() -> impl IntoView {
-    view! {
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m20 20-3.5-3.5" />
-        </svg>
     }
 }
 
