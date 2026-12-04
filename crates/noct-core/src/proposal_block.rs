@@ -10,7 +10,7 @@
 //! with a fence of four or more backticks, closed by the same fence. The path must pass [`check_relative_path`] (relative,
 //! no `..`, no sensitive name), the text must fit the limit, a path appears once, and an answer carries at most
 //! [`MAXIMUM_PROPOSALS`] blocks. A block that breaks a rule is counted as refused and never proposed; a block that is not
-//! closed is ignored. Reading a block proposes nothing by itself: the shell records each block as a pending change, which
+//! closed marks the answer as cut ([`ProposedBlocks::unclosed`]), and the shell then records none of its blocks. Reading a block proposes nothing by itself: the shell records each block as a pending change, which
 //! the person approves or rejects in Construir.
 
 use crate::limits::file_change::MAXIMUM_PROPOSALS;
@@ -32,6 +32,8 @@ pub struct ProposedBlock {
 pub struct ProposedBlocks {
     pub accepted: Vec<ProposedBlock>,
     pub refused: usize,
+    /// Whether a block was opened and never closed: the answer was cut, and the shell records none of its blocks.
+    pub unclosed: bool,
 }
 
 /// Reads the proposed changes of an answer. See the module documentation for the rules.
@@ -52,6 +54,7 @@ pub fn read_blocks(answer: &str) -> ProposedBlocks {
             content.push_str(inner);
         }
         if !closed {
+            found.unclosed = true;
             break;
         }
         let content = content.replace("\r\n", "\n");
@@ -183,7 +186,12 @@ mod tests {
     #[test]
     fn a_block_that_is_not_closed_or_not_in_the_exact_shape_proposes_nothing() {
         let cut = "````noct-change path=a.txt\nmetade do arquivo";
-        assert_eq!(read_blocks(cut), ProposedBlocks::default());
+        let read = read_blocks(cut);
+        assert!(read.accepted.is_empty() && read.refused == 0);
+        assert!(
+            read.unclosed,
+            "the cut is seen, so the shell treats the answer as incomplete"
+        );
         assert_eq!(shown_answer(cut), cut, "an open block is shown as it is");
         for answer in [
             "```noct-change path=a.txt\nx\n```\n",

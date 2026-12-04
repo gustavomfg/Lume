@@ -22,7 +22,7 @@ use crate::context_picker::{self, ContextState};
 use crate::dom;
 use crate::ipc;
 use crate::markdown;
-use noct_core::suggestion_analysis::VERIFIED_SOURCE;
+use noct_core::suggestion_analysis::{EXTERNAL_DETAIL, EXTERNAL_SOURCE, VERIFIED_SOURCE};
 
 const REASON_ID: &str = "sugg-reason";
 use crate::select::{self, Choice};
@@ -637,6 +637,11 @@ fn row(state: SuggestionsState, suggestion: Suggestion) -> impl IntoView {
         .evidence
         .iter()
         .any(|item| item.source == VERIFIED_SOURCE);
+    // A claim about the world outside the project (a version that would not exist) cannot be checked on the disk.
+    let external = suggestion
+        .evidence
+        .iter()
+        .any(|item| item.source == EXTERNAL_SOURCE);
     view! {
         <div class="item sugg-row" data-testid="suggestion">
             <div class="item__txt">
@@ -646,7 +651,11 @@ fn row(state: SuggestionsState, suggestion: Suggestion) -> impl IntoView {
                     {title}
                 </div>
                 <div class="item__desc">{meta}</div>
-                {(!verified).then(|| view! { <div class="item__desc sugg-row__unverified">"Evidência não verificada"</div> })}
+                {if external {
+                    Some(view! { <div class="item__desc sugg-row__unverified" data-testid="suggestion-external">"Afirmação externa, não verificada"</div> }.into_any())
+                } else {
+                    (!verified).then(|| view! { <div class="item__desc sugg-row__unverified">"Evidência não verificada"</div> }.into_any())
+                }}
             </div>
             <div class="item__control">
                 <span class="tag">{status_word(status)}</span>
@@ -753,6 +762,10 @@ fn details(
         .filter(|item| item.source == VERIFIED_SOURCE)
         .cloned()
         .collect();
+    let external = suggestion
+        .evidence
+        .iter()
+        .any(|item| item.source == EXTERNAL_SOURCE);
     let proposed = suggestion.proposed_changes.clone();
     view! {
         <p class="body">{suggestion.description.clone()}</p>
@@ -779,6 +792,7 @@ fn details(
             <div class="md">{markdown::parse(&proposed).into_iter().map(markdown::view).collect_view()}</div>
         })}
         <div class="eyebrow">"Evidência"</div>
+        {external.then(|| view! { <p class="note" data-testid="suggestion-external-note">"Afirmação externa, não verificada. "{EXTERNAL_DETAIL}</p> })}
         {if evidence.is_empty() {
             view! { <p class="note">"Evidência não verificada: nenhum trecho citado pelo modelo bateu com os arquivos enviados."</p> }.into_any()
         } else {

@@ -22,7 +22,7 @@ use noct_core::ai::ProviderSource;
 use noct_core::ai::bindings::OPENROUTER_PROVIDER_ID;
 use noct_core::ai::context::{self, ContextFile};
 use noct_core::ai::network::{AddressResolver, Approval};
-use noct_core::ai::openrouter::{ChatMessage, Role, chat_body, validated_model_id};
+use noct_core::ai::openrouter::{ChatFailure, ChatMessage, Role, chat_body, validated_model_id};
 use noct_core::limits::provider_chat::MAXIMUM_QUESTION_CHARACTERS;
 use noct_core::limits::provider_context::MAXIMUM_FILE_BYTES;
 use noct_db::store::Store;
@@ -317,13 +317,19 @@ No máximo 5 arquivos por resposta, nunca arquivos de credenciais. Nada é grava
 const RULES_DOCS: &str = " Nesta conversa só são aceitas alterações em arquivos Markdown (.md ou .markdown); outros arquivos são recusados.\n";
 
 /// The rules of a mode, from its change rule.
+/// Every mode gets the rule about versions after its own rules, whatever its instruction says.
 fn rules_of(mode: AgentMode) -> String {
-    match noct_core::agents::change_rule(mode) {
+    let own = match noct_core::agents::change_rule(mode) {
         ChangeRule::NoChanges => RULES_REVIEW.to_string(),
         ChangeRule::AnyPath => RULES_CHANGES.to_string(),
         ChangeRule::MarkdownOnly => format!("{RULES_CHANGES}{RULES_DOCS}"),
-    }
+    };
+    format!("{own} {}\n", noct_core::agents::VERSION_RULE)
 }
+
+/// The code of a failure for an answer that arrived whole from the provider but was cut inside a proposal block. Nothing of
+/// it is recorded.
+pub const INCOMPLETE_CODE: &str = "answer-incomplete";
 
 /// The messages of one call: the agent's instruction, the rules of the mode, the files the project chose, and the question.
 /// The files are data, and the rules say so. The instruction is text: it is placed before the rules and is never run.
@@ -463,6 +469,14 @@ pub fn record_blocks(
     if change_rule(mode) == ChangeRule::NoChanges {
         return Proposals::default();
     }
+    // An answer cut inside a block is incomplete: none of its blocks is recorded, not even the closed ones before it.
+    if blocks.unclosed {
+        return Proposals {
+            changes: Vec::new(),
+            refused: blocks.refused + blocks.accepted.len(),
+            notice: None,
+        };
+    }
     let mut proposals = Proposals {
         changes: Vec::new(),
         refused: blocks.refused,
@@ -502,6 +516,21 @@ pub struct ChatRun {
     pub limits: Limits,
 }
 
+/// How many times a call that failed before any text is made again.
+pub const AUTOMATIC_RETRIES: usize = 1;
+
+/// Whether a failure may pass on a second try: the provider was slow, cut the reply, or could not be reached for a moment.
+/// A refused key, a rate limit, a malformed or too large reply, and a refusal of the policy are not tried again.
+fn is_passing(failure: ChatFailure) -> bool {
+    matches!(
+        failure,
+        ChatFailure::Timeout
+            | ChatFailure::Truncated
+            | ChatFailure::Transport
+            | ChatFailure::Unavailable
+    )
+}
+
 /// One streamed call: the target is checked, the answer is streamed through the transport, and the outcome is reported.
 pub async fn run_chat(run: ChatRun, on_event: &mut (dyn FnMut(ChatEvent) + Send)) {
     let ChatRun {
@@ -532,12 +561,23 @@ pub async fn run_chat(run: ChatRun, on_event: &mut (dyn FnMut(ChatEvent) + Send)
             return;
         }
     };
-    let outcome = stream_chat(&target, &key, body, &limits, &mut |text: &str| {
-        on_event(ChatEvent::Delta {
-            text: text.to_string(),
+    // A call that fails before any text arrived (a timeout, a cut, a dropped connection, a provider that is down for a moment)
+    // is made once more, the same way. Once text has arrived it is on screen, so the call is not repeated.
+    let mut outcome = Ok(());
+    for attempt in 0..=AUTOMATIC_RETRIES {
+        let mut arrived = false;
+        outcome = stream_chat(&target, &key, body.clone(), &limits, &mut |text: &str| {
+            arrived = true;
+            on_event(ChatEvent::Delta {
+                text: text.to_string(),
+            })
         })
-    })
-    .await;
+        .await;
+        match outcome {
+            Err(failure) if !arrived && attempt < AUTOMATIC_RETRIES && is_passing(failure) => {}
+            _ => break,
+        }
+    }
     match outcome {
         Ok(()) => on_event(ChatEvent::Done),
         Err(failure) => on_event(ChatEvent::Failed {

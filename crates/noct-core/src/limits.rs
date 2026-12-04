@@ -112,11 +112,12 @@ pub mod provider_configuration {
 pub mod provider_network {
     /// The longest a connection may take to open, in milliseconds.
     pub const CONNECT_TIMEOUT_MS: u64 = 10_000;
-    /// The longest a whole request may take, in milliseconds, counting the reply.
-    pub const REQUEST_TIMEOUT_MS: u64 = 120_000;
+    /// The longest a whole request may take, in milliseconds, counting the reply. Slow models stream long answers, so
+    /// the bound is wide.
+    pub const REQUEST_TIMEOUT_MS: u64 = 300_000;
     /// The longest silence between two reads of the reply, in milliseconds. It bounds a stalled stream, so a dead
-    /// connection never waits for the whole request timeout.
-    pub const STALL_TIMEOUT_MS: u64 = 30_000;
+    /// connection never waits for the whole request timeout. Slow models may think for a while before the first piece.
+    pub const STALL_TIMEOUT_MS: u64 = 90_000;
     /// The most bytes of a reply that the shell reads, so that a reply cannot grow without limit.
     pub const MAXIMUM_RESPONSE_BYTES: u64 = 2 * 1024 * 1024;
 }

@@ -1706,3 +1706,26 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
   changes to one file), `noct-ui` native tests (94), and `check:ui` (35, with three agents in tabs and two side by side, in light
   and dark). Not checked: real OpenRouter calls with several agents, and the real window.
 
+## Fewer false "version does not exist" findings, and incomplete answers (2026-12-04)
+
+- Every agent's prompt carries `noct_core::agents::VERSION_RULE` after its own rules: the model's knowledge may be out of date, a
+  version the project uses is assumed to exist, and a doubt is written as "não verificado". It is in the shell's fixed rules, not
+  in the default instructions, so an edited instruction keeps it. The analysis and the findings instructions also carry
+  `VERSION_FINDINGS_RULE` (no high or critical finding on a version alone).
+- `suggestion_analysis::mark_external`, run after the evidence check for analyses and chat findings: a suggestion whose text
+  says a version or release does not exist gets an evidence item `noct:externa` and a capped severity (low; medium when it
+  has evidence verified on the disk). Sugestões shows "Afirmação externa, não verificada". The test for it is a text
+  heuristic, so a claim worded otherwise is not marked.
+- Construir shows "Mexe em dependências, confira se compila." beside the build warning for manifests, lock files and toolchain
+  pins (`file_change::touches_dependencies`).
+- Incomplete answers: a stream that times out or is cut, or an answer that ends inside a `noct-change` block
+  (`ProposedBlocks::unclosed`, new code `answer-incomplete`), records no change and saves no finding. The card says so and
+  offers "Tentar de novo" for that agent alone. The stall timeout goes from 30 s to 90 s and the whole request from 120 s to
+  300 s; a call that fails before any text (timeout, cut, transport, unavailable) is made once more.
+- Not marked `[security-review]`: no command, capability, validation or stored format changed; the prompts gain fixed text and
+  the transport keeps its policy, with wider time bounds and at most two calls per agent.
+- Checked: core tests (external claims, dependency files, the cut block), `provider_chat_flow.rs` (the version rule for every
+  mode and instruction, the automatic retry before text, none after text, only one), `mode_permissions.rs` (a cut answer
+  records nothing), `noct-ui` native tests (95), and `check:ui` (35, with the retry of an incomplete answer). Not checked: a
+  real slow model on OpenRouter.
+

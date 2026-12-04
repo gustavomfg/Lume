@@ -198,3 +198,30 @@ fn agents_of_one_question_each_keep_their_own_rule_and_name_their_changes() {
         "the second change to the same file meets the existing conflict rule"
     );
 }
+
+#[test]
+fn an_answer_cut_inside_a_block_records_none_of_its_blocks() {
+    let scratch = Scratch::new("mode-cut");
+    let persistence = open(&scratch);
+    let workspace = project(&scratch, &persistence, "app");
+    // One whole block, then a block that the stream cut before its fence closed.
+    let text = format!(
+        "{}````noct-change path=notas.md\ncomeço do texto\n",
+        answer(&[("README.md", "novo\n")])
+    );
+
+    let recorded =
+        provider_chat::record_proposals(&persistence, &[], &workspace, AgentMode::Build, &text);
+
+    assert!(
+        recorded.changes.is_empty(),
+        "an incomplete answer proposes nothing"
+    );
+    assert!(
+        file_changes::list(&persistence, &[], &workspace)
+            .expect("the changes are listed")
+            .is_empty(),
+        "no pending change exists"
+    );
+    assert!(noct_core::proposal_block::read_blocks(&text).unclosed);
+}

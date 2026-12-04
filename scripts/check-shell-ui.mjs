@@ -90,7 +90,7 @@ const CHAT_MODEL = 'deepseek/deepseek-chat-v3:free'
 const ADDED_PROJECT = { path: '/work/novo', name: 'novo', favorite: false, authorized: true, availability: 'available', createdAt: '2026-01-04T00:00:00.000Z', lastOpenedAt: '2026-01-04T00:00:00.000Z' }
 const COMPLETE = 'Resposta completa. Você pode salvá-la na conversa.'
 const CANCELLED = 'Cancelado. A resposta parcial não é salva.'
-const STREAM_TRUNCATED = 'A resposta foi interrompida antes do fim. Nada foi salvo.'
+const STREAM_TRUNCATED = 'Resposta incompleta. O provedor demorou ou cortou. Nada foi salvo.'
 const CHAT_PROJECT = '/work/alpha'
 const CHAT_QUESTION = 'Qual é o estado do projeto?'
 const delta = (text) => ({ kind: 'delta', text })
@@ -1053,6 +1053,15 @@ async function chatFlow(page, scenario, check) {
     check((await alert.textContent())?.trim() === STREAM_TRUNCATED, 'an answer that breaks says so, and that nothing was saved')
     check((await answer.textContent())?.trim() === 'pa', 'the text that arrived stays on screen')
     check(!(await save.isEnabled()), 'a broken answer cannot be saved')
+    // An incomplete answer is asked again for its agent alone.
+    const retry = page.getByTestId('agent-retry')
+    check((await retry.count()) === 1 && (await retry.isEnabled()), 'an incomplete answer offers to ask its agent again')
+    await retry.click()
+    await page.waitForFunction(() => (window.__noctCalls ?? []).filter((call) => call.command === 'provider_chat_send').length === 2)
+    const again = (await calls()).filter((call) => call.command === 'provider_chat_send')[1]
+    check(JSON.stringify(again?.payload.input.agents) === '["review"]' && again.payload.input.question === CHAT_QUESTION, 'the retry asks the same question of that agent only')
+    await alert.waitFor({ timeout: 8000 })
+    check((await page.getByTestId('chat-answer').count()) === 1 && (await page.locator('.msg-ai').count()) === 1, 'the retry answers in the same card')
     return
   }
   if (chat.kind === 'hold') {

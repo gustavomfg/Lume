@@ -362,6 +362,7 @@ fn the_refusal_codes_are_stable_and_name_no_address() {
 #[test]
 fn the_limits_bound_connection_time_reply_size() {
     assert_eq!(limits::CONNECT_TIMEOUT_MS, 10_000);
-    assert_eq!(limits::REQUEST_TIMEOUT_MS, 120_000);
+    assert_eq!(limits::REQUEST_TIMEOUT_MS, 300_000);
+    assert_eq!(limits::STALL_TIMEOUT_MS, 90_000);
     assert_eq!(limits::MAXIMUM_RESPONSE_BYTES, 2 * 1024 * 1024);
 }
