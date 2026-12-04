@@ -8,6 +8,7 @@
 
 use leptos::prelude::*;
 use leptos::web_sys::KeyboardEvent;
+use noct_core::limits::agents::MAXIMUM_AGENTS_PER_QUESTION;
 use noct_core::limits::provider_chat::MAXIMUM_QUESTION_CHARACTERS;
 
 use crate::agents_panel;
@@ -20,16 +21,46 @@ use crate::provider::{self, ConsentStatus, ProviderView};
 use crate::sidebar::{self, Shared};
 use crate::workspaces::WorkspacesView;
 
-/// One question of the window and its answer. The session is the answer's state; the turn keeps the question as it was
-/// sent, and the note of the copy button.
+/// One agent's answer to a question: the agent, the answer's state, and the note of its copy button. Each answer is its own
+/// signal, so the stream of one agent redraws only its card.
+#[derive(Clone)]
+pub struct Card {
+    pub mode: &'static str,
+    pub session: RwSignal<Session>,
+    pub copy_note: RwSignal<Option<&'static str>>,
+}
+
+/// One question of the window and its answers, one card per agent. The turn keeps the question as it was sent, and the
+/// card shown when the answers are in tabs.
 #[derive(Clone)]
 pub struct Turn {
     pub id: u64,
-    /// The mode the question was asked in: its agent answers, and the head of the answer names it.
-    pub mode: &'static str,
     pub question: String,
-    pub session: RwSignal<Session>,
-    pub copy_note: RwSignal<Option<&'static str>>,
+    pub cards: Vec<Card>,
+    pub tab: RwSignal<usize>,
+}
+
+impl Turn {
+    fn busy(&self) -> bool {
+        self.cards
+            .iter()
+            .any(|card| card.session.with(Session::busy))
+    }
+
+    /// Whether the answers can be saved: none is still arriving, and at least one is complete and not saved yet.
+    fn can_save(&self) -> bool {
+        !self.busy()
+            && self
+                .cards
+                .iter()
+                .any(|card| card.session.with(Session::can_save))
+    }
+
+    fn saved(&self) -> bool {
+        self.cards
+            .iter()
+            .any(|card| card.session.with(Session::saved))
+    }
 }
 
 /// The chat's state. Every field is a signal, so the value is copied into each closure.
@@ -38,6 +69,8 @@ pub struct ChatState {
     shared: Shared,
     /// The mode the question is asked in: `review`, `build` or `docs`. The app keeps it on the mode it shows.
     mode: RwSignal<&'static str>,
+    /// The agents that answer the next question, in the order of the modes. The mode's agent alone by default.
+    agents: RwSignal<Vec<&'static str>>,
     question: RwSignal<String>,
     turns: RwSignal<Vec<Turn>>,
     next_id: RwSignal<u64>,
@@ -61,6 +94,7 @@ impl ChatState {
         Self {
             shared,
             mode: RwSignal::new("review"),
+            agents: RwSignal::new(vec!["review"]),
             question: RwSignal::new(String::new()),
             turns: RwSignal::new(Vec::new()),
             next_id: RwSignal::new(0),
@@ -120,11 +154,8 @@ impl ChatState {
 
     /// Whether the last question is still running.
     fn busy(self) -> bool {
-        self.turns.with(|turns| {
-            turns
-                .last()
-                .is_some_and(|turn| turn.session.with(Session::busy))
-        })
+        self.turns
+            .with(|turns| turns.last().is_some_and(Turn::busy))
     }
 
     /// Whether the composer may send: the chat is on, a project with a model is chosen, the key is saved, the question has
@@ -260,48 +291,79 @@ impl ChatState {
         }
         self.awaiting.set(None);
         let question = question.trim().to_string();
-        let session = self.in_window(|| RwSignal::new(Session::default()));
-        let copy_note = self.in_window(|| RwSignal::new(None));
-        let mut run = 0;
-        session.update(|session| run = session.start(&workspace));
+        let agents = self.agents.get_untracked();
+        // One card per agent, each with its own run, on screen before the call, so the first event has a place to go.
+        let mut cards = Vec::with_capacity(agents.len());
+        let mut routes = Vec::with_capacity(agents.len());
+        for mode in agents.iter().copied() {
+            let session = self.in_window(|| RwSignal::new(Session::default()));
+            let copy_note = self.in_window(|| RwSignal::new(None));
+            let mut run = 0;
+            session.update(|session| run = session.start(&workspace));
+            cards.push(Card {
+                mode,
+                session,
+                copy_note,
+            });
+            routes.push((mode, session, run));
+        }
+        let tab = self.in_window(|| RwSignal::new(0));
         let id = self.next_id.get_untracked();
         self.next_id.set(id + 1);
         self.turns.update(|turns| {
             turns.push(Turn {
                 id,
-                mode: self.mode.get_untracked(),
                 question: question.clone(),
-                session,
-                copy_note,
+                cards,
+                tab,
             })
         });
         self.question.set(String::new());
         self.save_error.set(None);
 
         let shared = self.shared;
+        let refusals = routes.clone();
         let Some(channel) = ipc::channel(move |text: String| {
-            if let Some(frame) = chat::parse_frame(&text) {
-                if matches!(frame, chat::Frame::Proposed { .. }) {
-                    shared.changes_version.update(|n| *n += 1);
-                }
-                if let chat::Frame::Findings(outcome) = &frame
-                    && outcome.saved_any()
-                {
-                    shared.suggestions_version.update(|n| *n += 1);
-                }
+            // Each event names its agent, and goes to that agent's card only.
+            let Some((agent, frame)) = chat::parse_agent_frame(&text) else {
+                return;
+            };
+            if matches!(frame, chat::Frame::Proposed { .. }) {
+                shared.changes_version.update(|n| *n += 1);
+            }
+            if let chat::Frame::Findings(outcome) = &frame
+                && outcome.saved_any()
+            {
+                shared.suggestions_version.update(|n| *n += 1);
+            }
+            if let Some((_, session, run)) = routes.iter().find(|(mode, _, _)| *mode == agent) {
+                let run = *run;
                 session.update(|session| session.frame(run, frame));
             }
         }) else {
-            session.update(|session| {
-                session.refused(run, "O NOCT não conseguiu abrir a resposta.".to_string())
-            });
+            for (_, session, run) in &refusals {
+                let run = *run;
+                session.update(|session| {
+                    session.refused(run, "O NOCT não conseguiu abrir a resposta.".to_string())
+                });
+            }
             return;
         };
-        let payload =
-            chat::send_payload(&workspace, &question, self.mode.get_untracked(), &channel);
+        let payload = chat::send_payload(
+            &workspace,
+            &question,
+            self.mode.get_untracked(),
+            &agents,
+            &channel,
+        );
         ipc::call_with(chat::SEND, &payload, move |outcome| {
+            // A refusal of the shell comes before any call: every card of the question shows it.
             if let Err(failure) = ipc::reply(outcome) {
-                session.update(|session| session.refused(run, failure.message));
+                for (_, session, run) in &refusals {
+                    let run = *run;
+                    let message = failure.message.clone();
+                    session.update(|session| session.refused(run, message));
+                }
             }
         });
     }
@@ -309,10 +371,12 @@ impl ChatState {
     /// Stops the answer that is running. What arrived stays on screen, and nothing more is shown after the stop.
     fn cancel(self) {
         self.turns.with_untracked(|turns| {
-            if let Some(turn) = turns.last()
-                && turn.session.with_untracked(Session::busy)
-            {
-                turn.session.update(|session| session.cancel());
+            if let Some(turn) = turns.last() {
+                for card in &turn.cards {
+                    if card.session.with_untracked(Session::busy) {
+                        card.session.update(|session| session.cancel());
+                    }
+                }
             }
         });
         ipc::call(chat::CANCEL, |_| {});
@@ -321,8 +385,10 @@ impl ChatState {
     /// Starts a new conversation: the turns on screen are cleared, and the next save creates a conversation of its own. A
     /// question still running is stopped first, so nothing arrives into the new conversation.
     /// Keeps the mode the next question is asked in, as the window shows it: `review`, `build` or `docs`.
+    /// The agents go back to the mode's agent alone.
     pub fn set_mode(self, mode: &'static str) {
         self.mode.set(mode);
+        self.agents.set(vec![mode]);
     }
 
     pub fn new_conversation(self) {
@@ -335,19 +401,41 @@ impl ChatState {
         self.save_error.set(None);
     }
 
-    /// Keeps one answer in a conversation of its project. The conversation is created the first time, and reused after.
-    fn save(self, answer: RwSignal<Session>) {
-        let (run, workspace, content) = answer.with_untracked(|session| {
-            (
-                session.run(),
-                session.workspace().to_string(),
-                // Saved as the screen shows it: the findings block went to Sugestões.
-                noct_core::suggestion_analysis::without_findings(session.answer()),
-            )
-        });
-        if !answer.with_untracked(Session::can_save) || self.save_busy.get_untracked() {
+    /// Keeps the answers of one question in a conversation of its project: one message, with each agent's answer apart in its
+    /// metadata. The conversation is created the first time, and reused after.
+    fn save(self, turn: Turn) {
+        if !turn.can_save() || self.save_busy.get_untracked() {
             return;
         }
+        let mut answers = Vec::new();
+        let mut marks = Vec::new();
+        let mut workspace = String::new();
+        for card in &turn.cards {
+            card.session.with_untracked(|session| {
+                if !session.can_save() {
+                    return;
+                }
+                workspace = session.workspace().to_string();
+                let (name, model) = session.agent().cloned().unwrap_or_else(|| {
+                    (
+                        agents_panel::name_of(card.mode).to_string(),
+                        self.model_label(),
+                    )
+                });
+                answers.push(chat::SavedAnswer {
+                    mode: card.mode.to_string(),
+                    name,
+                    model,
+                    // Saved as the screen shows it: the findings block went to Sugestões.
+                    answer: noct_core::suggestion_analysis::without_findings(session.answer()),
+                });
+                marks.push((card.session, session.run()));
+            });
+        }
+        if answers.is_empty() {
+            return;
+        }
+        let (content, metadata) = chat::saved_message(&answers);
         self.save_busy.set(true);
         self.save_error.set(None);
         let known = self
@@ -356,7 +444,7 @@ impl ChatState {
             .filter(|(known, _)| *known == workspace)
             .map(|(_, id)| id);
         match known {
-            Some(id) => self.write_answer(answer, run, id, content),
+            Some(id) => self.write_answer(marks, id, content, metadata),
             None => ipc::call_with(
                 chat::CONVERSATION_CREATE,
                 &chat::conversation_payload(&workspace),
@@ -364,7 +452,7 @@ impl ChatState {
                     Ok(text) => match serde_json::from_str::<CreatedConversation>(&text) {
                         Ok(created) => {
                             self.conversation.set(Some((workspace, created.id.clone())));
-                            self.write_answer(answer, run, created.id, content);
+                            self.write_answer(marks, created.id, content, metadata);
                         }
                         Err(_) => self.fail_save(ipc::invalid_response().message),
                     },
@@ -376,18 +464,23 @@ impl ChatState {
 
     fn write_answer(
         self,
-        session: RwSignal<Session>,
-        run: u64,
+        marks: Vec<(RwSignal<Session>, u64)>,
         conversation: String,
         content: String,
+        metadata: serde_json::Value,
     ) {
         ipc::call_with(
             chat::SAVE_ASSISTANT,
-            &chat::save_payload(&conversation, &content),
+            &chat::save_payload(&conversation, &content, &metadata),
             move |outcome| {
                 self.save_busy.set(false);
                 match ipc::reply(outcome) {
-                    Ok(_) => session.update(|session| session.mark_saved(run)),
+                    Ok(_) => {
+                        for (session, run) in &marks {
+                            let run = *run;
+                            session.update(|session| session.mark_saved(run));
+                        }
+                    }
                     Err(failure) => {
                         // A conversation that was removed is created again on the next save.
                         if failure.code == "unknown-conversation" {
@@ -427,9 +520,12 @@ pub fn thread(state: ChatState) -> impl IntoView {
     Effect::new(move |previous: Option<usize>| {
         let count = state.turns.with(Vec::len);
         let _ = state.turns.with(|turns| {
-            turns
-                .last()
-                .map(|turn| turn.session.with(|session| session.answer().len()))
+            turns.last().map(|turn| {
+                turn.cards
+                    .iter()
+                    .map(|card| card.session.with(|session| session.answer().len()))
+                    .sum::<usize>()
+            })
         });
         let awaiting = state.awaiting.with(Option::is_some);
         let force = previous != Some(count) || awaiting;
@@ -464,16 +560,172 @@ pub fn thread(state: ChatState) -> impl IntoView {
     }
 }
 
-/// One question and its answer: the question on the right, then the answer with its model, its text, and the tools that
-/// copy it or keep it in a conversation.
+/// One question and its answers: the question on the right, then one card per agent. One answer is drawn alone, two side
+/// by side, three in tabs. The save keeps every complete answer of the question.
 fn turn_view(state: ChatState, turn: Turn) -> impl IntoView {
-    let session = turn.session;
-    let copy_note = turn.copy_note;
+    let layout = chat::layout_of(turn.cards.len());
+    let question = turn.question.clone();
+    let answers = match layout {
+        chat::Layout::Single => {
+            let card = turn.cards[0].clone();
+            card_view(state, card, Some(save_button(state, turn.clone()))).into_any()
+        }
+        chat::Layout::Pair => view! {
+            <div class="agent-cards agent-cards--pair">
+                {turn
+                    .cards
+                    .iter()
+                    .cloned()
+                    .map(|card| {
+                        let name = agents_panel::name_of(card.mode);
+                        view! {
+                            <section class="agent-card" aria-label=name>
+                                {card_view(state, card, None)}
+                            </section>
+                        }
+                    })
+                    .collect_view()}
+            </div>
+        }
+        .into_any(),
+        chat::Layout::Tabs => tabs_view(state, turn.clone()).into_any(),
+    };
+    let several = layout != chat::Layout::Single;
+    let saved_turn = turn.clone();
+    view! {
+        <div class="msg-user">{question}</div>
+        <div class="msg-ai">
+            {answers}
+            {several.then(|| view! { <div class="msg-tools">{save_button(state, turn.clone())}</div> })}
+            {move || {
+                saved_turn
+                    .saved()
+                    .then(|| {
+                        view! {
+                            <p class="note" role="status" data-testid="chat-saved">
+                                "Resposta salva na conversa do projeto."
+                            </p>
+                        }
+                    })
+            }}
+        </div>
+    }
+}
+
+/// The button that keeps the answers of a question in a conversation.
+fn save_button(state: ChatState, turn: Turn) -> AnyView {
+    let label = if turn.cards.len() > 1 {
+        "Salvar respostas"
+    } else {
+        "Salvar"
+    };
+    let check = turn.clone();
+    view! {
+        <button
+            class="tool"
+            type="button"
+            data-testid="chat-save"
+            prop:disabled=move || !check.can_save() || state.save_busy.get()
+            on:click=move |_| state.save(turn.clone())
+        >
+            {bookmark_icon()}
+            {label}
+        </button>
+    }
+    .into_any()
+}
+
+/// Three answers in tabs: one tab per agent, with its state, and the panel of the chosen one. Every panel stays drawn, so
+/// an answer that arrives in a hidden tab is there when its tab is chosen. The arrow keys move between the tabs.
+fn tabs_view(state: ChatState, turn: Turn) -> impl IntoView {
+    let tab = turn.tab;
+    let id = turn.id;
+    let count = turn.cards.len();
+    let tab_id = move |index: usize| format!("turn-{id}-tab-{index}");
+    let panel_id = move |index: usize| format!("turn-{id}-panel-{index}");
+    let go = move |index: usize| {
+        tab.set(index);
+        dom::focus(&tab_id(index));
+    };
+    let tabs = turn
+        .cards
+        .iter()
+        .enumerate()
+        .map(|(index, card)| {
+            let session = card.session;
+            let mode = card.mode;
+            view! {
+                <button
+                    class="agent-tab"
+                    type="button"
+                    role="tab"
+                    id=tab_id(index)
+                    aria-controls=panel_id(index)
+                    aria-selected=move || (tab.get() == index).to_string()
+                    tabindex=move || if tab.get() == index { "0" } else { "-1" }
+                    data-testid="agent-tab"
+                    on:click=move |_| tab.set(index)
+                    on:keydown=move |event: KeyboardEvent| match event.key().as_str() {
+                        "ArrowRight" => {
+                            event.prevent_default();
+                            go((index + 1) % count);
+                        }
+                        "ArrowLeft" => {
+                            event.prevent_default();
+                            go((index + count - 1) % count);
+                        }
+                        _ => {}
+                    }
+                >
+                    <span class="agent-icon agent-icon--sm" aria-hidden="true">{agents_panel::icon(mode)}</span>
+                    <span class="agent-tab__name">{agents_panel::name_of(mode)}</span>
+                    <span
+                        class=move || session.with(|session| match session.phase() {
+                            Phase::Failed(_) => "agent-tab__state is-bad",
+                            Phase::Done => "agent-tab__state is-ok",
+                            _ => "agent-tab__state",
+                        })
+                    >
+                        {move || session.with(|session| chat::card_state(session.phase()))}
+                    </span>
+                </button>
+            }
+        })
+        .collect_view();
+    let panels = turn
+        .cards
+        .into_iter()
+        .enumerate()
+        .map(|(index, card)| {
+            view! {
+                <div
+                    class=move || if tab.get() == index { "agent-panel" } else { "agent-panel is-off" }
+                    role="tabpanel"
+                    id=panel_id(index)
+                    aria-labelledby=tab_id(index)
+                    data-testid="agent-panel"
+                >
+                    {card_view(state, card, None)}
+                </div>
+            }
+        })
+        .collect_view();
+    view! {
+        <div class="agent-tabs" role="tablist" aria-label="Respostas dos agentes">{tabs}</div>
+        {panels}
+    }
+}
+
+/// One agent's answer: its head (the agent, its seal, its state and its model), its text, what it proposed, what became of
+/// its findings, and the tool that copies it. `save` is the save button, drawn with the copy when the answer is alone.
+fn card_view(state: ChatState, card: Card, save: Option<AnyView>) -> impl IntoView {
+    let session = card.session;
+    let copy_note = card.copy_note;
+    let mode = card.mode;
     let phase = move || session.with(|session| session.phase().clone());
     let answer = move || session.with(|session| session.answer().to_string());
     // The agent that answers and its model, as the shell named them; before the shell names them, the mode's agent and
     // the project's model.
-    let mode = turn.mode;
     let agent_name = move || {
         session
             .with(|session| session.agent().map(|(name, _)| name.clone()))
@@ -506,108 +758,91 @@ fn turn_view(state: ChatState, turn: Turn) -> impl IntoView {
         });
     };
     view! {
-        <div class="msg-user">{turn.question.clone()}</div>
-        <div class="msg-ai">
-            <div class="msg-ai__head agent-head" data-testid="answer-agent">
-                <span class="agent-icon agent-icon--sm" aria-hidden="true">{agents_panel::icon(mode)}</span>
-                <span class="agent-head__name">{agent_name}</span>
-                {agents_panel::seal(mode)}
-                {move || matches!(phase(), Phase::Asking).then(|| view! { <span class="agent-head__state">"enviando"</span> })}
-                <span class="agent-head__model mono">{agent_model}</span>
-            </div>
-            {move || {
-                has_text.get().then(|| {
-                    view! {
-                        <div
-                            class=move || {
-                                if matches!(phase(), Phase::Answering) {
-                                    "msg-ai__body chat-answer md is-streaming"
-                                } else {
-                                    "msg-ai__body chat-answer md"
-                                }
+        <div class="msg-ai__head agent-head" data-testid="answer-agent" data-agent=mode>
+            <span class="agent-icon agent-icon--sm" aria-hidden="true">{agents_panel::icon(mode)}</span>
+            <span class="agent-head__name">{agent_name}</span>
+            {agents_panel::seal(mode)}
+            <span
+                class=move || session.with(|session| match session.phase() {
+                    Phase::Failed(_) => "agent-head__state is-bad",
+                    _ => "agent-head__state",
+                })
+                data-testid="agent-state"
+            >
+                {move || session.with(|session| chat::card_state(session.phase()))}
+            </span>
+            <span class="agent-head__model mono">{agent_model}</span>
+        </div>
+        {move || {
+            has_text.get().then(|| {
+                view! {
+                    <div
+                        class=move || {
+                            if matches!(phase(), Phase::Answering) {
+                                "msg-ai__body chat-answer md is-streaming"
+                            } else {
+                                "msg-ai__body chat-answer md"
                             }
-                            data-testid="chat-answer"
-                        >
-                            <For
-                                each=move || blocks.get()
-                                key=|(key, _)| *key
-                                children=|(_, node)| markdown::view(node)
-                            />
-                        </div>
-                    }
-                })
-            }}
-            {move || match phase() {
-                Phase::Failed(message) => view! {
-                    <p class="note" role="alert" data-testid="chat-error">{message}</p>
+                        }
+                        data-testid="chat-answer"
+                    >
+                        <For
+                            each=move || blocks.get()
+                            key=|(key, _)| *key
+                            children=|(_, node)| markdown::view(node)
+                        />
+                    </div>
                 }
-                .into_any(),
-                _ => ().into_any(),
-            }}
-            {move || {
-                session.with(|session| session.proposals().cloned()).map(|(changes, refused, notice)| {
-                    proposals_view(state.shared, changes, refused, notice)
-                })
-            }}
-            {move || {
-                session.with(|session| session.findings().copied()).map(|outcome| {
-                    let words = chat::findings_words(&outcome);
-                    let open = outcome.saved_any().then(|| {
-                        view! {
-                            <button
-                                class="findings-line"
-                                type="button"
-                                data-testid="chat-findings"
-                                on:click=move |_| state.shared.suggestions_requests.update(|n| *n += 1)
-                            >
-                                "Abrir Sugestões"
-                            </button>
-                        }
-                    });
+            })
+        }}
+        {move || match phase() {
+            Phase::Failed(message) => view! {
+                <p class="note" role="alert" data-testid="chat-error">{message}</p>
+            }
+            .into_any(),
+            _ => ().into_any(),
+        }}
+        {move || {
+            session.with(|session| session.proposals().cloned()).map(|(changes, refused, notice)| {
+                proposals_view(state.shared, changes, refused, notice)
+            })
+        }}
+        {move || {
+            session.with(|session| session.findings().copied()).map(|outcome| {
+                let words = chat::findings_words(&outcome);
+                let open = outcome.saved_any().then(|| {
                     view! {
-                        <p class="note" role="status" data-testid="chat-findings-status">{words}</p>
-                        {open}
+                        <button
+                            class="findings-line"
+                            type="button"
+                            data-testid="chat-findings"
+                            on:click=move |_| state.shared.suggestions_requests.update(|n| *n += 1)
+                        >
+                            "Abrir Sugestões"
+                        </button>
                     }
-                })
-            }}
-            <p class="note" role="status" data-testid="chat-status">
-                {move || chat::phase_words(&phase())}
-            </p>
-            <div class="msg-tools">
-                <button
-                    class="tool"
-                    type="button"
-                    prop:disabled=move || answer().is_empty()
-                    on:click=copy
-                >
-                    {copy_icon()}
-                    "Copiar"
-                </button>
-                <button
-                    class="tool"
-                    type="button"
-                    data-testid="chat-save"
-                    prop:disabled=move || {
-                        !session.with(Session::can_save) || state.save_busy.get()
-                    }
-                    on:click=move |_| state.save(session)
-                >
-                    {bookmark_icon()}
-                    "Salvar"
-                </button>
-                {move || copy_note.get().map(|words| view! { <span class="note" role="status">{words}</span> })}
-            </div>
-            {move || {
-                session
-                    .with(Session::saved)
-                    .then(|| {
-                        view! {
-                            <p class="note" role="status" data-testid="chat-saved">
-                                "Resposta salva na conversa do projeto."
-                            </p>
-                        }
-                    })
-            }}
+                });
+                view! {
+                    <p class="note" role="status" data-testid="chat-findings-status">{words}</p>
+                    {open}
+                }
+            })
+        }}
+        <p class="note" role="status" data-testid="chat-status">
+            {move || chat::phase_words(&phase())}
+        </p>
+        <div class="msg-tools">
+            <button
+                class="tool"
+                type="button"
+                prop:disabled=move || answer().is_empty()
+                on:click=copy
+            >
+                {copy_icon()}
+                "Copiar"
+            </button>
+            {save}
+            {move || copy_note.get().map(|words| view! { <span class="note" role="status">{words}</span> })}
         </div>
     }
 }
@@ -714,27 +949,62 @@ pub fn composer(state: ChatState) -> impl IntoView {
             }}
             {move || need_view(state)}
             <div class="composer">
-                {move || {
-                    let mode = state.mode.get();
-                    view! {
-                        <div class="agent-chips" role="group" aria-label="Agente ativo">
-                            <button
-                                class="agent-chip"
-                                type="button"
-                                data-testid="agent-chip"
-                                title="Editar o agente em Ajustes"
-                                on:click=move |_| {
-                                    state.shared.agent_edit.set(Some(mode));
-                                    state.shared.open_settings();
-                                }
-                            >
-                                <span class="agent-icon agent-icon--sm" aria-hidden="true">{agents_panel::icon(mode)}</span>
-                                <span class="agent-chip__name">{agents_panel::name_of(mode)}</span>
-                                {agents_panel::seal(mode)}
-                            </button>
-                        </div>
-                    }
-                }}
+                <div class="agent-chips" role="group" aria-label="Agentes da pergunta">
+                    {agents_panel::MODES
+                        .iter()
+                        .copied()
+                        .map(|mode| {
+                            let on = move || state.agents.with(|agents| agents.contains(&mode));
+                            view! {
+                                <button
+                                    class=move || if on() { "agent-chip is-on" } else { "agent-chip" }
+                                    type="button"
+                                    data-testid="agent-chip"
+                                    data-agent=mode
+                                    aria-pressed=move || on().to_string()
+                                    title=move || {
+                                        let count = state.agents.with(Vec::len);
+                                        if on() && count == 1 {
+                                            "Pelo menos um agente responde"
+                                        } else if on() {
+                                            "Desligar este agente"
+                                        } else if count >= MAXIMUM_AGENTS_PER_QUESTION {
+                                            "No máximo 3 agentes por pergunta"
+                                        } else {
+                                            "Ligar este agente"
+                                        }
+                                    }
+                                    on:click=move |_| {
+                                        state
+                                            .agents
+                                            .update(|agents| *agents = chat::toggle_agent(agents, mode, &agents_panel::MODES));
+                                    }
+                                >
+                                    <span class="agent-icon agent-icon--sm" aria-hidden="true">{agents_panel::icon(mode)}</span>
+                                    <span class="agent-chip__name">{agents_panel::name_of(mode)}</span>
+                                    {agents_panel::seal(mode)}
+                                </button>
+                            }
+                        })
+                        .collect_view()}
+                    <span class="agent-chips__cost" role="status" data-testid="agent-cost">
+                        {move || chat::cost_words(state.agents.with(Vec::len)).unwrap_or_default()}
+                    </span>
+                    <button
+                        class="icon-btn agent-chips__edit"
+                        type="button"
+                        data-testid="agent-edit"
+                        aria-label="Editar o agente em Ajustes"
+                        title="Editar o agente em Ajustes"
+                        on:click=move |_| {
+                            let first = state.agents.with_untracked(|agents| agents.first().copied());
+                            state.shared.agent_edit.set(first);
+                            state.shared.open_settings();
+                        }
+                    >
+                        {sidebar::gear_icon()}
+                    </button>
+                </div>
                 <label for="chat-question" class="sr-only">"Pergunte sobre o projeto"</label>
                 <div class="grow" data-value=move || state.question.get()>
                 <textarea

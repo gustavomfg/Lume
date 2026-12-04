@@ -1676,3 +1676,33 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
 - Checked: `noct-app/tests/mode_permissions.rs` (3), `provider_chat_flow.rs` (25, with the mode and the new default prompt),
   `agents_flow.rs` (6), `noct-ui` native tests (89), and the Chromium check of the proposal flow (now asked in Construir, with the
   agent's name). Not checked: a real OpenRouter call from Construir or Documentar.
+
+## Several agents answer one question (2026-12-04) [security-review]
+
+- The composer shows a chip for each agent. A click turns an agent on or off; one stays on, three at most
+  (`noct_core::limits::agents::MAXIMUM_AGENTS_PER_QUESTION`). The default is the mode's agent alone. With two or more, the
+  composer says "N agentes · o custo multiplica". The gear beside the chips opens the first agent's editor in Ajustes.
+- `provider_chat_send` takes `agents` (optional, 1 to 3, no repeats; `noct_core::agents::agent_set`). The checks of the
+  question (switch, size, project, consent, key) hold for every agent: a project without consent refuses all of them. Each
+  agent's model is resolved apart (`provider_chat::prepare_agents`); an agent without a model fails alone in its card, and the
+  question is refused only when no agent has one. The project is read once and the key resolved once; each agent makes one call
+  with its own instruction, model and mode rules, under the same context and size limits as before. No agent sees another's
+  answer and no agent calls another: the shell starts at most three calls per question and nothing starts more.
+- `ChatControl::start_all` runs one task per agent. The question is busy until the last task ends, and a cancel aborts every
+  task. Every channel event is `AgentEvent { agent, ...event }`, and a failure ends only its agent's answer.
+- Proposals pass the rule of the agent that proposed them (`record_proposals` with that agent's mode). `FileChange` gains
+  `agent`, written only when set, so journals written before read unchanged. Construir and Documentar name the agent of each
+  pending change. Two agents proposing one file leave two pending changes; the second approval meets the existing conflict
+  check. Findings stay Revisão-only; the store lock serializes saves, so the existing deduplication applies.
+- The answers are one card per agent: one alone, two side by side, three in tabs (arrow keys move between tabs). Each card shows
+  its state (escrevendo, pronto, erro). One save writes one message, with each agent's answer, name and model in its metadata.
+- Trust boundary: the window now chooses how many provider calls a question makes (up to three) and which modes' rules apply to
+  the answers. The rules themselves are the shell's, per agent; no window value widens them.
+- Known gap: there is no command or screen that reopens a saved conversation in the chat. The metadata keeps each agent's
+  answer apart for when it exists; this round does not add the reopening.
+- Checked: `noct-core` tests (the agent limit, the journal with and without `agent`), `provider_chat_flow.rs` (29, with the limit,
+  consent for every agent, an agent without a model failing alone, the event shape, and two parallel calls against the fake
+  provider where one is refused and the other completes), `mode_permissions.rs` (4, with three agents on one answer and two
+  changes to one file), `noct-ui` native tests (94), and `check:ui` (35, with three agents in tabs and two side by side, in light
+  and dark). Not checked: real OpenRouter calls with several agents, and the real window.
+

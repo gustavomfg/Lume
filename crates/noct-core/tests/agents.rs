@@ -2,10 +2,10 @@
 
 use noct_core::agent::AgentMode;
 use noct_core::agents::{
-    AgentView, Agents, BUILD_INSTRUCTION, DOCS_INSTRUCTION, REVIEW_INSTRUCTION,
-    default_instruction, name_of, validated_instruction, validated_model,
+    AgentSetRefusal, AgentView, Agents, BUILD_INSTRUCTION, DOCS_INSTRUCTION, REVIEW_INSTRUCTION,
+    agent_set, default_instruction, name_of, validated_instruction, validated_model,
 };
-use noct_core::limits::agents::MAXIMUM_INSTRUCTION_BYTES;
+use noct_core::limits::agents::{MAXIMUM_AGENTS_PER_QUESTION, MAXIMUM_INSTRUCTION_BYTES};
 
 fn stored_one(mode: &str, instruction: &str, model: &str) -> String {
     format!(r#"[{{"mode":"{mode}","instruction":"{instruction}","model":{model}}}]"#)
@@ -228,4 +228,27 @@ fn the_views_do_not_carry_the_permissions_of_a_mode() {
         .collect();
     keys.sort_unstable();
     assert_eq!(keys, ["instruction", "mode", "model", "name"]);
+}
+
+#[test]
+fn a_question_takes_one_to_three_agents_each_once() {
+    use AgentMode::{Build, Docs, Review};
+    assert_eq!(MAXIMUM_AGENTS_PER_QUESTION, 3);
+    assert_eq!(agent_set(&[Build]), Ok(vec![Build]));
+    assert_eq!(
+        agent_set(&[Docs, Review, Build]),
+        Ok(vec![Docs, Review, Build]),
+        "three agents answer, in the order given"
+    );
+    assert_eq!(agent_set(&[]), Err(AgentSetRefusal::Empty));
+    assert_eq!(
+        agent_set(&[Review, Build, Docs, Review]),
+        Err(AgentSetRefusal::TooMany),
+        "a fourth call is refused before any is made"
+    );
+    assert_eq!(
+        agent_set(&[Build, Build]),
+        Err(AgentSetRefusal::Repeated),
+        "the same agent is never asked twice"
+    );
 }

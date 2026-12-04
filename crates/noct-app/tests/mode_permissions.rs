@@ -131,3 +131,70 @@ fn construcao_keeps_every_path_refusal_of_the_shared_rules_and_takes_any_other_p
     );
     assert!(!scratch.path().join("fora.txt").exists());
 }
+
+#[test]
+fn agents_of_one_question_each_keep_their_own_rule_and_name_their_changes() {
+    let scratch = Scratch::new("mode-agents");
+    let persistence = open(&scratch);
+    let workspace = project(&scratch, &persistence, "app");
+    std::fs::write(Path::new(&workspace).join("README.md"), "antigo\n").expect("written");
+    // The three agents of one question answer with the same blocks; each answer passes its own agent's rule only.
+    let text = answer(&[("README.md", "novo\n"), ("main.rs", "fn main() {}\n")]);
+
+    let review =
+        provider_chat::record_proposals(&persistence, &[], &workspace, AgentMode::Review, &text);
+    let docs =
+        provider_chat::record_proposals(&persistence, &[], &workspace, AgentMode::Docs, &text);
+    let build =
+        provider_chat::record_proposals(&persistence, &[], &workspace, AgentMode::Build, &text);
+
+    assert_eq!(
+        review,
+        Proposals::default(),
+        "Revisão still records nothing"
+    );
+    assert_eq!(
+        docs.changes
+            .iter()
+            .map(|c| c.path.as_str())
+            .collect::<Vec<_>>(),
+        ["README.md"],
+        "Documentação still takes Markdown only"
+    );
+    assert_eq!(docs.notice, Some(MARKDOWN_ONLY_NOTICE));
+    assert_eq!(
+        build
+            .changes
+            .iter()
+            .map(|c| c.path.as_str())
+            .collect::<Vec<_>>(),
+        ["README.md", "main.rs"]
+    );
+    let pending: Vec<(String, Option<AgentMode>)> =
+        file_changes::list(&persistence, &[], &workspace)
+            .expect("the changes are listed")
+            .into_iter()
+            .map(|change| (change.path, change.agent))
+            .collect();
+    assert_eq!(
+        pending,
+        [
+            ("README.md".to_string(), Some(AgentMode::Docs)),
+            ("README.md".to_string(), Some(AgentMode::Build)),
+            ("main.rs".to_string(), Some(AgentMode::Build)),
+        ],
+        "two agents' changes to one file both wait, each with its agent"
+    );
+    assert_eq!(
+        std::fs::read_to_string(Path::new(&workspace).join("README.md")).expect("read"),
+        "antigo\n",
+        "nothing is written before an approval"
+    );
+    let first = &docs.changes[0].id;
+    file_changes::approve(&persistence, &[], first).expect("the first approval writes");
+    assert_eq!(
+        file_changes::approve(&persistence, &[], &build.changes[0].id),
+        Err(noct_app::error::CommandError::ChangeConflict),
+        "the second change to the same file meets the existing conflict rule"
+    );
+}

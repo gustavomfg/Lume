@@ -350,7 +350,7 @@ fn project_item(shared: Shared, workspace: &Workspace) -> impl IntoView {
     }
 }
 
-fn gear_icon() -> impl IntoView {
+pub fn gear_icon() -> impl IntoView {
     view! {
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3" />

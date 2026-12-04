@@ -12,7 +12,7 @@ use serde_json::Value;
 use crate::agent::AgentMode;
 use crate::ai::openrouter::validated_model_id;
 use crate::file_change::is_markdown;
-use crate::limits::agents::MAXIMUM_INSTRUCTION_BYTES;
+use crate::limits::agents::{MAXIMUM_AGENTS_PER_QUESTION, MAXIMUM_INSTRUCTION_BYTES};
 use crate::validation::ContractError;
 
 /// The modes in the order Ajustes lists them.
@@ -83,6 +83,36 @@ pub fn check_change(mode: AgentMode, path: &str) -> Result<(), &'static str> {
         ChangeRule::MarkdownOnly if is_markdown(path) => Ok(()),
         ChangeRule::MarkdownOnly => Err(MARKDOWN_ONLY_NOTICE),
     }
+}
+
+/// Why a list of agents for one question is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AgentSetRefusal {
+    /// No agent: a question is always answered by at least one.
+    Empty,
+    /// More agents than [`MAXIMUM_AGENTS_PER_QUESTION`].
+    TooMany,
+    /// The same agent twice: it would answer, and cost, twice.
+    Repeated,
+}
+
+/// The agents that answer one question, in the order given: at least one, at most [`MAXIMUM_AGENTS_PER_QUESTION`], each
+/// once. Each agent answers alone, under the rule of its own mode; none sees the answer of another.
+pub fn agent_set(agents: &[AgentMode]) -> Result<Vec<AgentMode>, AgentSetRefusal> {
+    if agents.is_empty() {
+        return Err(AgentSetRefusal::Empty);
+    }
+    if agents.len() > MAXIMUM_AGENTS_PER_QUESTION {
+        return Err(AgentSetRefusal::TooMany);
+    }
+    let mut set = Vec::with_capacity(agents.len());
+    for agent in agents {
+        if set.contains(agent) {
+            return Err(AgentSetRefusal::Repeated);
+        }
+        set.push(*agent);
+    }
+    Ok(set)
 }
 
 /// One agent as it is stored. `model` is `None` when the agent uses the project's model.

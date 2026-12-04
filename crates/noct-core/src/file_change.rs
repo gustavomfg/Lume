@@ -52,6 +52,10 @@ pub struct FileChange {
     pub base: Option<String>,
     /// The whole new text of the file.
     pub content: String,
+    /// The agent whose answer proposed the change, so the list can name it. `None` for a change proposed otherwise, and for
+    /// a change of a journal written before agents were recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<crate::agent::AgentMode>,
 }
 
 /// What the interface sends to propose a change.

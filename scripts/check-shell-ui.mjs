@@ -220,6 +220,44 @@ const SCENARIOS = [
     expectTheme: 'light',
   },
   {
+    // Three agents answer one question in Revisar: their answers are in tabs, and the failure of one leaves the others.
+    name: 'chat-three-agents-in-tabs',
+    mode: 'chat',
+    theme: 'dark',
+    keyConfigured: true,
+    chat: {
+      kind: 'agents',
+      sequence: [
+        [0, { agent: 'review', kind: 'agent', name: 'Revisão', model: 'openai/gpt-4o' }],
+        [1, { agent: 'build', kind: 'agent', name: 'Construção', model: 'anthropic/claude' }],
+        [2, { agent: 'docs', kind: 'agent', name: 'Documentação', model: 'openai/gpt-4o' }],
+        [3, { agent: 'review', ...delta('Um achado.') }],
+        [4, { agent: 'build', kind: 'failed', code: 'provider-unauthorized' }],
+        [5, { agent: 'docs', ...delta('Um texto.') }],
+        [6, { agent: 'review', kind: 'done' }],
+        [7, { agent: 'docs', kind: 'done' }],
+      ],
+    },
+    expectTheme: 'dark',
+  },
+  {
+    // Two agents answer side by side.
+    name: 'chat-two-agents-side-by-side',
+    mode: 'chat',
+    theme: 'light',
+    keyConfigured: true,
+    chat: {
+      kind: 'pair',
+      sequence: [
+        [0, { agent: 'review', ...delta('Análise.') }],
+        [1, { agent: 'docs', ...delta('Documento.') }],
+        [2, { agent: 'review', kind: 'done' }],
+        [3, { agent: 'docs', kind: 'done' }],
+      ],
+    },
+    expectTheme: 'light',
+  },
+  {
     name: 'chat-renders-markdown-without-html',
     mode: 'chat',
     theme: 'dark',
@@ -382,7 +420,7 @@ function installMock(config) {
   const journal = config.scenario.changes
     ? config.changes.map((change) => ({ ...change }))
     : config.scenario.chat?.kind === 'proposes'
-      ? [{ id: 'c9', workspace: '/work/alpha', path: 'src/x.rs', status: 'pending', base: null, content: 'fn x() {}\n' }]
+      ? [{ id: 'c9', workspace: '/work/alpha', path: 'src/x.rs', status: 'pending', base: null, content: 'fn x() {}\n', agent: 'build' }]
       : []
   const decide = (id, status) => {
     const change = journal.find((entry) => entry.id === id)
@@ -491,7 +529,10 @@ function installMock(config) {
     const chat = config.scenario.chat
     if (chat.refused) return Promise.reject(chat.refused)
     chatRun.channel = Number(payload.onEvent.slice('__CHANNEL__:'.length))
-    chatRun.pending = chat.sequence.map((item) => (item === 'hold' ? 'hold' : { index: item[0], frame: item[1] }))
+    // Every event names its agent, as the shell sends it; a frame of the scenario without one belongs to the first agent.
+    const first = payload.input.agents?.[0] ?? payload.input.mode
+    chatRun.agent = first
+    chatRun.pending = chat.sequence.map((item) => (item === 'hold' ? 'hold' : { index: item[0], frame: { agent: first, ...item[1] } }))
     chatRun.end = chat.sequence.filter((item) => item !== 'hold').length
     return new Promise((resolve) => setTimeout(() => { resolve(null); emitUntilHold() }, 0))
   }
@@ -502,7 +543,7 @@ function installMock(config) {
   }
   const cancelChat = () => {
     // A stale event after the cancel is sent on purpose: the page must ignore it.
-    chatRun.pending = (config.scenario.chat?.afterCancel ?? []).map((item) => ({ index: item[0], frame: item[1] }))
+    chatRun.pending = (config.scenario.chat?.afterCancel ?? []).map((item) => ({ index: item[0], frame: { agent: chatRun.agent, ...item[1] } }))
     emitUntilHold()
     return Promise.resolve(null)
   }
@@ -838,6 +879,22 @@ async function chatFlow(page, scenario, check) {
   check(!(await calls()).some((call) => call.command === 'provider_chat_send'), 'nothing is sent before the permission')
   await page.getByRole('button', { name: 'Agora não', exact: true }).click()
   check((await card.count()) === 0, '"Agora não" hides the card, and nothing is sent')
+  const wanted = scenario.chat?.kind === 'agents' ? ['review', 'build', 'docs'] : scenario.chat?.kind === 'pair' ? ['review', 'docs'] : [asksInBuild ? 'build' : 'review']
+  {
+    // The chips: the mode's agent alone by default, at least one on, and the note of the cost from two agents on.
+    const chip = (agent) => page.locator(`[data-testid="agent-chip"][data-agent="${agent}"]`)
+    const pressed = async () => page.locator('[data-testid="agent-chip"][aria-pressed="true"]').evaluateAll((all) => all.map((element) => element.dataset.agent))
+    check((await page.getByTestId('agent-chip').count()) === 3, 'the composer shows a chip for each agent')
+    check(JSON.stringify(await pressed()) === JSON.stringify([wanted[0]]), "the mode's agent alone answers by default")
+    await chip(wanted[0]).click()
+    check(JSON.stringify(await pressed()) === JSON.stringify([wanted[0]]), 'the last agent on stays on')
+    check(((await page.getByTestId('agent-cost').textContent()) ?? '') === '', 'one agent has no cost note')
+    for (const agent of wanted.slice(1)) await chip(agent).click()
+    check(JSON.stringify(await pressed()) === JSON.stringify(wanted), 'a chip turns its agent on')
+    if (wanted.length > 1) {
+      check((await page.getByTestId('agent-cost').textContent()) === `${wanted.length} agentes · o custo multiplica`, 'two agents or more say the cost multiplies')
+    }
+  }
   await send.click()
   await card.waitFor({ timeout: 8000 })
   await page.getByTestId('consent-allow').click()
@@ -852,9 +909,10 @@ async function chatFlow(page, scenario, check) {
     'the question names its project and its text',
   )
   check(
-    Object.keys(sent?.payload.input ?? {}).sort().join() === 'mode,question,workspace' &&
-      sent.payload.input.mode === (asksInBuild ? 'build' : 'review'),
-    'the question names its mode, and nothing else',
+    Object.keys(sent?.payload.input ?? {}).sort().join() === 'agents,mode,question,workspace' &&
+      sent.payload.input.mode === (asksInBuild ? 'build' : 'review') &&
+      JSON.stringify(sent.payload.input.agents) === JSON.stringify(wanted),
+    'the question names its mode and its agents, and nothing else',
   )
   check(/^__CHANNEL__:\d+$/.test(sent?.payload.onEvent ?? ''), 'the answer comes on a channel')
   check(!JSON.stringify(sent?.payload ?? {}).includes('sk-or'), 'no key is in the question')
@@ -869,19 +927,59 @@ async function chatFlow(page, scenario, check) {
     check((await answer.textContent())?.includes('[alteração proposta: src/x.rs]'), 'the block is shown as one line, not the whole file')
     const head = (await page.getByTestId('answer-agent').first().textContent()) ?? ''
     check(head.includes('Construção') && head.includes('Propõe') && head.includes('openai/gpt-4o'), 'the answer names its agent, the seal of its mode and its model')
-    const chip = page.getByTestId('agent-chip')
-    check((await chip.textContent())?.includes('Construção'), 'the chip over the composer names the agent of the mode')
+    const chip = page.locator('[data-testid="agent-chip"][aria-pressed="true"]')
+    check((await chip.count()) === 1 && (await chip.textContent())?.includes('Construção'), 'the chip of the mode is the one on')
     check(!((await answer.textContent()) ?? '').includes('fn x()'), 'the text of the file is not in the conversation')
     check(!(await calls()).some((call) => call.command.startsWith('file_change_')), 'nothing is approved from the conversation')
     await page.getByTestId('open-build').click()
     await page.getByRole('heading', { name: 'Construir', level: 1 }).waitFor({ timeout: 8000 })
     await page.getByTestId('change').filter({ hasText: 'src/x.rs' }).waitFor({ timeout: 8000 })
     check((await page.getByTestId('change').filter({ hasText: 'src/x.rs' }).count()) === 1, 'the proposed change waits in Construir')
-    // The chip of the active agent opens its editor in Ajustes, with the focus in its instruction.
+    check((await page.getByTestId('change-agent').first().textContent())?.trim() === 'Construção', 'the pending change names the agent that proposed it')
+    // The gear beside the chips opens the editor of the active agent in Ajustes, with the focus in its instruction.
     await page.getByTestId('open-conversation').click()
-    await page.getByTestId('agent-chip').click()
+    await page.getByTestId('agent-edit').click()
     await page.getByTestId('agents').getByTestId('agent-editor').waitFor({ timeout: 8000 })
     await page.waitForFunction(() => document.activeElement?.id === 'agent-build-instruction')
+    return
+  }
+  if (chat.kind === 'agents') {
+    // Three answers are in tabs: each tab says how its answer stands, and the failure of one leaves the others whole.
+    const tabs = page.getByTestId('agent-tab')
+    await tabs.first().waitFor({ timeout: 8000 })
+    check((await tabs.count()) === 3 && (await page.getByRole('tablist', { name: 'Respostas dos agentes' }).count()) === 1, 'three answers are three tabs')
+    await page.waitForFunction(() => [...document.querySelectorAll('.agent-tab__state')].map((element) => element.textContent).join() === 'pronto,erro,pronto')
+    check((await tabs.nth(0).getAttribute('aria-selected')) === 'true', 'the first tab is open')
+    const visible = page.locator('.agent-panel:not(.is-off)')
+    check((await visible.count()) === 1 && (await visible.getByTestId('chat-answer').textContent())?.trim() === 'Um achado.', 'the open tab shows its own answer')
+    await tabs.nth(0).focus()
+    await page.keyboard.press('ArrowRight')
+    check((await tabs.nth(1).getAttribute('aria-selected')) === 'true' && (await tabs.nth(1).evaluate((element) => document.activeElement === element)), 'the arrow keys move between the tabs')
+    check((await visible.getByTestId('chat-error').textContent())?.includes('recusou a chave'), 'the failed agent shows its own failure')
+    check((await visible.getByTestId('chat-answer').count()) === 0, 'and has no answer')
+    await tabs.nth(2).click()
+    check((await visible.getByTestId('chat-answer').textContent())?.trim() === 'Um texto.', 'the third agent answered while the second failed')
+    const head = (await visible.getByTestId('answer-agent').textContent()) ?? ''
+    check(head.includes('Documentação') && head.includes('Só .md') && head.includes('openai/gpt-4o'), 'each answer keeps its agent, seal and model')
+    check((await save.count()) === 1 && (await save.textContent())?.includes('Salvar respostas'), 'one button saves the answers of the question')
+    await save.click()
+    await page.getByTestId('chat-saved').waitFor({ timeout: 8000 })
+    const saved = (await calls()).find((call) => call.command === 'ai_save_assistant')
+    const kept = saved?.payload.input.metadata?.agents ?? []
+    check(
+      kept.map((item) => `${item.mode}:${item.answer}`).join() === 'review:Um achado.,docs:Um texto.',
+      'the saved question keeps each complete answer apart, with its agent',
+    )
+    check(saved?.payload.input.content === '## Revisão\n\nUm achado.\n\n## Documentação\n\nUm texto.', 'the saved text names each agent')
+    return
+  }
+  if (chat.kind === 'pair') {
+    const cards = page.locator('.agent-cards--pair .agent-card')
+    await page.waitForFunction(() => [...document.querySelectorAll('.agent-card [data-testid="agent-state"]')].map((element) => element.textContent).join() === 'pronto,pronto')
+    check((await cards.count()) === 2, 'two answers are two cards')
+    const boxes = await cards.evaluateAll((all) => all.map((element) => element.getBoundingClientRect()))
+    check(Math.abs(boxes[0].top - boxes[1].top) < 1 && boxes[0].right <= boxes[1].left, 'the two cards are side by side')
+    check((await cards.nth(1).getByTestId('chat-answer').textContent())?.trim() === 'Documento.', 'each card holds its own answer')
     return
   }
   if (chat.kind === 'markdown') {

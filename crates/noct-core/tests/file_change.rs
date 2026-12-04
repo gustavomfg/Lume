@@ -17,6 +17,7 @@ fn change(id: &str, status: FileChangeStatus) -> FileChange {
         status,
         base: Some("old\n".to_string()),
         content: "new\n".to_string(),
+        agent: None,
     }
 }
 
@@ -429,4 +430,23 @@ fn files_that_run_on_build_or_install_are_told_and_not_refused() {
         None,
         "[target.'cfg(unix)'.build-dependencies]\ncc = \"1\"\n"
     ));
+}
+
+#[test]
+fn a_change_names_its_agent_and_a_journal_without_agents_still_reads() {
+    let old = r#"{"changes":[{"id":"a","workspace":"/w","path":"x.md","status":"pending","base":null,"content":"x"}]}"#;
+    let journal: FileChangeJournal = serde_json::from_str(old).expect("an older journal is read");
+    assert_eq!(journal.changes[0].agent, None);
+    assert!(
+        !serde_json::to_string(&journal)
+            .expect("written")
+            .contains("agent"),
+        "a change with no agent is written as before"
+    );
+    let mut named = change("b", FileChangeStatus::Pending);
+    named.agent = Some(noct_core::agent::AgentMode::Docs);
+    let text = serde_json::to_string(&named).expect("written");
+    assert!(text.contains(r#""agent":"docs""#));
+    let back: FileChange = serde_json::from_str(&text).expect("read");
+    assert_eq!(back, named);
 }

@@ -7,6 +7,7 @@
 use leptos::prelude::*;
 use noct_core::file_change::{self, FileChange, FileChangeStatus};
 
+use crate::agents_panel;
 use crate::diff::{self, Line};
 use crate::ipc::{self, Failure};
 use crate::sidebar::{self, Shared};
@@ -298,6 +299,15 @@ fn change_card(
                         }
                         .into_any()
                     }}
+                    {change.agent.map(|agent| {
+                        let mode = agent_key(agent);
+                        view! {
+                            <span class="change__agent" data-testid="change-agent" title="O agente que propôs esta alteração">
+                                <span class="agent-icon agent-icon--sm" aria-hidden="true">{agents_panel::icon(mode)}</span>
+                                {agents_panel::name_of(mode)}
+                            </span>
+                        }
+                    })}
                 </div>
                 <span class="note change__count">{summary}</span>
             </div>
@@ -373,5 +383,14 @@ fn steps_view(scope: Scope) -> impl IntoView {
             </div>
         </section>
         <p class="lead" data-testid="changes-empty">{empty}</p>
+    }
+}
+
+/// The mode name of the agent that proposed a change, as the interface names modes.
+fn agent_key(agent: noct_core::agent::AgentMode) -> &'static str {
+    match agent {
+        noct_core::agent::AgentMode::Review => "review",
+        noct_core::agent::AgentMode::Build => "build",
+        noct_core::agent::AgentMode::Docs => "docs",
     }
 }
