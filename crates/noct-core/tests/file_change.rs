@@ -4,6 +4,7 @@
 use noct_core::file_change::{
     FileChange, FileChangeJournal, FileChangeStatus, JournalRefusal, PathRefusal,
     check_relative_path, fits_limit, is_markdown, is_sensitive_name, runs_on_build,
+    touches_dependencies,
 };
 use noct_core::limits::file_change::{
     MAXIMUM_CLOSED_CHANGES, MAXIMUM_FILE_BYTES, MAXIMUM_OPEN_CHANGES,
@@ -449,4 +450,32 @@ fn a_change_names_its_agent_and_a_journal_without_agents_still_reads() {
     assert!(text.contains(r#""agent":"docs""#));
     let back: FileChange = serde_json::from_str(&text).expect("read");
     assert_eq!(back, named);
+}
+
+#[test]
+fn a_change_to_a_manifest_lock_file_or_toolchain_pin_touches_dependencies() {
+    for path in [
+        "Cargo.toml",
+        "crates/app/Cargo.toml",
+        "Cargo.lock",
+        "rust-toolchain.toml",
+        "package.json",
+        "web/package-lock.json",
+        "pom.xml",
+        "build.gradle.kts",
+        "go.mod",
+        "pyproject.toml",
+        "src/App.csproj",
+        ".nvmrc",
+    ] {
+        assert!(touches_dependencies(path), "{path}");
+    }
+    for path in [
+        "src/main.rs",
+        "README.md",
+        "docs/package.json.md",
+        "Cargo.toml.bak",
+    ] {
+        assert!(!touches_dependencies(path), "{path}");
+    }
 }

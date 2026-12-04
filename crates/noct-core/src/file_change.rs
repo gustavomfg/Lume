@@ -383,6 +383,48 @@ pub fn runs_on_build(path: &str, base: Option<&str>, content: &str) -> bool {
     false
 }
 
+/// The files that name a project's dependencies or the version of a build tool: manifests, lock files and toolchain pins.
+const DEPENDENCY_FILES: [&str; 26] = [
+    "cargo.toml",
+    "cargo.lock",
+    "rust-toolchain",
+    "rust-toolchain.toml",
+    "package.json",
+    "package-lock.json",
+    "npm-shrinkwrap.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+    ".nvmrc",
+    ".node-version",
+    ".tool-versions",
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "settings.gradle",
+    "settings.gradle.kts",
+    "gradle-wrapper.properties",
+    "go.mod",
+    "go.sum",
+    "requirements.txt",
+    "pyproject.toml",
+    "pipfile",
+    "gemfile",
+    "composer.json",
+    "global.json",
+];
+/// Endings of project files that name dependencies (.NET projects).
+const DEPENDENCY_ENDINGS: [&str; 3] = [".csproj", ".fsproj", ".vbproj"];
+
+/// Whether a change touches the dependencies of the project or the version of a build tool, so the person is told to check
+/// that it still builds. The change is not refused for it.
+pub fn touches_dependencies(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
+    DEPENDENCY_FILES.contains(&name.as_str())
+        || DEPENDENCY_ENDINGS
+            .iter()
+            .any(|ending| name.ends_with(ending))
+}
+
 /// Whether the text of a change fits the limit. The limit is in bytes, the same as the one the disk read uses.
 pub fn fits_limit(text: &str) -> bool {
     text.len() as u64 <= MAXIMUM_FILE_BYTES

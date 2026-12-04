@@ -316,6 +316,11 @@ fn change_card(
                     "Este arquivo roda código quando você compila ou instala. Leia o diff com atenção."
                 </p>
             })}
+            {file_change::touches_dependencies(&change.path).then(|| view! {
+                <p class="change__warning change__warning--build" role="note" data-testid="change-dependencies">
+                    "Mexe em dependências, confira se compila."
+                </p>
+            })}
             {(!new_file).then(|| view! {
                 <p class="change__warning" role="note">
                     "Este arquivo já existe no projeto. Aprovar substitui o conteúdo inteiro dele pelo da proposta."

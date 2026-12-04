@@ -28,7 +28,8 @@ use crate::limits::suggestion_analysis::{
 };
 use crate::suggestions::SuggestionEvidence;
 use crate::suggestions::{
-    Suggestion, SuggestionInput, SuggestionSnapshot, extract_suggestions, suggestion_identity,
+    Suggestion, SuggestionInput, SuggestionSeverity, SuggestionSnapshot, extract_suggestions,
+    suggestion_identity,
 };
 
 /// What the person asks the analysis to look at first.
@@ -76,7 +77,9 @@ pub fn instructions() -> String {
          Cada sugestão aponta em evidence o arquivo e as linhas que a motivaram, em location no formato \
          caminho/relativo:inicio-fim, usando os números de linha mostrados nos arquivos enviados (no máximo 12 linhas). \
          Só cite arquivos cujo conteúdo foi enviado; a árvore do projeto lista nomes, não conteúdo. \
-         Não aplique as propostas. A pessoa decidirá separadamente.\n"
+         Não aplique as propostas. A pessoa decidirá separadamente.\n{} {}\n",
+        crate::agents::VERSION_RULE,
+        crate::agents::VERSION_FINDINGS_RULE
     )
 }
 
@@ -133,7 +136,8 @@ pub fn findings_instructions() -> String {
          \"complexity\":\"low|medium|high\",\"risk\":\"low|medium|high\"}}]. Exemplo mínimo, só para o formato (não copie \
          o conteúdo):\n\
          ```nocturne-suggestions\n{FINDINGS_EXAMPLE}\n```\n\
-         Sem achado concreto, não escreva o bloco.\n"
+         Sem achado concreto, não escreva o bloco. {}\n",
+        crate::agents::VERSION_FINDINGS_RULE
     )
 }
 
@@ -218,6 +222,87 @@ pub fn verify_evidence(
         .collect();
     suggestion.evidence = Some(verified);
     suggestion
+}
+
+/// The source of the evidence item that marks a claim about the world outside the project (that a version, a release or a
+/// package does or does not exist). The shell cannot check it on the disk, so the window shows it as an external claim, not
+/// verified.
+pub const EXTERNAL_SOURCE: &str = "noct:externa";
+
+/// The detail of that item.
+pub const EXTERNAL_DETAIL: &str = "Afirmação sobre algo fora do projeto, como uma versão ou um lançamento. O NOCT não consegue conferi-la nos arquivos.";
+
+/// Words that name a version or a release.
+const VERSION_WORDS: [&str; 7] = [
+    "versão",
+    "versao",
+    "version",
+    "release",
+    "lançad",
+    "lançament",
+    "edition",
+];
+
+/// Words that say something does not exist or was not released.
+const ABSENCE_WORDS: [&str; 11] = [
+    "não existe",
+    "nao existe",
+    "inexistente",
+    "não foi lançad",
+    "nao foi lancad",
+    "ainda não saiu",
+    "ainda não existe",
+    "does not exist",
+    "doesn't exist",
+    "not exist",
+    "unreleased",
+];
+
+/// Whether a suggestion rests on a claim about the outside world: that a version or a release does not exist. Such a claim
+/// cannot be checked in the project's files, and a model whose knowledge is older than the project often makes it wrongly.
+pub fn is_external_claim(suggestion: &SuggestionInput) -> bool {
+    let text = format!(
+        "{} {} {}",
+        suggestion.title, suggestion.description, suggestion.reasoning
+    )
+    .to_lowercase();
+    VERSION_WORDS.iter().any(|word| text.contains(word))
+        && ABSENCE_WORDS.iter().any(|word| text.contains(word))
+}
+
+/// Marks a suggestion that rests on an external claim, after its evidence was verified: it gets an evidence item with
+/// [`EXTERNAL_SOURCE`], and its severity is capped. With no evidence verified on the disk, the claim is all it rests on and
+/// the severity is at most low; with verified evidence, at most medium. Any other suggestion is returned as it is.
+pub fn mark_external(mut suggestion: SuggestionInput) -> SuggestionInput {
+    if !is_external_claim(&suggestion) {
+        return suggestion;
+    }
+    let evidence = suggestion.evidence.get_or_insert_with(Vec::new);
+    let verified = evidence.iter().any(|item| item.source == VERIFIED_SOURCE);
+    evidence.push(SuggestionEvidence {
+        source: EXTERNAL_SOURCE.to_string(),
+        detail: EXTERNAL_DETAIL.to_string(),
+        location: None,
+    });
+    let cap = if verified {
+        SuggestionSeverity::Medium
+    } else {
+        SuggestionSeverity::Low
+    };
+    if severity_rank(suggestion.severity) > severity_rank(cap) {
+        suggestion.severity = cap;
+    }
+    suggestion
+}
+
+fn severity_rank(severity: SuggestionSeverity) -> u8 {
+    match severity {
+        SuggestionSeverity::Info => 0,
+        SuggestionSeverity::Low => 1,
+        SuggestionSeverity::Medium => 2,
+        SuggestionSeverity::High => 3,
+        SuggestionSeverity::Critical => 4,
+    }
 }
 
 /// An earlier suggestion as an analysis recalls it.
@@ -502,6 +587,52 @@ mod tests {
                 .collect::<Vec<_>>()
                 .join("\n")
         })
+    }
+
+    #[test]
+    fn a_claim_that_a_version_does_not_exist_is_marked_external_and_never_high() {
+        let sent = vec!["src/lib.rs".to_string()];
+        let claim = |location: &str| {
+            let mut suggestion = with_evidence(location);
+            suggestion.title = "Rust 1.95 não existe".to_string();
+            suggestion.description = "A versão do toolchain fixada é inexistente.".to_string();
+            suggestion.severity = SuggestionSeverity::Critical;
+            mark_external(verify_evidence(suggestion, &sent, &file))
+        };
+        let alone = claim("outro.rs:1-2");
+        assert_eq!(
+            alone.severity,
+            SuggestionSeverity::Low,
+            "a claim alone is at most low"
+        );
+        let evidence = alone.evidence.expect("the mark is evidence");
+        assert_eq!(evidence.len(), 1);
+        assert_eq!(evidence[0].source, EXTERNAL_SOURCE);
+        assert_eq!(evidence[0].detail, EXTERNAL_DETAIL);
+
+        let backed = claim("src/lib.rs:1-2");
+        assert_eq!(
+            backed.severity,
+            SuggestionSeverity::Medium,
+            "with lines from the disk, at most medium"
+        );
+        let sources: Vec<String> = backed
+            .evidence
+            .expect("kept")
+            .into_iter()
+            .map(|item| item.source)
+            .collect();
+        assert_eq!(sources, [VERIFIED_SOURCE, EXTERNAL_SOURCE]);
+
+        let mut ordinary = with_evidence("src/lib.rs:1-2");
+        ordinary.severity = SuggestionSeverity::High;
+        let ordinary = mark_external(verify_evidence(ordinary, &sent, &file));
+        assert_eq!(
+            ordinary.severity,
+            SuggestionSeverity::High,
+            "a finding about the code keeps its severity"
+        );
+        assert!(!is_external_claim(&ordinary));
     }
 
     #[test]

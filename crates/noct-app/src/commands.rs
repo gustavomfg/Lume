@@ -552,6 +552,13 @@ async fn answer_of_agent(call: AgentCall, send: impl Fn(ChatEvent) + Send + Sync
     if !complete {
         return;
     }
+    // An answer that ended inside a proposal block was cut: it records no change and saves no finding.
+    if noct_core::proposal_block::read_blocks(&answer).unclosed {
+        send(ChatEvent::Failed {
+            code: provider_chat::INCOMPLETE_CODE.to_string(),
+        });
+        return;
+    }
     let (recorded, report) = tauri::async_runtime::spawn_blocking(move || {
         let recorded = provider_chat::record_proposals(
             &persistence,

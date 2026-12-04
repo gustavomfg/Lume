@@ -332,6 +332,15 @@ pub fn phase_words(phase: &Phase) -> &'static str {
     }
 }
 
+/// The words of an answer the provider cut or took too long to finish. Nothing of it is recorded, and it can be asked again.
+pub const INCOMPLETE_WORDS: &str =
+    "Resposta incompleta. O provedor demorou ou cortou. Nada foi salvo.";
+
+/// Whether a failure leaves the answer incomplete: the provider took too long, cut the stream, or cut a proposed change.
+pub fn is_incomplete(code: &str) -> bool {
+    matches!(code, "timeout" | "stream-truncated" | "answer-incomplete")
+}
+
 /// The words for a failure that ends an answer. The shell sends a code, never the key or the provider's text, so the
 /// words are chosen by the code. A code the interface does not know gets the general words.
 pub fn stream_failure_words(code: &str) -> &'static str {
@@ -345,8 +354,7 @@ pub fn stream_failure_words(code: &str) -> &'static str {
         "provider-unavailable" | "transport" => {
             "Não foi possível falar com o OpenRouter. Verifique a conexão. Nada foi salvo."
         }
-        "timeout" => "O OpenRouter demorou demais e a resposta foi interrompida. Nada foi salvo.",
-        "stream-truncated" => "A resposta foi interrompida antes do fim. Nada foi salvo.",
+        "timeout" | "stream-truncated" | "answer-incomplete" => INCOMPLETE_WORDS,
         "stream-malformed" => {
             "A resposta veio num formato que o NOCT não reconhece. Nada foi salvo."
         }
@@ -389,6 +397,8 @@ pub struct Session {
     findings: Option<FindingsOutcome>,
     /// The agent that answers and its model, as the shell named them for this question.
     agent: Option<(String, String)>,
+    /// Whether the answer ended incomplete, so it can be asked again.
+    incomplete: bool,
 }
 
 impl Session {
@@ -402,6 +412,7 @@ impl Session {
         self.proposals = None;
         self.findings = None;
         self.agent = None;
+        self.incomplete = false;
         self.saved = false;
         self.run
     }
@@ -425,6 +436,7 @@ impl Session {
             Frame::Findings(outcome) => self.findings = Some(outcome),
             Frame::Done => self.phase = Phase::Done,
             Frame::Failed { code } => {
+                self.incomplete = is_incomplete(&code);
                 self.phase = Phase::Failed(stream_failure_words(&code).to_string());
             }
         }
@@ -497,6 +509,11 @@ impl Session {
 
     pub fn saved(&self) -> bool {
         self.saved
+    }
+
+    /// Whether the answer ended incomplete and can be asked again.
+    pub fn incomplete(&self) -> bool {
+        self.incomplete && matches!(self.phase, Phase::Failed(_))
     }
 }
 
@@ -684,6 +701,7 @@ mod tests {
             "transport",
             "timeout",
             "stream-truncated",
+            "answer-incomplete",
             "stream-malformed",
             "response-too-large",
             "provider-error",
@@ -938,5 +956,44 @@ mod tests {
         assert_eq!(metadata["agents"][1]["answer"], "texto");
         let (alone, _) = saved_message(&answers[..1]);
         assert_eq!(alone, "achado", "one answer is saved as it is shown");
+    }
+
+    #[test]
+    fn a_cut_or_slow_answer_is_incomplete_and_can_be_asked_again() {
+        for code in ["timeout", "stream-truncated", "answer-incomplete"] {
+            let mut session = Session::default();
+            let run = session.start("/p");
+            session.frame(run, delta("meio"));
+            session.frame(
+                run,
+                Frame::Failed {
+                    code: code.to_string(),
+                },
+            );
+            assert_eq!(
+                session.phase(),
+                &Phase::Failed(INCOMPLETE_WORDS.to_string()),
+                "{code}"
+            );
+            assert!(session.incomplete(), "{code}");
+            assert!(!session.can_save(), "an incomplete answer is not saved");
+            let again = session.start("/p");
+            assert!(
+                again > run && !session.incomplete() && session.answer().is_empty(),
+                "asked again from the start"
+            );
+        }
+        let mut refused = Session::default();
+        let run = refused.start("/p");
+        refused.frame(
+            run,
+            Frame::Failed {
+                code: "provider-unauthorized".to_string(),
+            },
+        );
+        assert!(
+            !refused.incomplete(),
+            "a refused key is not an incomplete answer"
+        );
     }
 }

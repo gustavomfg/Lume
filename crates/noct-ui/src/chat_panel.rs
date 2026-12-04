@@ -321,7 +321,19 @@ impl ChatState {
         self.question.set(String::new());
         self.save_error.set(None);
 
+        self.send(&workspace, &question, self.mode.get_untracked(), routes);
+    }
+
+    /// Sends a question for the agents of `routes`, each with the card and the run its events go to.
+    fn send(
+        self,
+        workspace: &str,
+        question: &str,
+        mode: &'static str,
+        routes: Vec<(&'static str, RwSignal<Session>, u64)>,
+    ) {
         let shared = self.shared;
+        let agents: Vec<&str> = routes.iter().map(|(agent, _, _)| *agent).collect();
         let refusals = routes.clone();
         let Some(channel) = ipc::channel(move |text: String| {
             // Each event names its agent, and goes to that agent's card only.
@@ -349,13 +361,7 @@ impl ChatState {
             }
             return;
         };
-        let payload = chat::send_payload(
-            &workspace,
-            &question,
-            self.mode.get_untracked(),
-            &agents,
-            &channel,
-        );
+        let payload = chat::send_payload(workspace, question, mode, &agents, &channel);
         ipc::call_with(chat::SEND, &payload, move |outcome| {
             // A refusal of the shell comes before any call: every card of the question shows it.
             if let Err(failure) = ipc::reply(outcome) {
@@ -366,6 +372,31 @@ impl ChatState {
                 }
             }
         });
+    }
+
+    /// Asks one agent again, in its own card, after its answer ended incomplete. Only that agent is called; the other
+    /// answers of the question stay as they are.
+    fn retry(self, question: String, card: Card) {
+        let workspace = card
+            .session
+            .with_untracked(|session| session.workspace().to_string());
+        if !card.session.with_untracked(Session::incomplete)
+            || self.busy()
+            || !self.enabled()
+            || self.key_gate() != Gate::Ready
+            || self.permission_of(&workspace) != Gate::Ready
+        {
+            return;
+        }
+        let mut run = 0;
+        card.session
+            .update(|session| run = session.start(&workspace));
+        self.send(
+            &workspace,
+            &question,
+            card.mode,
+            vec![(card.mode, card.session, run)],
+        );
     }
 
     /// Stops the answer that is running. What arrived stays on screen, and nothing more is shown after the stop.
@@ -568,7 +599,13 @@ fn turn_view(state: ChatState, turn: Turn) -> impl IntoView {
     let answers = match layout {
         chat::Layout::Single => {
             let card = turn.cards[0].clone();
-            card_view(state, card, Some(save_button(state, turn.clone()))).into_any()
+            card_view(
+                state,
+                question.clone(),
+                card,
+                Some(save_button(state, turn.clone())),
+            )
+            .into_any()
         }
         chat::Layout::Pair => view! {
             <div class="agent-cards agent-cards--pair">
@@ -580,7 +617,7 @@ fn turn_view(state: ChatState, turn: Turn) -> impl IntoView {
                         let name = agents_panel::name_of(card.mode);
                         view! {
                             <section class="agent-card" aria-label=name>
-                                {card_view(state, card, None)}
+                                {card_view(state, question.clone(), card, None)}
                             </section>
                         }
                     })
@@ -638,6 +675,7 @@ fn save_button(state: ChatState, turn: Turn) -> AnyView {
 /// Three answers in tabs: one tab per agent, with its state, and the panel of the chosen one. Every panel stays drawn, so
 /// an answer that arrives in a hidden tab is there when its tab is chosen. The arrow keys move between the tabs.
 fn tabs_view(state: ChatState, turn: Turn) -> impl IntoView {
+    let turn_question = turn.question.clone();
     let tab = turn.tab;
     let id = turn.id;
     let count = turn.cards.len();
@@ -705,7 +743,7 @@ fn tabs_view(state: ChatState, turn: Turn) -> impl IntoView {
                     aria-labelledby=tab_id(index)
                     data-testid="agent-panel"
                 >
-                    {card_view(state, card, None)}
+                    {card_view(state, turn_question.clone(), card, None)}
                 </div>
             }
         })
@@ -718,7 +756,13 @@ fn tabs_view(state: ChatState, turn: Turn) -> impl IntoView {
 
 /// One agent's answer: its head (the agent, its seal, its state and its model), its text, what it proposed, what became of
 /// its findings, and the tool that copies it. `save` is the save button, drawn with the copy when the answer is alone.
-fn card_view(state: ChatState, card: Card, save: Option<AnyView>) -> impl IntoView {
+fn card_view(
+    state: ChatState,
+    question: String,
+    card: Card,
+    save: Option<AnyView>,
+) -> impl IntoView {
+    let retry_card = card.clone();
     let session = card.session;
     let copy_note = card.copy_note;
     let mode = card.mode;
@@ -801,6 +845,25 @@ fn card_view(state: ChatState, card: Card, save: Option<AnyView>) -> impl IntoVi
             }
             .into_any(),
             _ => ().into_any(),
+        }}
+        {move || {
+            session.with(Session::incomplete).then(|| {
+                let question = question.clone();
+                let card = retry_card.clone();
+                view! {
+                    <div class="actions actions--start">
+                        <button
+                            class="btn btn--sm"
+                            type="button"
+                            data-testid="agent-retry"
+                            prop:disabled=move || state.busy()
+                            on:click=move |_| state.retry(question.clone(), card.clone())
+                        >
+                            "Tentar de novo"
+                        </button>
+                    </div>
+                }
+            })
         }}
         {move || {
             session.with(|session| session.proposals().cloned()).map(|(changes, refused, notice)| {

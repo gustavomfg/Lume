@@ -28,6 +28,14 @@ pub const BUILD_INSTRUCTION: &str = "Você ajuda a construir o projeto. Explique
 /// The instruction of the Documentação agent, which answers the chat in Documentar.
 pub const DOCS_INSTRUCTION: &str = "Você ajuda a documentar o projeto. Explique o que escrever e, quando for o caso, proponha o texto novo de arquivos Markdown, que a pessoa aprova uma a uma.";
 
+/// The rule about versions that the shell adds to every agent's prompt, after the instruction. A model's knowledge stops at
+/// a date, so a version it does not know may well exist; the rule keeps the answer from saying otherwise. It is part of the
+/// shell's fixed rules, so an edited instruction keeps it.
+pub const VERSION_RULE: &str = "Seu conhecimento pode estar desatualizado. Nunca afirme que uma versão de linguagem, biblioteca ou ferramenta não existe só porque você não a conhece. Se o projeto já usa essa versão, assuma que ela existe. Se tiver dúvida, escreva 'não verificado' e peça para o usuário confirmar.";
+
+/// The rule about findings that rest on a version: never a high one on that alone.
+pub const VERSION_FINDINGS_RULE: &str = "Não crie achado de severidade high ou critical baseado só em uma versão que parece não existir.";
+
 /// The name of a mode's agent. It comes from the mode, so no stored value sets it.
 pub fn name_of(mode: AgentMode) -> &'static str {
     match mode {

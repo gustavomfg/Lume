@@ -31,7 +31,7 @@ use crate::provider_chat::{ChatRequest, Prepared, ProposedChange, prepare};
 use crate::services;
 use noct_core::ai::context::numbered;
 use noct_core::limits::suggestion_analysis::MAXIMUM_PREVIOUS_SUGGESTIONS;
-use noct_core::suggestion_analysis::{Previous, previous_block, verify_evidence};
+use noct_core::suggestion_analysis::{Previous, mark_external, previous_block, verify_evidence};
 use noct_core::suggestions::SuggestionInput;
 
 /// The most suggestions the tab reads for a project.
@@ -179,7 +179,7 @@ fn verified(
     let read = |path: &str| read_project_text(root, path);
     suggestions
         .into_iter()
-        .map(|suggestion| verify_evidence(suggestion, sent, &read))
+        .map(|suggestion| mark_external(verify_evidence(suggestion, sent, &read)))
         .collect()
 }
 
@@ -452,5 +452,6 @@ pub fn only_affected(reply: &str, files: &[String]) -> ProposedBlocks {
     ProposedBlocks {
         accepted,
         refused: blocks.refused + other.len(),
+        unclosed: blocks.unclosed,
     }
 }
