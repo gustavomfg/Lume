@@ -22,14 +22,19 @@ Uma pergunta só é enviada se todas as verificações passarem, nesta ordem:
 2. a pergunta tem texto e até 8000 caracteres;
 3. o projeto está salvo, disponível e **autorizado** (um projeto restaurado precisa ser escolhido de novo);
 4. o projeto tem **consentimento** para o OpenRouter na versão atual do texto de consentimento;
-5. há um **modelo** do OpenRouter: o do agente do modo em que a pergunta foi feita, se ele tiver um próprio, ou o modelo padrão do projeto;
+5. há um **modelo** do OpenRouter para pelo menos um dos agentes da pergunta: o do agente, se ele tiver um próprio, ou o modelo
+   padrão do projeto. Um agente sem modelo falha sozinho, no seu cartão, e os outros respondem;
 6. há uma **chave** salva no cofre do sistema.
 
-Só então o projeto é lido e a chamada é feita. O envio contém:
+A pergunta tem de 1 a 3 agentes (`MAXIMUM_AGENTS_PER_QUESTION`), cada um uma vez; sem lista, responde o agente do modo. As
+verificações 1 a 4 e 6 valem para a pergunta inteira: um projeto sem consentimento recusa todos os agentes. Só então o projeto é
+lido, **uma vez**, e cada agente faz **a sua** chamada, ao mesmo tempo que os outros: o custo multiplica pelo número de agentes.
+Um agente não vê a resposta de outro, e nenhum agente chama outro. Cada chamada tem os mesmos limites de contexto e de tamanho de
+uma pergunta com um agente. O envio de cada agente contém:
 
 - a pergunta;
-- o nome do modelo usado: o do agente do modo, se ele tiver um próprio, ou o do projeto;
-- a instrução do agente do modo (até 4 KiB, como texto), no início do prompt de sistema, seguida das regras fixas desse modo
+- o nome do modelo usado: o do agente, se ele tiver um próprio, ou o do projeto;
+- a instrução do agente (até 4 KiB, como texto), no início do prompt de sistema, seguida das regras fixas do modo do agente
   que o shell acrescenta. A instrução não altera o que o chat pode fazer; ver [agentes dos modos](modes.md#agents-of-the-modes);
 - os arquivos de texto do **topo** do projeto que `noct_core::ai::context::select` aceita: pastas ignoradas, nomes
   sensíveis, arquivos acima de 32 KiB e o total acima de 128 KiB ficam de fora; só UTF-8 é lido; subpastas não são lidas;
@@ -42,23 +47,30 @@ enviados à interface, nos erros nem nos logs.
 
 O chat não executa comandos e não escreve arquivos do projeto. Em **Revisar**, a resposta é só texto e achados: nada fica
 pendente. Em **Construir** e **Documentar**, os blocos de uma resposta completa viram alterações pendentes, sob a regra do modo
-(ver [modos](modes.md#agents-of-the-modes)); cada uma espera a aprovação da pessoa, e nada é gravado antes disso.
+(ver [modos](modes.md#agents-of-the-modes)); cada uma espera a aprovação da pessoa, e nada é gravado antes disso. Numa pergunta
+com vários agentes, cada resposta passa pela regra do **seu** agente (Revisão não registra nada, Documentação só `.md`,
+Construção propõe), e cada alteração pendente guarda o agente que a propôs (`agent` no diário de alterações). Se dois agentes
+propõem o mesmo arquivo, as duas alterações ficam pendentes; a segunda aprovação encontra o arquivo mudado e é recusada como
+conflito, como já acontecia. Os achados continuam só da Revisão e passam pela deduplicação de Sugestões.
 
 A resposta é mostrada na tela. Ela só é guardada quando a
 pessoa clica em **Salvar resposta**, que cria (ou reaproveita, por projeto) uma conversa com `conversations_create` e
-grava o texto da resposta com `ai_save_assistant`. A pergunta não é guardada por esse caminho.
+grava o texto da resposta com `ai_save_assistant`. A pergunta não é guardada por esse caminho. Com vários agentes, um só
+**Salvar respostas** grava uma mensagem: o texto de cada resposta completa sob o nome do seu agente, e, nos metadados,
+`{ agents: [{ mode, name, model, answer }] }`, cada resposta à parte. A interface ainda não reabre uma conversa salva.
 
 ## Comandos
 
 | Comando | Entrada | Resposta |
 | --- | --- | --- |
 | `provider_chat_status` | nenhuma | `{ enabled }`; `false` nesta versão |
-| `provider_chat_send` | `{ input: { workspace, question, mode }, onEvent }`, com `mode` `review`, `build` ou `docs` | nada, quando a chamada começou; os eventos chegam no canal |
+| `provider_chat_send` | `{ input: { workspace, question, mode, agents? }, onEvent }`, com `mode` `review`, `build` ou `docs` e `agents` uma lista de 1 a 3 desses, sem repetição | nada, quando as chamadas começaram; os eventos chegam no canal |
 | `provider_chat_cancel` | nenhuma | nada |
 
-Os eventos do canal são `agent` (com `name` e `model`), `delta` (com `text`), `proposed` (com `changes`, `refused` e `notice`), `findings`, `done` e `failed` (com `code`). Uma chamada termina com exatamente um
-`done` ou um `failed`, salvo cancelamento. Uma resposta cancelada não envia mais eventos. Só uma pergunta roda por vez; uma
-segunda recebe `chat-busy`.
+Cada evento do canal traz `agent` (o modo do agente da resposta) e o seu `kind`. Os eventos são `agent` (com `name` e `model`), `delta` (com `text`), `proposed` (com `changes`, `refused` e `notice`), `findings`, `done` e `failed` (com `code`). Uma chamada termina com exatamente um
+`done` ou um `failed`, salvo cancelamento; a falha de um agente não encerra os outros. Uma resposta cancelada não envia mais
+eventos, e o cancelamento para todos os agentes da pergunta. Só uma pergunta roda por vez, enquanto qualquer agente dela
+responde; uma segunda recebe `chat-busy`.
 
 ## Limites e falhas
 

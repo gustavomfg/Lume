@@ -5,6 +5,7 @@
 //! A question has one run. A frame of an older run, or one that arrives after a cancel, is ignored, so a late event cannot
 //! change the answer of a newer question.
 
+use noct_core::limits::agents::MAXIMUM_AGENTS_PER_QUESTION;
 use noct_core::limits::provider_chat::MAXIMUM_QUESTION_CHARACTERS;
 use serde::Deserialize;
 use serde_json::json;
@@ -160,19 +161,132 @@ pub fn findings_words(outcome: &FindingsOutcome) -> String {
     }
 }
 
-/// Reads one event from the text the channel handed on. An event that is not one of the known kinds is ignored.
+/// Reads one event without its agent. The channel always names the agent ([`parse_agent_frame`]); the tests read the
+/// kinds of events with this.
+#[cfg(test)]
 pub fn parse_frame(text: &str) -> Option<Frame> {
     serde_json::from_str(text).ok()
 }
 
-/// The argument of a question: the project, the text, the mode it is asked in, and the channel, which the shell's command
-/// takes as `onEvent`. The mode is `review`, `build` or `docs`: it picks the agent and the rule of the answer.
-pub fn send_payload(workspace: &str, question: &str, mode: &str, channel: &str) -> String {
+/// One event of a question, with the agent whose answer it belongs to.
+#[derive(Deserialize)]
+struct AgentFrame {
+    agent: String,
+    #[serde(flatten)]
+    frame: Frame,
+}
+
+/// Reads one event of a question with its agent: `review`, `build` or `docs`. An event without an agent, or of a kind
+/// that is not known, is ignored.
+pub fn parse_agent_frame(text: &str) -> Option<(String, Frame)> {
+    let tagged: AgentFrame = serde_json::from_str(text).ok()?;
+    Some((tagged.agent, tagged.frame))
+}
+
+/// The argument of a question: the project, the text, the mode it is asked in, the agents that answer it, and the
+/// channel, which the shell's command takes as `onEvent`. Each agent is `review`, `build` or `docs`; the shell answers with
+/// each one apart, under the rule of its own mode.
+pub fn send_payload(
+    workspace: &str,
+    question: &str,
+    mode: &str,
+    agents: &[&str],
+    channel: &str,
+) -> String {
     json!({
-        "input": { "workspace": workspace, "question": question, "mode": mode },
+        "input": { "workspace": workspace, "question": question, "mode": mode, "agents": agents },
         "onEvent": channel
     })
     .to_string()
+}
+
+/// The agents after a click on the chip of `agent`, in the order of `order`. A chip that is on turns off, unless it is
+/// the last one on: a question always has an agent. A chip that is off turns on, unless the limit is reached.
+pub fn toggle_agent(
+    selected: &[&'static str],
+    agent: &'static str,
+    order: &[&'static str],
+) -> Vec<&'static str> {
+    let on = selected.contains(&agent);
+    if on && selected.len() == 1 {
+        return selected.to_vec();
+    }
+    if !on && selected.len() >= MAXIMUM_AGENTS_PER_QUESTION {
+        return selected.to_vec();
+    }
+    order
+        .iter()
+        .copied()
+        .filter(|mode| {
+            if *mode == agent {
+                !on
+            } else {
+                selected.contains(mode)
+            }
+        })
+        .collect()
+}
+
+/// The note beside the chips when more than one agent answers: each agent is one call, so the cost multiplies.
+pub fn cost_words(agents: usize) -> Option<String> {
+    (agents >= 2).then(|| format!("{agents} agentes · o custo multiplica"))
+}
+
+/// How the answers of one question are laid out: one answer alone, two side by side, three in tabs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    Single,
+    Pair,
+    Tabs,
+}
+
+pub fn layout_of(agents: usize) -> Layout {
+    match agents {
+        0 | 1 => Layout::Single,
+        2 => Layout::Pair,
+        _ => Layout::Tabs,
+    }
+}
+
+/// The state of one agent's answer, in one word, for its card and its tab.
+pub fn card_state(phase: &Phase) -> &'static str {
+    match phase {
+        Phase::Asking | Phase::Answering => "escrevendo",
+        Phase::Done => "pronto",
+        Phase::Failed(_) => "erro",
+        Phase::Cancelled => "parado",
+        Phase::Idle => "",
+    }
+}
+
+/// One agent's answer as it is saved: its mode, its name, its model, and its text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SavedAnswer {
+    pub mode: String,
+    pub name: String,
+    pub model: String,
+    pub answer: String,
+}
+
+/// The content and the metadata of a saved question. The content is the text of the answers, each under its agent's name
+/// when there is more than one, so the conversation reads well as text. The metadata keeps each answer apart, with its
+/// agent and model, so that each can be drawn again in its own card.
+pub fn saved_message(answers: &[SavedAnswer]) -> (String, serde_json::Value) {
+    let content = match answers {
+        [one] => one.answer.clone(),
+        many => many
+            .iter()
+            .map(|answer| format!("## {}\n\n{}", answer.name, answer.answer))
+            .collect::<Vec<_>>()
+            .join("\n\n"),
+    };
+    let agents: Vec<serde_json::Value> = answers
+        .iter()
+        .map(|answer| {
+            json!({ "mode": answer.mode, "name": answer.name, "model": answer.model, "answer": answer.answer })
+        })
+        .collect();
+    (content, json!({ "agents": agents }))
 }
 
 /// The argument that creates a conversation in a project.
@@ -180,9 +294,10 @@ pub fn conversation_payload(workspace: &str) -> String {
     json!({ "input": workspace }).to_string()
 }
 
-/// The argument that keeps an answer in a conversation.
-pub fn save_payload(conversation_id: &str, content: &str) -> String {
-    json!({ "input": { "conversationId": conversation_id, "content": content } }).to_string()
+/// The argument that keeps the answers of a question in a conversation, with the metadata that keeps each agent's answer.
+pub fn save_payload(conversation_id: &str, content: &str, metadata: &serde_json::Value) -> String {
+    json!({ "input": { "conversationId": conversation_id, "content": content, "metadata": metadata } })
+        .to_string()
 }
 
 /// The part of a created conversation that the save needs.
@@ -416,12 +531,17 @@ mod tests {
             "/projetos/app",
             "o que mudou?",
             "build",
+            &["build", "docs"],
             "__CHANNEL__:7",
         ))
         .unwrap();
         assert_eq!(value["input"]["workspace"], "/projetos/app");
         assert_eq!(value["input"]["question"], "o que mudou?");
         assert_eq!(value["input"]["mode"], "build");
+        assert_eq!(
+            value["input"]["agents"],
+            serde_json::json!(["build", "docs"])
+        );
         assert_eq!(value["onEvent"], "__CHANNEL__:7");
         assert!(
             value.get("key").is_none(),
@@ -434,10 +554,15 @@ mod tests {
         let created: serde_json::Value =
             serde_json::from_str(&conversation_payload("/projetos/app")).unwrap();
         assert_eq!(created["input"], "/projetos/app");
-        let saved: serde_json::Value =
-            serde_json::from_str(&save_payload("conv-1", "resposta")).unwrap();
+        let saved: serde_json::Value = serde_json::from_str(&save_payload(
+            "conv-1",
+            "resposta",
+            &serde_json::json!({"agents": []}),
+        ))
+        .unwrap();
         assert_eq!(saved["input"]["conversationId"], "conv-1");
         assert_eq!(saved["input"]["content"], "resposta");
+        assert_eq!(saved["input"]["metadata"]["agents"], serde_json::json!([]));
     }
 
     #[test]
@@ -705,5 +830,113 @@ mod tests {
         let mut session = Session::default();
         session.start("/projetos/app");
         assert_eq!(session.workspace(), "/projetos/app");
+    }
+
+    const ORDER: [&str; 3] = ["review", "build", "docs"];
+
+    #[test]
+    fn a_chip_turns_its_agent_on_or_off_but_one_stays_on_and_three_is_the_most() {
+        assert_eq!(
+            toggle_agent(&["build"], "review", &ORDER),
+            ["review", "build"]
+        );
+        assert_eq!(
+            toggle_agent(&["review", "build"], "docs", &ORDER),
+            ["review", "build", "docs"]
+        );
+        assert_eq!(
+            toggle_agent(&["review", "build"], "review", &ORDER),
+            ["build"]
+        );
+        assert_eq!(
+            toggle_agent(&["build"], "build", &ORDER),
+            ["build"],
+            "the last agent on stays on"
+        );
+        let four = ["review", "build", "docs", "review"];
+        assert_eq!(
+            toggle_agent(&four[..3], "review", &["review", "build", "docs", "extra"]).len(),
+            2,
+            "turning one off is always allowed"
+        );
+        assert_eq!(
+            toggle_agent(
+                &["review", "build", "docs"],
+                "extra",
+                &["review", "build", "docs", "extra"]
+            ),
+            ["review", "build", "docs"],
+            "a fourth agent is never turned on"
+        );
+    }
+
+    #[test]
+    fn the_cost_note_and_the_layout_follow_the_number_of_agents() {
+        assert_eq!(cost_words(1), None);
+        assert_eq!(
+            cost_words(2).as_deref(),
+            Some("2 agentes · o custo multiplica")
+        );
+        assert_eq!(
+            cost_words(3).as_deref(),
+            Some("3 agentes · o custo multiplica")
+        );
+        assert_eq!(layout_of(1), Layout::Single);
+        assert_eq!(layout_of(2), Layout::Pair);
+        assert_eq!(layout_of(3), Layout::Tabs);
+    }
+
+    #[test]
+    fn each_event_goes_to_its_agent_and_a_failure_ends_only_that_answer() {
+        let mut review = Session::default();
+        let mut build = Session::default();
+        let first = review.start("/p");
+        let second = build.start("/p");
+        for text in [
+            r#"{"agent":"review","kind":"delta","text":"ok"}"#,
+            r#"{"agent":"build","kind":"failed","code":"provider-unauthorized"}"#,
+            r#"{"agent":"review","kind":"done"}"#,
+        ] {
+            let (agent, frame) = parse_agent_frame(text).expect("the frame names its agent");
+            match agent.as_str() {
+                "review" => review.frame(first, frame),
+                _ => build.frame(second, frame),
+            }
+        }
+        assert_eq!(review.phase(), &Phase::Done);
+        assert_eq!(review.answer(), "ok");
+        assert!(matches!(build.phase(), Phase::Failed(_)));
+        assert_eq!(card_state(review.phase()), "pronto");
+        assert_eq!(card_state(build.phase()), "erro");
+        assert_eq!(
+            parse_agent_frame(r#"{"kind":"done"}"#),
+            None,
+            "an event without its agent is ignored"
+        );
+    }
+
+    #[test]
+    fn a_saved_question_keeps_each_agents_answer_apart() {
+        let answers = [
+            SavedAnswer {
+                mode: "review".to_string(),
+                name: "Revisão".to_string(),
+                model: "a/m".to_string(),
+                answer: "achado".to_string(),
+            },
+            SavedAnswer {
+                mode: "docs".to_string(),
+                name: "Documentação".to_string(),
+                model: "b/m".to_string(),
+                answer: "texto".to_string(),
+            },
+        ];
+        let (content, metadata) = saved_message(&answers);
+        assert_eq!(content, "## Revisão\n\nachado\n\n## Documentação\n\ntexto");
+        assert_eq!(metadata["agents"][1]["mode"], "docs");
+        assert_eq!(metadata["agents"][1]["model"], "b/m");
+        assert_eq!(metadata["agents"][1]["answer"], "texto");
+        let (alone, _) = saved_message(&answers[..1]);
+        assert_eq!(alone, "achado", "one answer is saved as it is shown");
     }
 }

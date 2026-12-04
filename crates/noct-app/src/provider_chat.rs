@@ -99,14 +99,28 @@ pub struct ChatSwitchRequest {
 /// The built-in endpoint of the chat. A question is never sent to another host.
 pub const OPENROUTER_CHAT_URL: &str = "https://openrouter.ai/api/v1/chat/completions";
 
-/// The request of a question: the project, the text and the mode it is asked in, which picks the agent and the rule of
-/// the answer. The shell reads these three fields only.
+/// The request of a question: the project, the text, the mode it is asked in, and the agents that answer it. With no
+/// agents, the mode's agent answers alone. Each agent answers under the rule of its own mode, whatever the mode of the
+/// window. The shell reads these four fields only.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ChatRequest {
     pub workspace: String,
     pub question: String,
     pub mode: AgentMode,
+    #[serde(default)]
+    pub agents: Vec<AgentMode>,
+}
+
+impl ChatRequest {
+    /// The agents that answer: the ones asked for, or the mode's agent when none is. A list that is too long or that repeats
+    /// an agent is refused before anything is read.
+    pub fn agents(&self) -> Result<Vec<AgentMode>, CommandError> {
+        if self.agents.is_empty() {
+            return Ok(vec![self.mode]);
+        }
+        noct_core::agents::agent_set(&self.agents).map_err(|_| CommandError::InvalidInput)
+    }
 }
 
 /// A question that passed the checks that need no network. The key is named by its reference; the key itself is read in
@@ -140,18 +154,7 @@ pub fn prepare(
     if !consent::is_granted(store, &request.workspace)? {
         return Err(CommandError::ConsentRequired);
     }
-    let model_id = match agent_model {
-        Some(model) => model.to_string(),
-        None => store
-            .workspace_model_bindings()
-            .get(&request.workspace)
-            .map_err(|_| CommandError::Persistence)?
-            .and_then(|bindings| bindings.default_binding)
-            .filter(|model| model.provider_id == OPENROUTER_PROVIDER_ID)
-            .map(|model| model.model_id)
-            .ok_or(CommandError::ModelNotSet)?,
-    };
-    validated_model_id(&model_id).map_err(|_| CommandError::ModelNotSet)?;
+    let model_id = model_of(store, &request.workspace, agent_model)?;
     let key_reference = store
         .settings()
         .value(OPENROUTER_REFERENCE)
@@ -164,6 +167,92 @@ pub fn prepare(
         model_id,
         key_reference,
     })
+}
+
+/// A question that passed the checks that need no network, with the model of each of its agents. The checks of the
+/// question (the switch, the question's size, the agents, an authorized project, the project's consent and a saved key)
+/// hold for every agent: a project without consent refuses the whole question. The model is each agent's own: an agent
+/// without a model fails alone, unless no agent has one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PreparedAgents {
+    pub workspace: String,
+    pub question: String,
+    pub key_reference: String,
+    pub agents: Vec<(AgentMode, Result<String, CommandError>)>,
+}
+
+/// Runs the checks of a question with one or more agents, in the order of [`prepare`], and reads nothing from the project.
+pub fn prepare_agents(
+    store: &Store,
+    blocked: &[PathBuf],
+    request: ChatRequest,
+    enabled: bool,
+    profiles: &noct_core::agents::Agents,
+) -> Result<PreparedAgents, CommandError> {
+    if !enabled {
+        return Err(CommandError::ChatDisabled);
+    }
+    let chosen = request.agents()?;
+    let question = request.question.trim().to_string();
+    if question.is_empty() || question.chars().count() > MAXIMUM_QUESTION_CHARACTERS {
+        return Err(CommandError::InvalidInput);
+    }
+    services::authorized_workspace(store, blocked, &request.workspace)?;
+    if !consent::is_granted(store, &request.workspace)? {
+        return Err(CommandError::ConsentRequired);
+    }
+    let agents: Vec<_> = chosen
+        .into_iter()
+        .map(|mode| {
+            let model = model_of(
+                store,
+                &request.workspace,
+                profiles.get(mode).model.as_deref(),
+            );
+            (mode, model)
+        })
+        .collect();
+    if let Some(Err(first)) = agents
+        .iter()
+        .all(|(_, model)| model.is_err())
+        .then(|| agents[0].1.clone())
+    {
+        return Err(first);
+    }
+    let key_reference = store
+        .settings()
+        .value(OPENROUTER_REFERENCE)
+        .map_err(|_| CommandError::Persistence)?
+        .filter(|reference| !reference.is_empty())
+        .ok_or(CommandError::KeyNotConfigured)?;
+    Ok(PreparedAgents {
+        workspace: request.workspace,
+        question,
+        key_reference,
+        agents,
+    })
+}
+
+/// The model one agent answers with: its own, or the project's default OpenRouter model. A question with several agents
+/// resolves each one's model; an agent with no model to use fails alone.
+pub fn model_of(
+    store: &Store,
+    workspace: &str,
+    agent_model: Option<&str>,
+) -> Result<String, CommandError> {
+    let model_id = match agent_model {
+        Some(model) => model.to_string(),
+        None => store
+            .workspace_model_bindings()
+            .get(workspace)
+            .map_err(|_| CommandError::Persistence)?
+            .and_then(|bindings| bindings.default_binding)
+            .filter(|model| model.provider_id == OPENROUTER_PROVIDER_ID)
+            .map(|model| model.model_id)
+            .ok_or(CommandError::ModelNotSet)?,
+    };
+    validated_model_id(&model_id).map_err(|_| CommandError::ModelNotSet)?;
+    Ok(model_id)
 }
 
 /// The files of the project that a question may carry, read as text. Only the top level of the project is listed, sorted
@@ -304,6 +393,16 @@ pub enum ChatEvent {
     },
 }
 
+/// One event of one agent's answer. A question with several agents sends the events of all of them on one channel, each
+/// tagged with its agent, so the window puts each in its own card. The events of one agent arrive in order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentEvent {
+    pub agent: AgentMode,
+    #[serde(flatten)]
+    pub event: ChatEvent,
+}
+
 /// A change an answer proposed, as the window is told it: the change to open in Construir, and its file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -380,7 +479,7 @@ pub fn record_blocks(
             path: block.path,
             content: block.content,
         };
-        match crate::file_changes::propose(persistence, blocked, proposal) {
+        match crate::file_changes::propose_by(persistence, blocked, proposal, Some(mode)) {
             Ok(change) => proposals.changes.push(ProposedChange {
                 id: change.id,
                 path: change.path,
@@ -447,8 +546,9 @@ pub async fn run_chat(run: ChatRun, on_event: &mut (dyn FnMut(ChatEvent) + Send)
     }
 }
 
-/// The call of the shell that is running, if any. One call runs at a time: a question is refused while one runs, and a
-/// cancel stops it. A call clears its own entry when it ends, and a cancelled call is cleared by the cancel.
+/// The call of the shell that is running, if any. One question runs at a time: a question is refused while one runs, and a
+/// cancel stops it. A question with several agents runs one task per agent; the question ends when the last task ends, and
+/// a cancel stops every task. A task clears its own share when it ends, and a cancelled question is cleared by the cancel.
 #[derive(Default)]
 pub struct ChatControl {
     running: Mutex<Option<Running>>,
@@ -457,42 +557,65 @@ pub struct ChatControl {
 
 struct Running {
     id: u64,
-    task: tauri::async_runtime::JoinHandle<()>,
+    tasks: Vec<tauri::async_runtime::JoinHandle<()>>,
+    left: usize,
 }
 
+/// One task of a question.
+pub type Call = std::pin::Pin<Box<dyn Future<Output = ()> + Send + 'static>>;
+
 impl ChatControl {
-    /// Starts `call` on the async runtime unless a call is running. The lock is held while the task is spawned, so the
-    /// task cannot clear its entry before the entry exists.
+    /// Starts `call` on the async runtime unless a call is running.
     pub fn start(
         self: &Arc<Self>,
         call: impl Future<Output = ()> + Send + 'static,
     ) -> Result<(), CommandError> {
+        self.start_all(vec![Box::pin(call)])
+    }
+
+    /// Starts every call of one question at once, unless a question is running. The lock is held while the tasks are
+    /// spawned, so no task can clear its share before the entry exists.
+    pub fn start_all(self: &Arc<Self>, calls: Vec<Call>) -> Result<(), CommandError> {
         let mut running = lock(&self.running);
         if running.is_some() {
             return Err(CommandError::ChatBusy);
         }
+        if calls.is_empty() {
+            return Ok(());
+        }
         let id = self.last.fetch_add(1, Ordering::Relaxed) + 1;
-        let owner = Arc::clone(self);
-        let task = tauri::async_runtime::spawn(async move {
-            call.await;
-            owner.finish(id);
-        });
-        *running = Some(Running { id, task });
+        let left = calls.len();
+        let tasks = calls
+            .into_iter()
+            .map(|call| {
+                let owner = Arc::clone(self);
+                tauri::async_runtime::spawn(async move {
+                    call.await;
+                    owner.finish(id);
+                })
+            })
+            .collect();
+        *running = Some(Running { id, tasks, left });
         Ok(())
     }
 
     fn finish(&self, id: u64) {
         let mut running = lock(&self.running);
-        if running.as_ref().is_some_and(|current| current.id == id) {
-            *running = None;
+        if let Some(current) = running.as_mut().filter(|current| current.id == id) {
+            current.left = current.left.saturating_sub(1);
+            if current.left == 0 {
+                *running = None;
+            }
         }
     }
 
-    /// Stops the running call. Returns whether there was one to stop.
+    /// Stops every task of the running question. Returns whether there was one to stop.
     pub fn cancel(&self) -> bool {
         match lock(&self.running).take() {
             Some(running) => {
-                running.task.abort();
+                for task in running.tasks {
+                    task.abort();
+                }
                 true
             }
             None => false,

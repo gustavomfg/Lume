@@ -18,8 +18,8 @@ use noct_app::bootstrap::{self, Persistence};
 use noct_app::credentials::OPENROUTER_REFERENCE;
 use noct_app::error::CommandError;
 use noct_app::provider_chat::{
-    ChatControl, ChatEvent, ChatRequest, ChatRun, PROVIDER_CHAT_DEFAULT, body, is_enabled, prepare,
-    project_context, run_chat, set_enabled, status,
+    AgentEvent, ChatControl, ChatEvent, ChatRequest, ChatRun, PROVIDER_CHAT_DEFAULT, body,
+    is_enabled, prepare, prepare_agents, project_context, run_chat, set_enabled, status,
 };
 use noct_app::{consent, services};
 use noct_core::agent::AgentMode;
@@ -100,6 +100,7 @@ fn request(workspace: &str, question: &str) -> ChatRequest {
         workspace: workspace.to_string(),
         question: question.to_string(),
         mode: AgentMode::Review,
+        agents: Vec::new(),
     }
 }
 
@@ -788,4 +789,193 @@ fn an_agent_with_its_own_model_is_asked_with_that_model() {
     .expect("the agent's model passes");
     assert_eq!(project.model_id, MODEL);
     assert_eq!(own.model_id, "vendor/own");
+}
+
+fn with_agents(workspace: &str, agents: &[AgentMode]) -> ChatRequest {
+    ChatRequest {
+        agents: agents.to_vec(),
+        ..request(workspace, "Qual é o estado?")
+    }
+}
+
+fn prepare_with(
+    persistence: &Persistence,
+    request: ChatRequest,
+) -> Result<noct_app::provider_chat::PreparedAgents, CommandError> {
+    let guard = persistence.store.lock().expect("the store is not poisoned");
+    let profiles = noct_app::agent_profiles::load(&guard).expect("the agents are read");
+    prepare_agents(&guard, &[], request, true, &profiles)
+}
+
+#[test]
+fn a_question_takes_at_most_three_agents_each_once_and_one_by_default() {
+    use AgentMode::{Build, Docs, Review};
+    let (scratch, persistence) = fixture("agents-limit");
+    let workspace = ready(&scratch, &persistence);
+
+    let default = prepare_with(&persistence, with_agents(&workspace, &[])).expect("ready");
+    assert_eq!(
+        default.agents,
+        vec![(Review, Ok(MODEL.to_string()))],
+        "with no list, the mode's agent answers alone"
+    );
+    let three = prepare_with(
+        &persistence,
+        with_agents(&workspace, &[Review, Build, Docs]),
+    )
+    .expect("three agents are accepted");
+    assert_eq!(
+        three
+            .agents
+            .iter()
+            .map(|(mode, _)| *mode)
+            .collect::<Vec<_>>(),
+        vec![Review, Build, Docs]
+    );
+    assert_eq!(
+        prepare_with(
+            &persistence,
+            with_agents(&workspace, &[Review, Build, Docs, Review])
+        ),
+        Err(CommandError::InvalidInput),
+        "a fourth agent is refused before anything is read"
+    );
+    assert_eq!(
+        prepare_with(&persistence, with_agents(&workspace, &[Build, Build])),
+        Err(CommandError::InvalidInput),
+        "an agent is never asked twice"
+    );
+    let parsed: Result<ChatRequest, _> = serde_json::from_value(serde_json::json!({
+        "workspace": workspace, "question": "q", "mode": "review", "agents": ["review", "build", "docs", "review"]
+    }));
+    assert_eq!(
+        parsed.expect("the shape is read").agents(),
+        Err(CommandError::InvalidInput)
+    );
+}
+
+#[test]
+fn the_consent_of_the_project_holds_for_every_agent_and_an_agent_without_a_model_fails_alone() {
+    use AgentMode::{Build, Review};
+    let (scratch, persistence) = fixture("agents-consent");
+    let workspace = project(&scratch, &persistence, "app");
+    save_key_reference(&persistence);
+    assert_eq!(
+        prepare_with(&persistence, with_agents(&workspace, &[Review, Build])),
+        Err(CommandError::ConsentRequired),
+        "no agent answers without the project's consent"
+    );
+    grant(&persistence, &workspace);
+    assert_eq!(
+        prepare_with(&persistence, with_agents(&workspace, &[Review, Build])),
+        Err(CommandError::ModelNotSet),
+        "with no model for any agent, the question is refused"
+    );
+    {
+        let guard = persistence.store.lock().expect("the store is not poisoned");
+        noct_app::agent_profiles::set(
+            &guard,
+            &serde_json::from_value(serde_json::json!({
+                "mode": "build", "instruction": "Construa.", "model": "openai/gpt-4o"
+            }))
+            .expect("the request is read"),
+        )
+        .expect("the build agent has its own model");
+    }
+    let prepared = prepare_with(&persistence, with_agents(&workspace, &[Review, Build]))
+        .expect("one agent with a model is enough to ask");
+    assert_eq!(
+        prepared.agents,
+        vec![
+            (Review, Err(CommandError::ModelNotSet)),
+            (Build, Ok("openai/gpt-4o".to_string())),
+        ],
+        "the agent without a model fails alone"
+    );
+}
+
+#[test]
+fn every_event_names_its_agent() {
+    let event = AgentEvent {
+        agent: AgentMode::Docs,
+        event: delta("oi"),
+    };
+    assert_eq!(
+        serde_json::to_value(&event).expect("written"),
+        serde_json::json!({ "agent": "docs", "kind": "delta", "text": "oi" })
+    );
+    let done = AgentEvent {
+        agent: AgentMode::Build,
+        event: ChatEvent::Done,
+    };
+    assert_eq!(
+        serde_json::to_value(&done).expect("written"),
+        serde_json::json!({ "agent": "build", "kind": "done" })
+    );
+}
+
+#[test]
+fn agents_answer_at_the_same_time_and_one_failure_leaves_the_others_answering() {
+    // The fake provider answers the review model and refuses the build model, by the body of each request.
+    let server = serve(|request, stream| {
+        use std::io::Write;
+        if request.contains("\"model\":\"refused/model\"") {
+            let text = "{}";
+            let _ = stream.write_all(
+                format!(
+                    "HTTP/1.1 401 Unauthorized\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}",
+                    text.len()
+                )
+                .as_bytes(),
+            );
+        } else {
+            let body = format!("{}data: [DONE]\n\n", events(&["ok"]));
+            let _ = stream.write_all(format!("{}{body}", head("200 OK", "")).as_bytes());
+        }
+    });
+    let control = Arc::new(ChatControl::default());
+    let sink: Arc<Mutex<Vec<AgentEvent>>> = Arc::new(Mutex::new(Vec::new()));
+    let mut calls: Vec<noct_app::provider_chat::Call> = Vec::new();
+    for (agent, model) in [
+        (AgentMode::Review, MODEL),
+        (AgentMode::Build, "refused/model"),
+    ] {
+        let run = run_for(&server, body(model, "q", &[], "i", agent));
+        let shared = Arc::clone(&sink);
+        calls.push(Box::pin(async move {
+            run_chat(run, &mut |event| {
+                shared.lock().unwrap().push(AgentEvent { agent, event })
+            })
+            .await;
+        }));
+    }
+    control.start_all(calls).expect("the calls start together");
+    assert_eq!(
+        control.start(async {}),
+        Err(CommandError::ChatBusy),
+        "the question is one while any of its agents answers"
+    );
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while control.is_running() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(20));
+    }
+    assert!(
+        !control.is_running(),
+        "the question ends when every agent ends"
+    );
+    let events = sink.lock().unwrap().clone();
+    let of = |agent: AgentMode| -> Vec<ChatEvent> {
+        events
+            .iter()
+            .filter(|event| event.agent == agent)
+            .map(|event| event.event.clone())
+            .collect()
+    };
+    assert_eq!(of(AgentMode::Review), vec![delta("ok"), ChatEvent::Done]);
+    assert_eq!(
+        of(AgentMode::Build),
+        vec![failed(ChatFailure::Unauthorized.code())],
+        "the failure stays with its agent"
+    );
+    assert_eq!(server.connections(), 2, "one call per agent, and no more");
 }

@@ -1833,6 +1833,7 @@ button {
 
 .agent-chips {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 10px 12px 0;
@@ -1865,7 +1866,129 @@ button {
 
 .agent-chip__name {
   font-weight: 500;
+}
+
+/* A chip that is on answers the next question; one that is off stays quiet. */
+.agent-chip.is-on {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--sel);
   color: var(--text);
+}
+
+.agent-chip:not(.is-on) .seal {
+  opacity: 0.6;
+}
+
+.agent-chips__cost {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.agent-chips__cost:empty {
+  display: none;
+}
+
+.agent-chips__cost:empty + .agent-chips__edit {
+  margin-left: auto;
+}
+
+.agent-chips__edit {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.agent-chips__edit svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* The answers of one question: two side by side, three in tabs. Each answer keeps the head of a single answer; the card
+   is a thin line, not a box of its own. */
+.agent-cards--pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.agent-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.agent-tabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.agent-tab {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: -1px;
+  padding: 0 10px 0 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.agent-tab:hover {
+  color: var(--text);
+}
+
+.agent-tab[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+.agent-tab__name {
+  font-weight: 500;
+}
+
+.agent-tab__state {
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+.agent-tab__state.is-ok {
+  color: var(--ok);
+}
+
+.agent-tab__state.is-bad,
+.agent-head__state.is-bad {
+  color: var(--bad);
+}
+
+.agent-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.agent-panel.is-off {
+  display: none;
+}
+
+/* The agent that proposed a change, beside its path. */
+.change__agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 .select:disabled,
@@ -2562,6 +2685,10 @@ button {
 }
 
 @media (max-width: 640px) {
+  .agent-cards--pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .sugg__head {
     flex-direction: column;
   }

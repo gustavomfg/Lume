@@ -49,6 +49,17 @@ pub fn propose(
     blocked: &[PathBuf],
     proposal: FileChangeProposal,
 ) -> Result<FileChange, CommandError> {
+    propose_by(persistence, blocked, proposal, None)
+}
+
+/// Proposes a change as [`propose`] does, and records the agent whose answer proposed it, so the list can name it. The
+/// agent is the shell's: the window never sets it.
+pub fn propose_by(
+    persistence: &Persistence,
+    blocked: &[PathBuf],
+    proposal: FileChangeProposal,
+    agent: Option<noct_core::agent::AgentMode>,
+) -> Result<FileChange, CommandError> {
     let _guard = lock(persistence)?;
     if !fits_limit(&proposal.content) {
         return Err(CommandError::FileNotEditable);
@@ -64,6 +75,7 @@ pub fn propose(
         status: FileChangeStatus::Pending,
         base,
         content: proposal.content,
+        agent,
     };
     let mut journal = load(&persistence.data_directory)?;
     journal.add(change.clone()).map_err(journal_refusal)?;

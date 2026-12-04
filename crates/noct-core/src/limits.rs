@@ -172,6 +172,9 @@ pub mod agents {
     /// The most bytes of the instruction of one agent, after its line endings are normalized to `\n`. The instruction is
     /// text placed at the start of the chat's system prompt; the rules that follow it are the shell's.
     pub const MAXIMUM_INSTRUCTION_BYTES: usize = 4 * 1024;
+    /// The most agents that answer one question. Each agent is one provider call, so the cost of a question multiplies by
+    /// the number of its agents; the agents never call each other, so a question makes at most this many calls.
+    pub const MAXIMUM_AGENTS_PER_QUESTION: usize = 3;
 }
 
 /// Limits of one project analysis (Revisar › Sugestões). The model's reply is untrusted: these bounds are tighter than the

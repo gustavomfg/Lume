@@ -19,7 +19,7 @@ pub const SET: &str = "agents_set";
 pub const RESTORE: &str = "agents_restore";
 
 /// The modes in the order the shell lists them.
-const MODES: [&str; 3] = ["review", "build", "docs"];
+pub const MODES: [&str; 3] = ["review", "build", "docs"];
 
 /// One agent as the shell sends it. The name is the shell's and is not edited.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
