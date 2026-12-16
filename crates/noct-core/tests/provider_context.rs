@@ -2,10 +2,13 @@
 //! case; the one difference (a file named exactly after a sensitive extension) is tested on its own.
 
 use noct_core::ai::context::{
-    ContextFile, Exclusion, is_ignored_relative_path, is_inside_project,
-    is_potentially_sensitive_path, select,
+    ContextFile, Exclusion, ProjectFile, budget_bytes, estimate_tokens, is_ignored_relative_path,
+    is_inside_project, is_potentially_sensitive_path, prioritize, select, skipped_kind,
 };
 use noct_core::limits::provider_context as limits;
+
+/// A budget large enough for the cases that do not test the budget.
+const BUDGET: u64 = 1024 * 1024;
 
 fn file(path: &str, bytes: u64) -> ContextFile {
     ContextFile {
@@ -131,13 +134,16 @@ fn a_path_must_name_a_place_inside_the_project() {
 
 #[test]
 fn a_selection_keeps_the_order_and_excludes_each_file_with_its_reason() {
-    let selection = select(&[
-        file("src/main.rs", 1_000),
-        file(".env", 10),
-        file("node_modules/x.js", 10),
-        file("../outside.txt", 10),
-        file("docs/readme.md", 500),
-    ]);
+    let selection = select(
+        &[
+            file("src/main.rs", 1_000),
+            file(".env", 10),
+            file("node_modules/x.js", 10),
+            file("../outside.txt", 10),
+            file("docs/readme.md", 500),
+        ],
+        BUDGET,
+    );
 
     assert_eq!(selection.included, vec!["src/main.rs", "docs/readme.md"]);
     assert_eq!(selection.bytes, 1_500);
@@ -153,7 +159,7 @@ fn a_selection_keeps_the_order_and_excludes_each_file_with_its_reason() {
 
 #[test]
 fn a_sensitive_file_is_never_included_whatever_its_size() {
-    let selection = select(&[file("credentials.json", 1)]);
+    let selection = select(&[file("credentials.json", 1)], BUDGET);
     assert!(selection.included.is_empty());
     assert_eq!(
         selection.excluded,
@@ -164,7 +170,7 @@ fn a_sensitive_file_is_never_included_whatever_its_size() {
 #[test]
 fn a_file_over_the_per_file_cap_is_excluded_and_does_not_use_the_budget() {
     let too_large = limits::MAXIMUM_FILE_BYTES + 1;
-    let selection = select(&[file("big.rs", too_large), file("small.rs", 100)]);
+    let selection = select(&[file("big.rs", too_large), file("small.rs", 100)], BUDGET);
 
     assert_eq!(
         selection.excluded,
@@ -175,54 +181,172 @@ fn a_file_over_the_per_file_cap_is_excluded_and_does_not_use_the_budget() {
 }
 
 #[test]
-fn the_selection_never_passes_the_budget_and_stops_at_the_first_file_that_does_not_fit() {
-    let each = limits::MAXIMUM_FILE_BYTES;
-    let files: Vec<ContextFile> = (0..10)
-        .map(|index| file(&format!("f{index}.rs"), each))
-        .collect();
-    let selection = select(&files);
-
-    assert!(selection.bytes <= limits::MAXIMUM_CONTEXT_BYTES);
-    assert_eq!(
-        selection.bytes,
-        limits::MAXIMUM_CONTEXT_BYTES,
-        "four files of the cap fill the budget exactly"
-    );
-    assert_eq!(selection.included.len(), 4);
-    assert!(
-        selection
-            .excluded
-            .iter()
-            .all(|(_, reason)| *reason == Exclusion::OverBudget)
-    );
-    assert_eq!(selection.excluded.len(), 6);
-}
-
-#[test]
-fn a_smaller_later_file_is_not_sent_once_the_budget_has_stopped_the_selection() {
-    // Three files of the per-file cap, then one that leaves ten bytes of budget. Each file is within the cap, so only
-    // the budget decides.
+fn the_selection_never_passes_the_budget_and_fills_it_with_later_smaller_files() {
     let cap = limits::MAXIMUM_FILE_BYTES;
-    let mut files = vec![
+    let budget = 3 * cap - 10;
+    let files = vec![
         file("a.rs", cap),
         file("b.rs", cap),
         file("c.rs", cap),
-        file("d.rs", cap - 10),
+        file("e.rs", cap - 15),
+        file("f.rs", 5),
     ];
-    files.push(file("e.rs", 20));
-    files.push(file("f.rs", 5));
-    let selection = select(&files);
+    let selection = select(&files, budget);
 
-    assert_eq!(selection.included, vec!["a.rs", "b.rs", "c.rs", "d.rs"]);
-    assert_eq!(selection.bytes, limits::MAXIMUM_CONTEXT_BYTES - 10);
+    // c.rs needs ten bytes more than what is left; e.rs fits, and the five bytes left take f.rs.
+    assert!(selection.bytes <= budget);
+    assert_eq!(selection.included, vec!["a.rs", "b.rs", "e.rs", "f.rs"]);
+    assert_eq!(selection.bytes, budget);
+    assert_eq!(
+        selection.excluded,
+        vec![("c.rs".to_string(), Exclusion::OverBudget)],
+    );
+}
+
+#[test]
+fn the_budget_follows_the_model_context_and_never_passes_two_mebibytes() {
+    // 60% of the context, at four bytes per token.
+    assert_eq!(budget_bytes(Some(100_000), 0), 240_000);
+    assert_eq!(budget_bytes(Some(8_000), 0), 19_200);
+    // An unknown model is taken as 32k tokens.
+    assert_eq!(budget_bytes(None, 0), 32_000 * 60 * 4 / 100);
+    assert_eq!(budget_bytes(Some(0), 0), budget_bytes(None, 0));
+    // The tree is paid from the same share.
+    assert_eq!(budget_bytes(Some(100_000), 40_000), 200_000);
+    assert_eq!(budget_bytes(Some(1_000), 1_000_000), 0);
+    // A model of a million tokens, or more, stops at the absolute cap.
+    assert_eq!(budget_bytes(Some(1_000_000), 0), 2 * 1024 * 1024);
+    assert_eq!(
+        budget_bytes(Some(u64::MAX), 0),
+        limits::MAXIMUM_REQUEST_CONTEXT_BYTES
+    );
+    assert_eq!(
+        budget_bytes(Some(10_000_000), 100),
+        limits::MAXIMUM_REQUEST_CONTEXT_BYTES - 100
+    );
+
+    // A selection under the budget of a small model stays under it, whatever the files.
+    let files: Vec<ContextFile> = (0..200)
+        .map(|index| file(&format!("src/f{index}.rs"), 4_000))
+        .collect();
+    let small = select(&files, budget_bytes(Some(8_000), 0));
+    assert!(small.bytes <= 19_200);
+    assert_eq!(small.included.len(), 4);
+    let huge = select(&files, budget_bytes(Some(10_000_000), 0));
+    assert!(huge.bytes <= limits::MAXIMUM_REQUEST_CONTEXT_BYTES);
+    assert_eq!(estimate_tokens(4_001), 1_001);
+}
+
+#[test]
+fn generated_and_binary_files_are_recognized_by_name() {
+    for path in [
+        "Cargo.lock",
+        "web/package-lock.json",
+        "yarn.lock",
+        "dist.min.js",
+        "app.js.map",
+        "api.pb.go",
+        "x.generated.ts",
+    ] {
+        assert_eq!(skipped_kind(path), Some(Exclusion::Generated), "{path}");
+    }
+    for path in [
+        "logo.png",
+        "font.woff2",
+        "lib.so",
+        "data.sqlite",
+        "doc.pdf",
+        "icon.svg",
+    ] {
+        assert_eq!(skipped_kind(path), Some(Exclusion::Binary), "{path}");
+    }
+    for path in [
+        "src/main.rs",
+        "README.md",
+        "Cargo.toml",
+        "index.html",
+        "styles.css",
+    ] {
+        assert_eq!(skipped_kind(path), None, "{path}");
+    }
+    let selection = select(
+        &[
+            file("logo.png", 10),
+            file("vendor/x.go", 10),
+            file("ok.rs", 10),
+        ],
+        BUDGET,
+    );
+    assert_eq!(selection.included, vec!["ok.rs"]);
     assert_eq!(
         selection.excluded,
         vec![
-            ("e.rs".to_string(), Exclusion::OverBudget),
-            ("f.rs".to_string(), Exclusion::OverBudget),
-        ],
-        "f.rs would fit in the ten bytes left, and it is still not sent"
+            ("logo.png".to_string(), Exclusion::Binary),
+            ("vendor/x.go".to_string(), Exclusion::Ignored),
+        ]
     );
+}
+
+fn project(path: &str, bytes: u64, modified: u64) -> ProjectFile {
+    ProjectFile {
+        path: path.to_string(),
+        bytes,
+        modified,
+    }
+}
+
+#[test]
+fn the_automatic_order_is_manifests_entry_points_named_recent_then_smallest() {
+    let mut files = vec![
+        project("src/zeta.rs", 50, 0),
+        project("src/alpha.rs", 900, 0),
+        project("src/beta.rs", 10, 0),
+        project("src/handler.rs", 700, 0),
+        project("src/recent.rs", 800, 5_000),
+        project("src/main.rs", 300, 0),
+        project("crates/app/Cargo.toml", 100, 0),
+        project("Cargo.toml", 200, 0),
+        project("README.md", 400, 0),
+    ];
+    files.reverse();
+    let order: Vec<String> = prioritize(&files, "Por que o handler.rs falha?")
+        .into_iter()
+        .map(|file| file.relative_path)
+        .collect();
+    assert_eq!(
+        order,
+        vec![
+            "Cargo.toml",
+            "README.md",
+            "crates/app/Cargo.toml",
+            "src/main.rs",
+            "src/handler.rs",
+            "src/recent.rs",
+            "src/beta.rs",
+            "src/zeta.rs",
+            "src/alpha.rs",
+        ]
+    );
+    // A name inside another word is not a citation, and without a question nothing is raised for it.
+    let plain: Vec<String> = prioritize(&files, "o myhandler.rsx")
+        .into_iter()
+        .map(|file| file.relative_path)
+        .collect();
+    assert_eq!(plain[4], "src/recent.rs");
+}
+
+#[test]
+fn only_the_most_recent_files_are_raised() {
+    let mut files: Vec<ProjectFile> = (0..(limits::RECENT_FILES as u64 + 5))
+        .map(|index| project(&format!("src/f{index:02}.rs"), 1_000 - index, 10 + index))
+        .collect();
+    files.push(project("src/tiny.rs", 1, 0));
+    let order = prioritize(&files, "");
+    assert_eq!(
+        order[0].relative_path,
+        format!("src/f{:02}.rs", limits::RECENT_FILES + 4)
+    );
+    assert_eq!(order[limits::RECENT_FILES].relative_path, "src/tiny.rs");
 }
 
 #[test]
@@ -233,6 +357,9 @@ fn the_exclusion_codes_are_stable() {
         Exclusion::Sensitive,
         Exclusion::TooLarge,
         Exclusion::OverBudget,
+        Exclusion::Generated,
+        Exclusion::Binary,
+        Exclusion::NotText,
     ]
     .map(|reason| reason.code());
     assert_eq!(
@@ -242,13 +369,18 @@ fn the_exclusion_codes_are_stable() {
             "ignored",
             "sensitive",
             "too-large",
-            "over-budget"
+            "over-budget",
+            "generated",
+            "binary",
+            "not-text"
         ]
     );
 }
 
 #[test]
-fn the_caps_are_the_beta_one_values() {
-    assert_eq!(limits::MAXIMUM_CONTEXT_BYTES, 128 * 1024);
-    assert_eq!(limits::MAXIMUM_FILE_BYTES, 32 * 1024);
+fn the_caps_are_the_documented_values() {
+    assert_eq!(limits::MAXIMUM_REQUEST_CONTEXT_BYTES, 2 * 1024 * 1024);
+    assert_eq!(limits::MAXIMUM_FILE_BYTES, 64 * 1024);
+    assert_eq!(limits::DEFAULT_MODEL_CONTEXT_TOKENS, 32_000);
+    assert_eq!(limits::FILES_SHARE_PERCENT, 60);
 }

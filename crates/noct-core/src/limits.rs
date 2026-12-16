@@ -138,14 +138,27 @@ pub mod model_catalog {
 /// Limits of the project context sent with a provider call. The caps are the restrictive values of beta 1: a file larger
 /// than one cap is never sent, and the total never passes the budget.
 pub mod provider_context {
-    /// The most bytes of project files one provider call may carry.
-    pub const MAXIMUM_CONTEXT_BYTES: u64 = 128 * 1024;
-    /// The most bytes of one project file the context may carry.
-    pub const MAXIMUM_FILE_BYTES: u64 = 32 * 1024;
+    /// The absolute cap of project text (files and tree) one provider request may carry, whatever the model's context.
+    pub const MAXIMUM_REQUEST_CONTEXT_BYTES: u64 = 2 * 1024 * 1024;
+    /// The most bytes of one project file the context may carry. A larger file is skipped and listed as too large.
+    pub const MAXIMUM_FILE_BYTES: u64 = 64 * 1024;
+    /// The context window assumed for a model whose window is not known.
+    pub const DEFAULT_MODEL_CONTEXT_TOKENS: u64 = 32_000;
+    /// The share of the model's context the files and the tree may take, in percent. The rest is left for the
+    /// instructions, the question and the answer.
+    pub const FILES_SHARE_PERCENT: u64 = 60;
+    /// The estimate of bytes per token.
+    pub const BYTES_PER_TOKEN: u64 = 4;
     /// The most entries of the project tree (names and sizes, no content) a call carries and the window lists.
     pub const MAXIMUM_TREE_ENTRIES: usize = 2_000;
     /// The most files a saved selection may name.
     pub const MAXIMUM_SELECTED_FILES: usize = 2_000;
+    /// How many of the most recently modified files are raised in the automatic order.
+    pub const RECENT_FILES: usize = 20;
+    /// The most bytes of one `.gitignore` the shell reads; a larger one is not read.
+    pub const MAXIMUM_IGNORE_FILE_BYTES: u64 = 64 * 1024;
+    /// The most left-out files a plan lists for the window; the count of the rest is given.
+    pub const MAXIMUM_LISTED_EXCLUSIONS: usize = 500;
 }
 
 /// Limits of a provider key typed in the settings. The key is sent as an HTTP header, so only visible ASCII is

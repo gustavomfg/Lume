@@ -1,8 +1,8 @@
 //! The project analysis of Revisar › Sugestões, and "Gerar alteração" for an accepted suggestion.
 //!
 //! Both calls pass the same checks as a chat question (`provider_chat::prepare`: the switch, an authorized project, its
-//! consent, a default OpenRouter model and a saved key), send the same project context (`provider_chat::project_context`,
-//! which excludes sensitive and ignored files and keeps the caps), and run on the same `ChatControl`, so one call runs at a
+//! consent, a default OpenRouter model and a saved key), send the same project context (`context_files::gather`,
+//! which excludes sensitive and ignored files and fits the model's budget), and run on the same `ChatControl`, so one call runs at a
 //! time and `provider_chat_cancel` stops either.
 //!
 //! The reply is untrusted. An analysis is read by `noct_core::suggestion_analysis::read_reply`, and only a complete reply

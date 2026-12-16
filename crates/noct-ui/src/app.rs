@@ -90,7 +90,8 @@ pub fn App() -> impl IntoView {
     let chat = chat_panel::ChatState::new(shared);
     chat.read_status();
     chat.watch_consent();
-    let context = context_picker::ContextState::new(shared);
+    let context =
+        context_picker::ContextState::new(shared, chat.agents_signal(), chat.plan_signal());
     context.watch();
     // Revisar has two tabs: the conversation and the project's suggestions.
     let suggestions = suggestions_panel::SuggestionsState::new(shared);
@@ -372,6 +373,7 @@ pub fn App() -> impl IntoView {
                 })}
             </div>
             {context_picker::dialog(context)}
+            {context_picker::list_dialog(context)}
         </div>
     }
 }

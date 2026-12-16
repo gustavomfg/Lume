@@ -1759,3 +1759,33 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
   mapping; `capabilities.rs`, the inventory), `noct-ui` native tests, and `check:ui` (36, with a lost vault reset on a local
   file). Not checked: a real Secret Service without a default collection, KWallet, macOS without a usable Keychain, and the
   real window.
+
+## The context takes every file that fits the model, by default (2026-12-16) [security-review]
+
+- Budget per model (`noct_core::ai::context::budget_bytes`): the files and the tree take at most 60% of the context window of
+  the smallest model among the agents, at 4 bytes per token, never more than 2 MiB per request. A model missing from the
+  model list counts as 32k tokens. The shell reads the window from the model list it keeps (read when the chat is on). The
+  per-file cap goes from 32 KiB to 64 KiB, with its own reader (`context_files::read_context_text`); the evidence checks keep
+  the reader and caps of a proposed change.
+- Automatic context (`context_files::plan`): every folder, without entering what the project's `.gitignore` files ignore
+  (`noct_core::ai::gitignore`, no new dependency) or the dependency and build folders (the list gains `vendor`, `venv`,
+  `__pycache__`, `.gradle`, `Pods` and others). Lock files, minified files, maps, generated files, binaries and images are
+  skipped by name; sensitive names never go. The order (`context::prioritize`): README and manifests, entry points, files
+  named in the question, the 20 most recently changed, then the rest from the smallest. A file that does not fit no longer
+  stops the selection: a later, smaller file may still go. The tree (names only) always goes.
+- "Escolher arquivos" keeps its per-project choice until "Automático" (was "Usar o padrão"), under the same budget.
+- `context_tree` and `context_selection_set` take `agents` and return `plan` (files, bytes, tokens, the window, the budget,
+  the left-out files with their reasons, at most 500 listed, and the counts per rule). No new command. The composer shows
+  "Contexto: N arquivos · ~X mil tokens · de Y mil do modelo", multiplied by the agents when there are two or more, and "Ver
+  lista". The legacy top-level reader `provider_chat::project_context` is removed.
+- Consent: `CONSENT_VERSION` goes to `openrouter-v3`; every project is asked again. The card shows the real count and size of
+  the plan, the exclusions applied and the destination (OpenRouter, openrouter.ai). There is no local provider yet, so the
+  rule that a local provider needs no consent has nothing to apply to.
+- Trust boundary: much more of a project leaves the machine per request (up to 2 MiB instead of 128 KiB, from every folder).
+  The sensitive-name rules, the path rules and the evidence checks are unchanged; `.gitignore` adds exclusions, never
+  inclusions.
+- Checked: core tests (budget per model and the 2 MiB cap, priority order, recent files, generated and binary names,
+  `.gitignore` matching), `context_files.rs` (sensitive and gitignored files never in the files or the tree, recursion, the
+  question's file raised, budget for a small and a huge model, consent v2 asks again), `noct-ui` native tests (indicator,
+  multiplication, reasons), and `check:ui` (36, with the indicator, the list and the consent numbers). Not checked: a real
+  large project against OpenRouter, the token estimate against a real tokenizer, and the real window.
