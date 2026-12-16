@@ -111,7 +111,8 @@ changes them:
 - Restored workspaces remain unauthorized until explicitly reselected.
 - Release builds keep updater signature checks.
 
-When changing a native capability, update together:
+When changing a native capability, update together, in the same PR (in
+separate commits per logical change, see [Git Workflow](#git-workflow)):
 
 - the command and its input/output types;
 - the capability file and the command list;
@@ -291,9 +292,14 @@ The Git history is part of the project's documentation.
 
 Rules:
 
-- One logical change = one commit.
-- Group related code, tests and documentation together.
-- Use Conventional Commits.
+- One logical change = one commit. Never one commit with several independent
+  changes.
+- The code, tests and documentation of a change go in the same PR, but in
+  separate commits per logical change (backend, interface, tests/docs), ideally
+  up to ~400 lines each. Every commit builds and passes `cargo fmt` and
+  `cargo clippy` on its own.
+- Commit messages use the Conventional Commits format `type(scope): summary`,
+  with the why in 1 to 3 lines in the body.
 - Mark commits that change a trust boundary with `[security-review]` and record
   the review in `docs/status.md`.
 - Run the relevant validations before each commit.
