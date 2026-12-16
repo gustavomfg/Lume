@@ -59,7 +59,14 @@ manual.
 
 # Mensagens de commit
 
-Commits Conventional Commits são recomendados, por exemplo:
+Um commit por mudança lógica, nunca um único commit com várias mudanças
+independentes. Código, testes e documentação de uma mudança vão no mesmo Pull
+Request, mas em commits separados (backend, interface, testes/docs), idealmente
+até ~400 linhas cada, e cada commit compila e passa `cargo fmt` e `cargo clippy`
+sozinho.
+
+As mensagens seguem o formato Conventional Commits `tipo(escopo): resumo`, com o
+porquê em 1 a 3 linhas no corpo. Exemplos de resumo:
 
 ```text
 fix(files): refuse a path that leaves the project
