@@ -19,7 +19,7 @@ use noct_app::credentials::OPENROUTER_REFERENCE;
 use noct_app::error::CommandError;
 use noct_app::provider_chat::{
     AgentEvent, ChatControl, ChatEvent, ChatRequest, ChatRun, PROVIDER_CHAT_DEFAULT, body,
-    is_enabled, prepare, prepare_agents, project_context, run_chat, set_enabled, status,
+    is_enabled, prepare, prepare_agents, run_chat, set_enabled, status,
 };
 use noct_app::{consent, services};
 use noct_core::agent::AgentMode;
@@ -261,31 +261,6 @@ fn a_project_that_is_not_saved_authorized_or_available_is_refused() {
             &workspace
         )
         .is_err()
-    );
-}
-
-#[test]
-fn the_context_is_the_top_level_text_the_rules_allow_and_nothing_else() {
-    let (scratch, _persistence) = fixture("chat-context");
-    let folder = scratch.path().join("context");
-    std::fs::create_dir(&folder).expect("the folder is created");
-    std::fs::write(folder.join("README.md"), "# Projeto\nTexto do leitor\n").unwrap();
-    std::fs::write(folder.join("notes.txt"), "anotações\n").unwrap();
-    std::fs::write(folder.join(".env"), "SEGREDO=valor-que-nao-sai\n").unwrap();
-    std::fs::write(folder.join("big.md"), "x".repeat(40 * 1024)).unwrap();
-    std::fs::write(folder.join("data.bin"), [0xff, 0xfe, 0x00]).unwrap();
-    std::fs::create_dir(folder.join("subdir")).unwrap();
-    std::fs::write(folder.join("subdir").join("inner.md"), "dentro\n").unwrap();
-
-    let files = project_context(&folder).expect("the context is read");
-    let names: Vec<&str> = files.iter().map(|(name, _)| name.as_str()).collect();
-    assert_eq!(names, vec!["README.md", "notes.txt"]);
-    assert!(files[0].1.contains("Texto do leitor"));
-    assert!(
-        !files
-            .iter()
-            .any(|(_, text)| text.contains("valor-que-nao-sai")),
-        "a sensitive file is never read into the context"
     );
 }
 

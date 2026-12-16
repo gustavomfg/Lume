@@ -8,10 +8,8 @@
 //! The chat is read-only. It reads the files it sends, it never runs a command, and it never writes to the project. The
 //! answer is kept only when the user saves it, through `ai_save_assistant`.
 
-use std::fs;
 use std::future::Future;
-use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -20,11 +18,9 @@ use noct_core::agent::AgentMode;
 use noct_core::agents::{ChangeRule, change_rule, check_change};
 use noct_core::ai::ProviderSource;
 use noct_core::ai::bindings::OPENROUTER_PROVIDER_ID;
-use noct_core::ai::context::{self, ContextFile};
 use noct_core::ai::network::{AddressResolver, Approval};
 use noct_core::ai::openrouter::{ChatFailure, ChatMessage, Role, chat_body, validated_model_id};
 use noct_core::limits::provider_chat::MAXIMUM_QUESTION_CHARACTERS;
-use noct_core::limits::provider_context::MAXIMUM_FILE_BYTES;
 use noct_db::store::Store;
 use noct_secrets::SecretString;
 use serde::{Deserialize, Serialize};
@@ -253,53 +249,6 @@ pub fn model_of(
     };
     validated_model_id(&model_id).map_err(|_| CommandError::ModelNotSet)?;
     Ok(model_id)
-}
-
-/// The files of the project that a question may carry, read as text. Only the top level of the project is listed, sorted
-/// by name, so the same files are chosen on every call. `context::select` applies the rules: a sensitive name, an
-/// ignored folder, a file over the per-file cap, and the total budget are excluded. A file is read only once it is chosen,
-/// and only if it is UTF-8 text within the cap at the time it is read. A symbolic link is not followed.
-pub fn project_context(workspace: &Path) -> Result<Vec<(String, String)>, CommandError> {
-    let mut candidates = Vec::new();
-    let entries = fs::read_dir(workspace).map_err(|_| CommandError::UnknownWorkspace)?;
-    for entry in entries {
-        let entry = entry.map_err(|_| CommandError::UnknownWorkspace)?;
-        let Ok(name) = entry.file_name().into_string() else {
-            continue;
-        };
-        let Ok(metadata) = entry.path().symlink_metadata() else {
-            continue;
-        };
-        if metadata.is_file() {
-            candidates.push(ContextFile {
-                relative_path: name,
-                bytes: metadata.len(),
-            });
-        }
-    }
-    candidates.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
-
-    let mut files = Vec::new();
-    for path in context::select(&candidates).included {
-        if let Some(text) = read_text_within_cap(&workspace.join(&path)) {
-            files.push((path, text));
-        }
-    }
-    Ok(files)
-}
-
-fn read_text_within_cap(path: &Path) -> Option<String> {
-    let limit = MAXIMUM_FILE_BYTES;
-    let mut bytes = Vec::new();
-    fs::File::open(path)
-        .ok()?
-        .take(limit + 1)
-        .read_to_end(&mut bytes)
-        .ok()?;
-    if bytes.len() as u64 > limit {
-        return None;
-    }
-    String::from_utf8(bytes).ok()
 }
 
 /// The rules of the chat that follow the agent's instruction. They belong to the shell: an instruction can change the tone of an

@@ -90,7 +90,7 @@ The key commands refuse a bad request before the credential store is opened, as 
 | `provider_key_status` | none | `{ provider, configured }` | read | Says whether a key is stored. The reference that marks it is hidden from the settings read. |
 | `provider_key_save` | `{ input: { provider, key } }` | Status, as above. | secret | The key is trimmed, visible ASCII, 8 to 512 characters. It goes to the credential vault. Without secure storage the save is refused with `secure-storage-unavailable` and nothing is saved. |
 | `provider_key_remove` | none | Status, as above. | secret | Removes the stored key and its reference. |
-| `provider_consent_status` | `{ input: { workspace } }` | `{ workspace, provider, granted }` | read | The project must be saved. The consent is per project and per provider, under the version `openrouter-v1`. |
+| `provider_consent_status` | `{ input: { workspace } }` | `{ workspace, provider, granted }` | read | The project must be saved. The consent is per project and per provider, under the version `openrouter-v3`. |
 | `provider_consent_grant` | same as the status | The consent, as above. | database write | Records the consent of the saved project. Nothing is sent to the provider: the chat is not connected in beta 1. |
 | `provider_consent_revoke` | same as the status | The consent, as above. | database write | Removes the consent of the saved project. |
 

@@ -2804,6 +2804,14 @@ button {
   padding: 8px 12px;
 }
 
+/* A heading row inside the list of what goes and what stays out. */
+.ctx-list__group {
+  padding: 8px 12px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 .ctx-row {
   display: flex;
   align-items: center;
@@ -2815,6 +2823,14 @@ button {
 
 .ctx-row:hover {
   background: var(--hover);
+}
+
+.ctx-row--static {
+  cursor: default;
+}
+
+.ctx-row--static:hover {
+  background: none;
 }
 
 .ctx-row.is-blocked {
