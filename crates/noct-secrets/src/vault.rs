@@ -2,13 +2,16 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use keyring_core::{CredentialStore, Entry, Error as KeyringError};
+use keyring_core::CredentialStore;
+use noct_core::ai::provider_key::{VaultMethod, VaultStatus};
 use secrecy::{ExposeSecret, SecretString};
-use zeroize::Zeroizing;
 
 use crate::document::{DocumentFile, MAX_DOCUMENT_BYTES, SecretDocument};
 use crate::envelope::MasterKey;
 use crate::index::CredentialIndex;
+#[cfg(unix)]
+use crate::key_file::KeyFile;
+use crate::keys::{self, KeySource};
 use crate::{CredentialReference, VaultError, default_store};
 
 /// Service name under which the master key is stored in the operating system.
@@ -18,8 +21,9 @@ pub const SERVICE_NAME: &str = "com.nocturne.codex.provider-credentials";
 /// every secret lives in the encrypted document.
 pub const MASTER_KEY_ACCOUNT: &str = "master-key-v1";
 
-/// Keeps provider secrets in an encrypted file and their master key in the operating system
-/// credential store. The non-secret index lists the references that exist.
+/// Keeps provider secrets in an encrypted file and their master key in a [`KeySource`]: the
+/// operating system credential store, or a private local file on Unix. The non-secret index lists
+/// the references that exist.
 ///
 /// A reference is configured only when the index names it and the document holds its secret. Any
 /// other state is treated as not configured: the index without the secret, the secret without an
@@ -29,8 +33,7 @@ pub const MASTER_KEY_ACCOUNT: &str = "master-key-v1";
 /// Every operation holds one lock, so the index, the document and the key never change under a
 /// concurrent caller of this process.
 pub struct ProviderCredentialVault {
-    store: Arc<CredentialStore>,
-    service: String,
+    keys: KeySource,
     index: CredentialIndex,
     document: DocumentFile,
     guard: Mutex<()>,
@@ -53,21 +56,131 @@ impl ProviderCredentialVault {
         Ok(Self::build(default_store()?, service, directory))
     }
 
-    /// Opens the vault on an explicit store. Production code uses [`Self::open`]; tests use an
+    /// Opens the vault on an explicit store. Production code uses [`Self::select`]; tests use an
     /// in-memory store.
     pub fn with_store(store: Arc<CredentialStore>, directory: impl Into<PathBuf>) -> Self {
         Self::build(store, SERVICE_NAME, directory)
     }
 
+    /// Opens the vault with its master key in a local file inside `key_directory`. The file is
+    /// created only when the first secret is stored.
+    #[cfg(unix)]
+    pub fn with_key_file(directory: impl Into<PathBuf>, key_directory: impl Into<PathBuf>) -> Self {
+        Self::from_source(KeySource::File(KeyFile::new(key_directory)), directory)
+    }
+
+    /// Opens the vault and chooses where its master key lives, without asking the user:
+    ///
+    /// 1. A key file in `key_directory` is used when one exists, and the operating system store
+    ///    is not touched.
+    /// 2. Otherwise the operating system store is used when it holds the master key, or when it
+    ///    works: a throwaway value can be written, read back and removed.
+    /// 3. Otherwise, on Unix, the local file is used. Elsewhere the vault cannot be used.
+    ///
+    /// A store that refuses access (locked, or a dismissed unlock prompt) while the vault holds
+    /// secrets fails with `SecureStorageUnavailable`: the key may be behind the lock, so the vault
+    /// does not switch to a file. `store` is `None` when the operating system store cannot be
+    /// opened at all.
+    pub fn select(
+        directory: impl Into<PathBuf>,
+        key_directory: impl Into<PathBuf>,
+        store: Option<Arc<CredentialStore>>,
+    ) -> Result<Self, VaultError> {
+        let directory = directory.into();
+        let key_directory = key_directory.into();
+        #[cfg(unix)]
+        {
+            let file = KeyFile::new(&key_directory);
+            if file.exists()? {
+                return Ok(Self::from_source(KeySource::File(file), directory));
+            }
+        }
+        if let Some(store) = store {
+            let keyring = KeySource::Keyring {
+                store: store.clone(),
+                service: SERVICE_NAME.to_string(),
+                account: MASTER_KEY_ACCOUNT.to_string(),
+            };
+            let vault = Self::from_source(keyring, &directory);
+            match vault.keys.read() {
+                Ok(Some(_)) => return Ok(vault),
+                Ok(None) if keys::keyring_works(&store, SERVICE_NAME) => return Ok(vault),
+                Ok(None) => {}
+                Err(error) if vault.holds_secrets()? => return Err(error),
+                Err(_) => {}
+            }
+        }
+        Self::fallback(directory, key_directory)
+    }
+
+    /// Opens as [`Self::select`] does, on the operating system store of this platform.
+    pub fn open_auto(
+        directory: impl Into<PathBuf>,
+        key_directory: impl Into<PathBuf>,
+    ) -> Result<Self, VaultError> {
+        Self::select(directory, key_directory, default_store().ok())
+    }
+
+    #[cfg(unix)]
+    fn fallback(directory: PathBuf, key_directory: PathBuf) -> Result<Self, VaultError> {
+        Ok(Self::with_key_file(directory, key_directory))
+    }
+
+    #[cfg(not(unix))]
+    fn fallback(_directory: PathBuf, _key_directory: PathBuf) -> Result<Self, VaultError> {
+        Err(VaultError::SecureStorageUnavailable)
+    }
+
     fn build(store: Arc<CredentialStore>, service: &str, directory: impl Into<PathBuf>) -> Self {
+        Self::from_source(
+            KeySource::Keyring {
+                store,
+                service: service.to_string(),
+                account: MASTER_KEY_ACCOUNT.to_string(),
+            },
+            directory,
+        )
+    }
+
+    fn from_source(keys: KeySource, directory: impl Into<PathBuf>) -> Self {
         let directory = directory.into();
         Self {
-            store,
-            service: service.to_string(),
+            keys,
             index: CredentialIndex::new(&directory),
             document: DocumentFile::new(&directory),
             guard: Mutex::new(()),
         }
+    }
+
+    /// Where the master key of this vault lives.
+    pub fn method(&self) -> VaultMethod {
+        self.keys.method()
+    }
+
+    /// The state the interface shows. The vault is unrecoverable when it holds secrets and the
+    /// master key is missing or does not open them; only a reset leads out of that state. The
+    /// reply carries no secret and no key.
+    pub fn status(&self) -> Result<VaultStatus, VaultError> {
+        let _guard = self.lock();
+        let unrecoverable = if self.holds_secrets()? {
+            match self.keys.read()? {
+                None => true,
+                Some(bytes) => match MasterKey::from_stored(bytes) {
+                    Ok(key) => match self.document.load(&key) {
+                        Ok(_) => false,
+                        Err(VaultError::CorruptStore) => true,
+                        Err(error) => return Err(error),
+                    },
+                    Err(_) => true,
+                },
+            }
+        } else {
+            false
+        };
+        Ok(VaultStatus {
+            method: self.method(),
+            unrecoverable,
+        })
     }
 
     /// Stores a new secret and returns its reference.
@@ -191,37 +304,26 @@ impl ProviderCredentialVault {
     /// Clears the vault: the document, the index and the master key. It is the only way back after
     /// a lost key, and the caller must ask the user first.
     ///
-    /// The store is checked first. An entry that is missing is the case a reset exists for. A
-    /// locked or unavailable store fails with `SecureStorageUnavailable` and nothing changes; the
-    /// caller must not offer a reset then, and no key is created.
+    /// The key source is checked first. A key that is missing is the case a reset exists for. A
+    /// locked or unavailable operating system store fails with `SecureStorageUnavailable` and
+    /// nothing changes; no key is created. A key file is removed without being read, so a file
+    /// refused for its permissions can still be cleared.
     pub fn reset(&self) -> Result<(), VaultError> {
         let _guard = self.lock();
-        let entry = self.entry(MASTER_KEY_ACCOUNT).map_err(read_error)?;
-        let key_present = match entry.get_secret() {
-            Ok(bytes) => {
-                let _erased = Zeroizing::new(bytes);
-                true
-            }
-            Err(KeyringError::NoEntry) => false,
-            Err(error) => return Err(read_error(error)),
-        };
+        self.keys.check_removable()?;
         self.document.remove()?;
         self.index.save(&[])?;
-        if key_present {
-            match entry.delete_credential() {
-                Ok(()) | Err(KeyringError::NoEntry) => {}
-                Err(error) => return Err(write_error(error)),
-            }
-        }
-        Ok(())
+        self.keys.remove()
     }
 
     fn lock(&self) -> MutexGuard<'_, ()> {
         self.guard.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn entry(&self, account: &str) -> keyring_core::Result<Entry> {
-        self.store.build(&self.service, account, None)
+    /// Whether the vault holds anything a lost key would make unreadable: a reference in the
+    /// index, or the encrypted document.
+    fn holds_secrets(&self) -> Result<bool, VaultError> {
+        Ok(!self.index.load()?.is_empty() || self.document.exists()?)
     }
 
     /// The document, when the index names the reference and the document exists. Otherwise the
@@ -237,21 +339,19 @@ impl ProviderCredentialVault {
         self.document.load(&key)
     }
 
-    /// Reads the master key from the operating system store. A key is created only when
+    /// Reads the master key from its source. A key is created only when
     /// `allow_new` is set, which is when the vault holds nothing yet. When secrets exist and the
     /// key is gone, the vault reports it. A new key could not open the old secrets, and creating
     /// one would hide the loss.
     fn master_key(&self, allow_new: bool) -> Result<MasterKey, VaultError> {
-        let entry = self.entry(MASTER_KEY_ACCOUNT).map_err(read_error)?;
-        match entry.get_secret() {
-            Ok(bytes) => MasterKey::from_stored(Zeroizing::new(bytes)),
-            Err(KeyringError::NoEntry) if allow_new => {
+        match self.keys.read()? {
+            Some(bytes) => MasterKey::from_stored(bytes),
+            None if allow_new => {
                 let key = MasterKey::generate()?;
-                entry.set_secret(&key.expose()[..]).map_err(write_error)?;
+                self.keys.write(&key.expose()[..])?;
                 Ok(key)
             }
-            Err(KeyringError::NoEntry) => Err(VaultError::MasterKeyMissing),
-            Err(error) => Err(read_error(error)),
+            None => Err(VaultError::MasterKeyMissing),
         }
     }
 
@@ -287,20 +387,4 @@ fn validate_secret(secret: &SecretString) -> Result<(), VaultError> {
 
 fn copy_secret(secret: &SecretString) -> SecretString {
     SecretString::from(secret.expose_secret().to_owned())
-}
-
-/// A store that is locked or refuses access is reported as unavailable, so the user is asked to
-/// unlock it instead of seeing a generic failure.
-fn write_error(error: KeyringError) -> VaultError {
-    match error {
-        KeyringError::NoStorageAccess(_) => VaultError::SecureStorageUnavailable,
-        _ => VaultError::WriteFailed,
-    }
-}
-
-fn read_error(error: KeyringError) -> VaultError {
-    match error {
-        KeyringError::NoStorageAccess(_) => VaultError::SecureStorageUnavailable,
-        _ => VaultError::ReadFailed,
-    }
 }

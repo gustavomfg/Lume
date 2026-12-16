@@ -275,6 +275,57 @@ reason is the packaging model, not the signing decision. The signing and updater
 - **Query plans:** the tests in `crates/noct-db/src/repositories/semantic_index.rs` (`plan_tests`)
   assert the plans on an empty database. `benchmark_tests` measures the populated ones.
 
+## Amendment: the master key in a local file (2026-12-16)
+
+**Context.** A Linux system without a working Secret Service (GNOME Keyring removed, KWallet without
+its Secret Service interface, or a desktop with neither) could not save any provider key: the store
+did not open and every save failed with `secure-storage-unavailable`. A system whose keyring was
+removed after a key was saved was worse: the document remained, the master key was gone, every read
+failed with `master-key-missing`, and no screen offered the reset of decision 5.
+
+**Decision.** The master key gets a second place, chosen without asking the user
+(`ProviderCredentialVault::select`). The envelope, the documents and the order of writes above do
+not change.
+
+1. A key file in the key folder is used whenever it exists; the operating system store is not
+   touched.
+2. Otherwise the operating system store is used when it holds the master key, or when it works: a
+   random throwaway value is written, read back and removed under the account `probe-v1`.
+3. Otherwise, on Unix, the local file is used. On Windows nothing changes: the vault reports
+   `secure-storage-unavailable`.
+4. A store that refuses access while the vault holds secrets fails with `secure-storage-unavailable`
+   and is not replaced by a file, because the key may be behind the lock.
+
+The local file (`noct-secrets/src/key_file.rs`) holds the 32 raw key bytes. Its folder is
+`$XDG_DATA_HOME/noct-vault/` (by default `~/.local/share/noct-vault/`), apart from the data folder,
+so that a copy of the database and the document never carries the key. `~/.config` is avoided
+because dotfiles there are often versioned. With `--data-dir` (`NOCT_DATA_DIR`) the folder is
+`<data-dir>/vault/`, so a test run never uses the real key. The folder is created with mode 0700
+and the file with mode 0600, each with that mode from the start. The key is written to a temporary
+file that is synced, then hard-linked into place, which never replaces an existing key, and the
+folder is synced. Before a read, the folder and the file must be owned by the effective user, have
+no group or other permission bits, and not be symbolic links (`O_NOFOLLOW`); otherwise the vault
+reports `insecure-key-file` and does not use the file. A reset removes the file without reading it.
+
+**State and reset.** `vault_status` returns `{ method: "keyring" | "local-file", unrecoverable }`
+and nothing else. The vault is unrecoverable when the index or the document holds anything and the
+key is missing, has the wrong length, or does not open the document. This replaces the second half
+of decision 5 for the interface: Ajustes shows the card "Não consigo abrir as chaves guardadas,
+provavelmente o chaveiro anterior foi removido." and the line Cofre, both with a reset confirmed in
+place. `vault_reset` clears the document, the index, the master key and the saved key reference;
+projects, conversations and settings are not touched. It still refuses a locked store.
+
+**Consequences.** The local file protects against accidental leaks and other users of the machine,
+not against a program that runs under the same account; the key field says so, and advises a
+spending limit on the provider key. The key is zeroed in memory (`Zeroizing`, `SecretBox`) and never
+reaches a log, an error, the interface or a command reply. There is still no plaintext fallback.
+
+**Validation.** `crates/noct-secrets/tests/key_file.rs` (round trip, modes, the key kept apart,
+refusal of open permissions and of symbolic links, the choice and its stickiness, a locked store,
+the unrecoverable states, reset of an open file) and `crates/noct-app/tests/vault_reset.rs` (reset
+keeps projects and settings, the key folder of `--data-dir`). Not validated: a real Secret Service
+without a default collection, KWallet, and macOS without a usable Keychain.
+
 ## References
 
 - ADR 0001, decision 6 and the phase 5 progress note.

@@ -53,6 +53,8 @@ pub fn command_handler<R: Runtime>()
         commands::provider_key_status,
         commands::provider_key_save,
         commands::provider_key_remove,
+        commands::vault_status,
+        commands::vault_reset,
         commands::provider_consent_status,
         commands::provider_consent_grant,
         commands::provider_consent_revoke,
@@ -95,11 +97,20 @@ pub fn run() {
         .invoke_handler(command_handler())
         .setup(|app| {
             let default = app.path().app_data_dir()?;
-            let directory = bootstrap::resolve_data_directory(
-                std::env::var_os(bootstrap::DATA_DIRECTORY_VARIABLE),
-                default,
-            )?;
-            app.manage(bootstrap::open(&directory)?);
+            let configured = std::env::var_os(bootstrap::DATA_DIRECTORY_VARIABLE);
+            let isolated = configured.is_some();
+            let directory = bootstrap::resolve_data_directory(configured, default)?;
+            let mut persistence = bootstrap::open(&directory)?;
+            // With `--data-dir` the local master key stays inside that folder, apart from the real installation.
+            if !isolated
+                && let Some(keys) = credentials::user_key_directory(
+                    std::env::var_os("XDG_DATA_HOME"),
+                    std::env::var_os("HOME"),
+                )
+            {
+                persistence.key_directory = keys;
+            }
+            app.manage(persistence);
             app.manage(std::sync::Arc::new(provider_chat::ChatControl::default()));
             app.manage(std::sync::Arc::new(model_catalog::ModelCatalog::default()));
             window::create_main_window(app)?;

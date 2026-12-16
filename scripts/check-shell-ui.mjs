@@ -69,7 +69,7 @@ const SHELL_ERROR = { code: 'persistence', message: 'Não foi possível acessar 
 const PROJECTS_UNAVAILABLE = 'A pasta não existe.'
 const NEEDS_AUTHORIZATION = 'Não autorizado. Escolha a pasta de novo para usá-la.'
 const MORE_PROJECTS = 'Há mais projetos do que esta lista mostra.'
-const READ_COMMANDS = ['settings_get', 'workspaces_list', 'provider_key_status', 'provider_consent_status', 'models_bindings_get', 'provider_chat_status', 'models_list', 'file_changes_list', 'suggestions_list', 'context_tree', 'agents_list']
+const READ_COMMANDS = ['settings_get', 'workspaces_list', 'provider_key_status', 'vault_status', 'provider_consent_status', 'models_bindings_get', 'provider_chat_status', 'models_list', 'file_changes_list', 'suggestions_list', 'context_tree', 'agents_list']
 // The provider commands that change something. The provider flow checks each one; the strict list below allows them.
 const PROVIDER_WRITES = ['provider_key_save', 'provider_key_remove', 'provider_consent_grant', 'provider_consent_revoke', 'models_set_default_model', 'provider_chat_set_enabled', 'workspace_add', 'file_change_approve', 'file_change_reject', 'file_change_undo']
 // The shell's refusal of an identifier that is not an OpenRouter model id, as the interface shows it.
@@ -77,6 +77,16 @@ const PROVIDER_WRITES = ['provider_key_save', 'provider_key_remove', 'provider_c
 const CHAT_COMMANDS = ['provider_chat_send', 'provider_chat_cancel', 'conversations_create', 'ai_save_assistant']
 // The agents' writes: the person saves or restores one agent in Ajustes › Agentes.
 const AGENT_WRITES = ['agents_set', 'agents_restore']
+// The vault's only write: the reset, sent after its confirmation in Ajustes.
+const VAULT_WRITES = ['vault_reset']
+// The words of the vault, copied from crates/noct-ui/src/provider.rs and crates/noct-app/src/error.rs.
+const VAULT_LOST_WORDS = 'Não consigo abrir as chaves guardadas, provavelmente o chaveiro anterior foi removido.'
+const LOCAL_FILE_WARNING = 'Seu sistema não tem chaveiro. A chave será guardada cifrada em um arquivo na sua pasta pessoal: protege contra vazamento acidental e outros usuários, mas não contra programas maliciosos na sua conta.'
+const SPEND_LIMIT_TIP = 'Dica: na OpenRouter, defina um limite de gasto para esta chave.'
+const VAULT_LOST_ERROR = {
+  code: 'vault-unrecoverable',
+  message: 'Não consigo abrir as chaves guardadas, provavelmente o chaveiro anterior foi removido. Redefina o cofre em Ajustes e cadastre a chave de novo.',
+}
 // The words the chat shows, copied from crates/noct-ui/src/chat.rs. The check compares them, so a change there is seen here.
 const NEED_CHAT_OFF = 'O chat está desligado. Nada é enviado.'
 const NEED_KEY = 'Falta a chave do OpenRouter.'
@@ -138,7 +148,7 @@ const TEST_KEY = 'sk-or-v1-check-only-0123456789'
 const CONSENT_PAYLOAD = /^\{"input":\{"workspace":"\/work\/[a-z]+"\}\}$/
 const EXAMPLE_NAMES = ['frx', 'ovra']
 // The payload of each read: `settings_get` takes none; `workspaces_list` takes the first page at the largest limit.
-const PAYLOAD_OF = { settings_get: '{}', workspaces_list: '{"input":{"limit":500}}', provider_key_status: '{}', provider_chat_status: '{}', models_list: '{}', agents_list: '{}', file_changes_list: '{"input":"/work/alpha"}' }
+const PAYLOAD_OF = { settings_get: '{}', workspaces_list: '{"input":{"limit":500}}', provider_key_status: '{}', vault_status: '{}', provider_chat_status: '{}', models_list: '{}', agents_list: '{}', file_changes_list: '{"input":"/work/alpha"}' }
 // The changes of the Construir scenario: one edit and one new file, both waiting for a decision.
 const CHANGES = [
   { id: 'c1', workspace: '/work/alpha', path: 'src/main.rs', status: 'pending', base: 'título\nlinha antiga\nfim\n', content: 'título\nlinha nova\nfim\n' },
@@ -290,6 +300,7 @@ const SCENARIOS = [
   { name: 'provider-key-not-configured', mode: 'ready', theme: 'light', provider: true, expectTheme: 'light' },
   { name: 'provider-key-configured', mode: 'ready', theme: 'light', keyConfigured: true, provider: true, granted: ['/work/alpha'], modelsFail: true, expectTheme: 'light' },
   { name: 'provider-key-save-refused', mode: 'ready', theme: 'light', keyFails: SECURE_STORAGE_ERROR, provider: true, expectTheme: 'light' },
+  { name: 'vault-lost-then-reset-on-a-local-file', mode: 'ready', theme: 'dark', vaultLost: true, vaultMethod: 'local-file', vault: true, expectTheme: 'dark' },
   { name: 'provider-reply-outside-the-contract', mode: 'invalid', theme: 'light', provider: true, expectTheme: 'light' },
   { name: 'chat-turned-off-in-ajustes', mode: 'chat', theme: 'light', chatEnabled: false, expectTheme: 'light' },
   { name: 'chat-needs-a-model', mode: 'chat', theme: 'light', keyConfigured: true, noModel: true, expectTheme: 'light' },
@@ -416,6 +427,9 @@ function installMock(config) {
         ? { '/work/alpha': { workspaceId: '/work/alpha', defaultBinding: { providerId: 'openrouter', modelId: config.chatModel } } }
         : {},
   }
+  // The vault: where its master key lives, and whether the scenario lost it. It never holds a key.
+  const vaultState = { method: config.scenario.vaultMethod ?? 'keyring', unrecoverable: config.scenario.vaultLost === true }
+  window.__noctVault = vaultState
   // The journal of changes: the scenario's own, and the change an answer proposed.
   const journal = config.scenario.changes
     ? config.changes.map((change) => ({ ...change }))
@@ -443,6 +457,12 @@ function installMock(config) {
       return { ...saved }
     }
     if (command === 'provider_key_status') return { provider: 'openrouter', configured: providerState.configured }
+    if (command === 'vault_status') return { ...vaultState }
+    if (command === 'vault_reset') {
+      vaultState.unrecoverable = false
+      providerState.configured = false
+      return { ...vaultState }
+    }
     if (command === 'provider_key_save') {
       providerState.configured = true
       return { provider: 'openrouter', configured: true }
@@ -564,6 +584,8 @@ function installMock(config) {
       // A save the scenario refuses gets the shell's own error, as a refused read does.
       if (command === 'settings_set' && config.scenario.saveFails) return Promise.reject(config.shellError)
       if (command === 'provider_key_save' && config.scenario.keyFails) return Promise.reject(config.scenario.keyFails)
+      // A vault whose key is lost cannot say whether a key is saved, as the shell does.
+      if (command === 'provider_key_status' && window.__noctVault.unrecoverable) return Promise.reject(config.vaultLost)
       if (command === 'models_list' && config.scenario.modelsFail) return Promise.reject(config.modelsFailure)
       // The first approval of the Construir scenario meets a file that changed since the proposal.
       if (command === 'file_change_approve' && config.scenario.changes && attempt === 1) return Promise.reject(config.conflict)
@@ -642,6 +664,42 @@ async function agentsFlow(page, check) {
 // The provider section of Ajustes. The key field is write-only: it is a password field, it is emptied when the key is
 // sent, and the key is in no part of the page afterwards. The consent is asked for one project at a time, and says
 // what may be sent before it is confirmed.
+// A vault whose master key was lost, on a system without a keyring: the card says so, the reset asks first and clears it, and
+// the key field then warns that the key goes to a local file.
+async function vaultFlow(page, check) {
+  const calls = () => page.evaluate(() => window.__noctCalls ?? [])
+  const resets = async () => (await calls()).filter((call) => call.command === 'vault_reset').length
+  await page.getByTestId('provider').waitFor({ timeout: 8000 })
+  const card = page.getByTestId('vault-unrecoverable')
+  await card.waitFor({ timeout: 8000 })
+  check((await card.getAttribute('role')) === 'alert', 'the lost vault card is announced')
+  check((await card.textContent())?.includes(VAULT_LOST_WORDS), 'the lost vault card says the keys cannot be opened')
+  check((await page.getByTestId('key-error').count()) === 0, 'the key error is not shown twice beside the card')
+  check((await page.getByTestId('vault-method').textContent())?.trim() === 'Arquivo local', 'the line Cofre names the local file')
+
+  // The reset is confirmed first; Cancelar sends nothing.
+  await page.getByTestId('vault-card-reset').click()
+  const confirm = page.getByTestId('vault-reset-confirm')
+  await confirm.waitFor({ timeout: 8000 })
+  check((await confirm.textContent())?.includes('Projetos, histórico e ajustes ficam'), 'the confirmation says what stays')
+  await confirm.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  check((await confirm.count()) === 0, 'Cancelar closes the confirmation')
+  check((await resets()) === 0, 'a cancelled reset sends nothing')
+
+  await page.getByTestId('vault-reset-open').click()
+  await page.getByTestId('vault-reset').click()
+  await card.waitFor({ state: 'detached', timeout: 8000 })
+  check((await resets()) === 1, 'the confirmed reset is sent once')
+  await page.getByTestId('key-state').getByText('Sem chave', { exact: true }).waitFor({ timeout: 8000 })
+
+  // On a local file, the key field carries the honest warning and the spending tip.
+  await page.getByTestId('key-change').click()
+  const warning = page.getByTestId('vault-local-warning')
+  await warning.waitFor({ timeout: 8000 })
+  check((await warning.textContent())?.includes(LOCAL_FILE_WARNING), 'the key field warns that the key goes to a local file')
+  check((await warning.textContent())?.includes(SPEND_LIMIT_TIP), 'the key field suggests a spending limit')
+}
+
 async function providerFlow(page, scenario, check) {
   const calls = () => page.evaluate(() => window.__noctCalls ?? [])
   await page.getByTestId('provider').waitFor({ timeout: 8000 })
@@ -1278,6 +1336,7 @@ try {
       modelsFailure: MODELS_FAILURE,
       changes: CHANGES,
       conflict: CONFLICT,
+      vaultLost: VAULT_LOST_ERROR,
     })
     page.on('pageerror', (error) => result.pageErrors.push(error.message))
     const check = (condition, message) => { if (!condition) result.failures.push(message) }
@@ -1293,6 +1352,7 @@ try {
       // The states of the settings read are shown in Ajustes, so it is opened first.
       await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
       if (scenario.provider) await providerFlow(page, scenario, check)
+      if (scenario.vault) await vaultFlow(page, check)
       if (scenario.provider && scenario.mode === 'ready') await agentsFlow(page, check)
       if (scenario.mode === 'chat') await chatFlow(page, scenario, check)
       const values = page.getByTestId('settings-values')
@@ -1643,10 +1703,10 @@ try {
         const count = (command) => calls.filter((call) => call.command === command).length
         check(calls.length >= 2, 'the interface calls the shell for settings and projects')
         check(
-          calls.every((call) => [...READ_COMMANDS, 'settings_set', ...PROVIDER_WRITES, ...CHAT_COMMANDS, ...AGENT_WRITES].includes(call.command)),
+          calls.every((call) => [...READ_COMMANDS, 'settings_set', ...PROVIDER_WRITES, ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES].includes(call.command)),
           'only the read commands, the setting saves, the provider writes and the chat commands are called',
         )
-        const reads = calls.filter((call) => ![...PROVIDER_WRITES, 'settings_set', ...CHAT_COMMANDS, ...AGENT_WRITES].includes(call.command))
+        const reads = calls.filter((call) => ![...PROVIDER_WRITES, 'settings_set', ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES].includes(call.command))
         check(
           reads.every((call) =>
             ['provider_consent_status', 'models_bindings_get', 'suggestions_list', 'context_tree'].includes(call.command)
@@ -1675,7 +1735,13 @@ try {
         check(count('workspaces_list') === (projects === 'error-then-retry' || projects === 'empty' ? 2 : 1), 'workspaces_list is called once, or once more after a retry or an added project')
         // The key is read once, when the window opens: Ajustes shows the key the sidebar holds, and a change is shown from the
         // reply of its own save.
-        check(count('provider_key_status') === 1, `provider_key_status is read once, on load (reads: ${count('provider_key_status')})`)
+        // A vault reset reads the key once more, since the secrets it named are gone.
+        const keyReads = 1 + count('vault_reset')
+        check(count('provider_key_status') === keyReads, `provider_key_status is read once, on load, and once after a reset (reads: ${count('provider_key_status')})`)
+        check(
+          calls.filter((call) => call.command === 'vault_reset').every((call) => JSON.stringify(call.payload) === '{}'),
+          'the vault reset carries no argument',
+        )
       }
 
       // The only inline style allowed is the place of the select's popup: custom properties `--select-*` that the code sets

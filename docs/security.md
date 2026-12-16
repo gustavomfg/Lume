@@ -45,6 +45,14 @@ allowed only for local loopback services.
 
 ## Credentials and local data
 
+The Rust shell seals provider keys in an encrypted file and keeps its master key
+apart: in the operating system keychain when it works, otherwise (Linux and
+macOS) in a private local file under `$XDG_DATA_HOME/noct-vault/`, or
+`<data-dir>/vault/` with `--data-dir`. The file and its folder must be private
+to the user (0600 and 0700, owned by the user, no symbolic link) or they are
+refused. The local file protects against accidental leaks and other users, not
+against a malicious program in the same account. See ADR 0002.
+
 On Linux desktops without Chromium's native keyring selection, startup detects
 installed Secret Service or KWallet D-Bus services before Electron initializes.
 Explicit `--password-store` switches and recognized desktop selection are
