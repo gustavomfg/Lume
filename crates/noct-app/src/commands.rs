@@ -2,7 +2,6 @@
 //! store only while it reads or writes, and moves the blocking work to a worker thread. Which window may
 //! call them is decided by `capabilities/`, not here.
 
-use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use noct_core::agent::AgentMode;
@@ -12,7 +11,9 @@ use noct_core::ai::bindings::{
 };
 use noct_core::ai::catalog::CatalogModel;
 use noct_core::ai::consent::{ProjectConsentRequest, ProjectConsentStatus};
-use noct_core::ai::provider_key::{ProviderKeyInput, ProviderKeyProvider, ProviderKeyStatus};
+use noct_core::ai::provider_key::{
+    ProviderKeyInput, ProviderKeyProvider, ProviderKeyStatus, VaultStatus,
+};
 use noct_core::brain_memory::BrainMemory;
 use noct_core::contracts::Workspace;
 use noct_core::contracts::{Conversation, Message};
@@ -413,7 +414,7 @@ pub async fn provider_chat_send(
         return Err(CommandError::ChatBusy);
     }
     let store = state.store.clone();
-    let directory = state.data_directory.clone();
+    let directory = credentials::VaultPaths::of(&state);
     let (prepared, findings, profiles) = blocking(move || {
         let guard = lock(&store)?;
         let enabled = provider_chat::is_enabled(&guard)?;
@@ -676,7 +677,7 @@ pub async fn suggestions_analyze(
         return Err(CommandError::ChatBusy);
     }
     let store = state.store.clone();
-    let directory = state.data_directory.clone();
+    let directory = credentials::VaultPaths::of(&state);
     let prepared = blocking(move || {
         let guard = lock(&store)?;
         let enabled = provider_chat::is_enabled(&guard)?;
@@ -746,7 +747,7 @@ pub async fn suggestion_generate_change(
         return Err(CommandError::ChatBusy);
     }
     let store = state.store.clone();
-    let directory = state.data_directory.clone();
+    let directory = credentials::VaultPaths::of(&state);
     let target = blocking(move || {
         let guard = lock(&store)?;
         let enabled = provider_chat::is_enabled(&guard)?;
@@ -786,7 +787,7 @@ pub async fn suggestion_generate_change(
 
 /// The saved OpenRouter key, read in the main process.
 fn resolve_key(
-    directory: &Path,
+    directory: &credentials::VaultPaths,
     reference: &str,
 ) -> Result<noct_secrets::SecretString, CommandError> {
     open_vault(directory)?
@@ -965,7 +966,7 @@ pub async fn provider_key_status(
     state: State<'_, Persistence>,
 ) -> Result<ProviderKeyStatus, CommandError> {
     let store = state.store.clone();
-    let directory = state.data_directory.clone();
+    let directory = credentials::VaultPaths::of(&state);
     blocking(move || {
         credentials::status(
             &store,
@@ -986,7 +987,7 @@ pub async fn provider_key_save(
     let request: ProviderKeyInput =
         serde_json::from_value(input).map_err(|_| CommandError::InvalidInput)?;
     let store = state.store.clone();
-    let directory = state.data_directory.clone();
+    let directory = credentials::VaultPaths::of(&state);
     blocking(move || credentials::save(&store, || open_vault(&directory), request)).await
 }
 
@@ -996,7 +997,7 @@ pub async fn provider_key_remove(
     state: State<'_, Persistence>,
 ) -> Result<ProviderKeyStatus, CommandError> {
     let store = state.store.clone();
-    let directory = state.data_directory.clone();
+    let directory = credentials::VaultPaths::of(&state);
     blocking(move || {
         credentials::remove(
             &store,
@@ -1005,6 +1006,23 @@ pub async fn provider_key_remove(
         )
     })
     .await
+}
+
+/// Where the master key of the credential vault lives, and whether the vault holds secrets it can no longer open. The
+/// reply carries no secret, no key and no path.
+#[tauri::command]
+pub async fn vault_status(state: State<'_, Persistence>) -> Result<VaultStatus, CommandError> {
+    let directory = credentials::VaultPaths::of(&state);
+    blocking(move || credentials::vault_status(&open_vault(&directory)?)).await
+}
+
+/// Clears the credential vault: the encrypted secrets, their index, the master key and the saved key reference.
+/// Projects, conversations and settings are not touched. The interface sends it only after its confirmation.
+#[tauri::command]
+pub async fn vault_reset(state: State<'_, Persistence>) -> Result<VaultStatus, CommandError> {
+    let store = state.store.clone();
+    let directory = credentials::VaultPaths::of(&state);
+    blocking(move || credentials::reset_vault(&store, &open_vault(&directory)?)).await
 }
 
 /// Whether the project has consented to send its context to OpenRouter. The argument is `{ workspace }`.
@@ -1043,9 +1061,8 @@ pub async fn provider_consent_revoke(
     blocking(move || consent::revoke(&store, request)).await
 }
 
-fn open_vault(data_directory: &Path) -> Result<ProviderCredentialVault, CommandError> {
-    ProviderCredentialVault::open(data_directory.join(credentials::VAULT_DIRECTORY))
-        .map_err(credentials::map_vault)
+fn open_vault(paths: &credentials::VaultPaths) -> Result<ProviderCredentialVault, CommandError> {
+    credentials::open_vault(paths)
 }
 
 fn lock(store: &Mutex<Store>) -> Result<MutexGuard<'_, Store>, CommandError> {

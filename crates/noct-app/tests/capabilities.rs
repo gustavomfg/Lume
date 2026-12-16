@@ -93,7 +93,9 @@ fn the_first_slice_is_the_commands_of_the_contract() {
             "context_selection_set",
             "agents_list",
             "agents_set",
-            "agents_restore"
+            "agents_restore",
+            "vault_status",
+            "vault_reset"
         ]
     );
 }

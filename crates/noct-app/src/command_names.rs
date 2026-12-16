@@ -48,6 +48,8 @@ pub const CONTEXT_SELECTION_SET: &str = "context_selection_set";
 pub const AGENTS_LIST: &str = "agents_list";
 pub const AGENTS_SET: &str = "agents_set";
 pub const AGENTS_RESTORE: &str = "agents_restore";
+pub const VAULT_STATUS: &str = "vault_status";
+pub const VAULT_RESET: &str = "vault_reset";
 
 pub const ALL: &[&str] = &[
     SETTINGS_GET,
@@ -96,4 +98,6 @@ pub const ALL: &[&str] = &[
     AGENTS_LIST,
     AGENTS_SET,
     AGENTS_RESTORE,
+    VAULT_STATUS,
+    VAULT_RESET,
 ];

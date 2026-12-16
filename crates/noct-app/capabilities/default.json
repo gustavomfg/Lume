@@ -50,6 +50,8 @@
     "allow-context-selection-set",
     "allow-agents-list",
     "allow-agents-set",
-    "allow-agents-restore"
+    "allow-agents-restore",
+    "allow-vault-status",
+    "allow-vault-reset"
   ]
 }

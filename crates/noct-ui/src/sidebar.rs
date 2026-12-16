@@ -9,7 +9,7 @@ use crate::chat::ChatStatus;
 use crate::dom;
 use crate::ipc;
 use crate::model_picker::CatalogView;
-use crate::provider::{self, KeyStatus, ModelBindingsView, ProviderView};
+use crate::provider::{self, KeyStatus, ModelBindingsView, ProviderView, VaultStatus};
 use crate::workspaces::{self, WorkspacesView};
 
 /// The state the sidebar shares with the window. The card shows what the shell reports through these signals.
@@ -20,6 +20,8 @@ pub struct Shared {
     pub settings_open: RwSignal<bool>,
     /// The key status, as the shell last reported it. The card and the settings both write it.
     pub key: RwSignal<ProviderView<KeyStatus>>,
+    /// Where the vault keeps its master key, and whether it holds secrets it can no longer open. Read with the key.
+    pub vault: RwSignal<ProviderView<VaultStatus>>,
     /// The default model of the current project, as the shell last reported it. `None` when no project is chosen.
     pub bindings: RwSignal<Option<ProviderView<Option<ModelBindingsView>>>>,
     /// The chat switch, as the shell last reported it. The chat and Ajustes both write it.
@@ -104,6 +106,9 @@ pub fn sidebar(shared: Shared) -> impl IntoView {
     // The key is read once, when the window opens. Ajustes reports each change of it through `shared.key`.
     ipc::call(provider::KEY_STATUS, move |outcome| {
         shared.key.set(provider::settle(outcome));
+    });
+    ipc::call(provider::VAULT_STATUS, move |outcome| {
+        shared.vault.set(provider::settle(outcome));
     });
 
     // The model of the current project is read when the project changes. `None` means no project is chosen.
