@@ -36,9 +36,17 @@ uma pergunta com um agente. O envio de cada agente contém:
 - o nome do modelo usado: o do agente, se ele tiver um próprio, ou o do projeto;
 - a instrução do agente (até 4 KiB, como texto), no início do prompt de sistema, seguida das regras fixas do modo do agente
   que o shell acrescenta. A instrução não altera o que o chat pode fazer; ver [agentes dos modos](modes.md#agents-of-the-modes);
-- os arquivos de texto do **topo** do projeto que `noct_core::ai::context::select` aceita: pastas ignoradas, nomes
-  sensíveis, arquivos acima de 32 KiB e o total acima de 128 KiB ficam de fora; só UTF-8 é lido; subpastas não são lidas;
-  links simbólicos não são seguidos.
+- a árvore do projeto (só nomes e tamanhos, até 2.000 arquivos, sem os sensíveis e os ignorados), sempre;
+- o texto dos arquivos do **plano de contexto** (`noct-app/src/context_files.rs`). Sem escolha da pessoa, é automático: todas
+  as pastas, respeitando os `.gitignore` do projeto; ficam de fora as pastas de dependência e build (`node_modules`, `target`,
+  `dist`, `build`, `vendor`, `.venv`…), lockfiles, minificados, mapas e gerados, binários e imagens, os nomes sensíveis
+  (sempre) e arquivos acima de 64 KiB. A ordem é: README e manifestos, pontos de entrada, arquivos citados na pergunta, os 20
+  modificados mais recentemente e o resto do menor para o maior. Entra o que couber no orçamento: 60% do contexto do menor
+  modelo entre os agentes (32k tokens quando o modelo não está na lista), estimado a 4 bytes por token, menos a árvore, e nunca
+  mais de 2 MiB por pedido. Com "Escolher arquivos", a escolha vira o contexto do projeto até "Automático", sob o mesmo
+  orçamento. Só UTF-8 é lido; links simbólicos não são seguidos. O compositor mostra "Contexto: N arquivos · ~X mil tokens · de
+  Y mil do modelo" (multiplicado pelos agentes quando há mais de um) e "Ver lista" mostra o que entrou e o que ficou de fora,
+  com o motivo. O consentimento do projeto é da versão `openrouter-v3`, e mostra esses números antes do aceite.
 
 A chave é lida no processo principal e vai no cabeçalho `Authorization` da chamada. Ela não entra no corpo, nos eventos
 enviados à interface, nos erros nem nos logs.

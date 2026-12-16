@@ -405,6 +405,7 @@ pub async fn workspace_add<R: Runtime>(
 pub async fn provider_chat_send(
     state: State<'_, Persistence>,
     chat: State<'_, Arc<ChatControl>>,
+    catalog: State<'_, Arc<ModelCatalog>>,
     input: serde_json::Value,
     on_event: Channel<AgentEvent>,
 ) -> Result<(), CommandError> {
@@ -430,15 +431,33 @@ pub async fn provider_chat_send(
         .map(|prepared| (prepared, findings, profiles))
     })
     .await?;
-    // The project is read once, and the key resolved once, for every agent: each call carries the same files, within the
-    // same limits as a question with one agent.
+    // The project is read once, and the key resolved once, for every agent: each call carries the same files, fitted to
+    // the smallest context window among the agents' models.
+    let models: Vec<String> = prepared
+        .agents
+        .iter()
+        .filter_map(|(_, model)| model.as_ref().ok().cloned())
+        .collect();
+    let list = catalog_for(&catalog, true).await;
+    let sizing = context_files::Sizing::of(
+        &models,
+        list.as_deref().map(Vec::as_slice),
+        prepared.agents.len(),
+    );
     let key_reference = prepared.key_reference.clone();
     let workspace = prepared.workspace.clone();
+    let question = prepared.question.clone();
     let store = state.store.clone();
     let (key, gathered) = blocking(move || {
         let gathered = {
             let guard = lock(&store)?;
-            context_files::gather(&guard, &default_blocked_roots(), &workspace)?
+            context_files::gather(
+                &guard,
+                &default_blocked_roots(),
+                &workspace,
+                &question,
+                sizing,
+            )?
         };
         let vault = open_vault(&directory)?;
         let key = vault
@@ -668,6 +687,7 @@ pub async fn suggestions_list(
 pub async fn suggestions_analyze(
     state: State<'_, Persistence>,
     chat: State<'_, Arc<ChatControl>>,
+    catalog: State<'_, Arc<ModelCatalog>>,
     input: serde_json::Value,
     on_event: Channel<SuggestionEvent>,
 ) -> Result<(), CommandError> {
@@ -685,12 +705,24 @@ pub async fn suggestions_analyze(
     })
     .await?;
     let workspace = prepared.workspace.clone();
+    let list = catalog_for(&catalog, true).await;
+    let sizing = context_files::Sizing::of(
+        std::slice::from_ref(&prepared.model_id),
+        list.as_deref().map(Vec::as_slice),
+        1,
+    );
     let store = state.store.clone();
     let (key, body, sent) = blocking(move || {
         let (gathered, previous) = {
             let guard = lock(&store)?;
             (
-                context_files::gather(&guard, &default_blocked_roots(), &prepared.workspace)?,
+                context_files::gather(
+                    &guard,
+                    &default_blocked_roots(),
+                    &prepared.workspace,
+                    &prepared.question,
+                    sizing,
+                )?,
                 suggestion_analysis::previous_of(&guard, &prepared.workspace)?,
             )
         };
@@ -848,37 +880,96 @@ pub async fn provider_chat_set_findings(
     .await
 }
 
-/// The project tree (names and sizes) and the chosen files, for "Escolher arquivos". The argument is `{ workspace }`.
+/// The project tree (names and sizes), the chosen files and the plan of what a question would carry, for the line over
+/// the composer and "Escolher arquivos". The argument is `{ workspace, agents? }`; the agents' models set the budget.
 #[tauri::command]
 pub async fn context_tree(
     state: State<'_, Persistence>,
+    catalog: State<'_, Arc<ModelCatalog>>,
     input: serde_json::Value,
 ) -> Result<context_files::ContextTree, CommandError> {
     let request: context_files::TreeRequest =
         serde_json::from_value(input).map_err(|_| CommandError::InvalidInput)?;
+    let agents = context_files::agents_of(&request.agents)?;
+    let sizing = sizing_for(&state, &catalog, &request.workspace, &agents).await?;
     let store = state.store.clone();
     blocking(move || {
         let guard = lock(&store)?;
-        context_files::tree(&guard, &default_blocked_roots(), &request.workspace)
+        context_files::tree(&guard, &default_blocked_roots(), &request.workspace, sizing)
     })
     .await
 }
 
-/// Keeps the chosen files of a project, or goes back to the default with `paths: null`. The argument is
-/// `{ workspace, paths }`; the reply is the tree and the choice as stored.
+/// Keeps the chosen files of a project, or goes back to the automatic context with `paths: null`. The argument is
+/// `{ workspace, paths, agents? }`; the reply is the tree, the choice as stored and the plan.
 #[tauri::command]
 pub async fn context_selection_set(
     state: State<'_, Persistence>,
+    catalog: State<'_, Arc<ModelCatalog>>,
     input: serde_json::Value,
 ) -> Result<context_files::ContextTree, CommandError> {
     let request: context_files::SelectionRequest =
         serde_json::from_value(input).map_err(|_| CommandError::InvalidInput)?;
+    let agents = context_files::agents_of(&request.agents)?;
+    let sizing = sizing_for(&state, &catalog, &request.workspace, &agents).await?;
     let store = state.store.clone();
     blocking(move || {
         let guard = lock(&store)?;
-        context_files::set_selection(&guard, &default_blocked_roots(), &request)
+        context_files::set_selection(&guard, &default_blocked_roots(), &request, sizing)
     })
     .await
+}
+
+/// The model list, when it is kept, or read when `fetch` allows it. A failed read is no list: the unknown windows are
+/// then taken as 32k tokens.
+async fn catalog_for(catalog: &Arc<ModelCatalog>, fetch: bool) -> Option<Arc<Vec<CatalogModel>>> {
+    let now = std::time::Instant::now();
+    if let Some(list) = catalog.fresh(now) {
+        return Some(list);
+    }
+    if !fetch {
+        return None;
+    }
+    catalog
+        .list(now, model_catalog::fetch_openrouter)
+        .await
+        .ok()
+}
+
+/// The sizing of a project's context for the agents: their models, and the model list, which is read only while the chat
+/// is on (the list is public, and the chat being on is what lets the shell reach OpenRouter).
+async fn sizing_for(
+    state: &Persistence,
+    catalog: &Arc<ModelCatalog>,
+    workspace: &str,
+    agents: &[AgentMode],
+) -> Result<context_files::Sizing, CommandError> {
+    let store = state.store.clone();
+    let owned_workspace = workspace.to_string();
+    let owned_agents = agents.to_vec();
+    let (models, enabled) = blocking(move || {
+        let guard = lock(&store)?;
+        let profiles = agent_profiles::load(&guard)?;
+        let models: Vec<String> = owned_agents
+            .iter()
+            .filter_map(|mode| {
+                provider_chat::model_of(
+                    &guard,
+                    &owned_workspace,
+                    profiles.get(*mode).model.as_deref(),
+                )
+                .ok()
+            })
+            .collect();
+        Ok((models, provider_chat::is_enabled(&guard)?))
+    })
+    .await?;
+    let list = catalog_for(catalog, enabled).await;
+    Ok(context_files::Sizing::of(
+        &models,
+        list.as_deref().map(Vec::as_slice),
+        agents.len(),
+    ))
 }
 
 /// Stops the question that is running. Nothing more is sent on its channel. Replies with nothing; a cancel with no

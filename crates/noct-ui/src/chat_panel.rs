@@ -13,6 +13,7 @@ use noct_core::limits::provider_chat::MAXIMUM_QUESTION_CHARACTERS;
 
 use crate::agents_panel;
 use crate::chat::{self, CreatedConversation, Phase, Session};
+use crate::context_picker;
 use crate::dom;
 use crate::ipc;
 use crate::markdown;
@@ -87,9 +88,22 @@ pub struct ChatState {
     awaiting: RwSignal<Option<String>>,
     consent_busy: RwSignal<bool>,
     consent_error: RwSignal<Option<String>>,
+    /// The plan of the current project's context, with whether it is the person's choice. The consent card shows its
+    /// numbers; the context line writes it.
+    plan: RwSignal<Option<(context_picker::Plan, bool)>>,
 }
 
 impl ChatState {
+    /// The agents of the next question, which the context line follows.
+    pub fn agents_signal(self) -> RwSignal<Vec<&'static str>> {
+        self.agents
+    }
+
+    /// The plan of the context, which the context line writes.
+    pub fn plan_signal(self) -> RwSignal<Option<(context_picker::Plan, bool)>> {
+        self.plan
+    }
+
     pub fn new(shared: Shared) -> Self {
         Self {
             shared,
@@ -106,6 +120,7 @@ impl ChatState {
             awaiting: RwSignal::new(None),
             consent_busy: RwSignal::new(false),
             consent_error: RwSignal::new(None),
+            plan: RwSignal::new(None),
         }
     }
 
@@ -1231,11 +1246,15 @@ pub fn consent_card(state: ChatState) -> impl IntoView {
                         .into_any()
                     } else {
                         view! {
-                            <p class="body">"Para responder a esta pergunta, o NOCT envia:"</p>
-                            <ul>
+                            <p class="body">"Para responder a esta pergunta, o NOCT envia ao OpenRouter (openrouter.ai), com o modelo escolhido:"</p>
+                            <ul data-testid="consent-scope">
                                 <li>"Sua pergunta. As respostas anteriores desta janela não são enviadas."</li>
-                                <li>"Até 128 KiB de texto dos arquivos escolhidos (por padrão, os do topo do projeto), sem arquivos sensíveis, como .env, chaves e certificados."</li>
-                                <li>"A lista de nomes e tamanhos dos arquivos do projeto, até 2.000, sem conteúdo e sem os arquivos sensíveis."</li>
+                                <li>{files_line(state.plan.get())}</li>
+                                <li>"A lista de nomes e tamanhos dos arquivos do projeto, até 2.000, sem conteúdo e sem os arquivos sensíveis ou ignorados."</li>
+                                <li>{state.plan.get().map_or_else(
+                                    || "Arquivos sensíveis, ignorados pelo .gitignore, de dependência, gerados e binários ficam de fora.".to_string(),
+                                    |(plan, _)| context_picker::exclusion_words(&plan.exclusions),
+                                )}</li>
                                 <li>"Na análise de Sugestões, os títulos, o status e o motivo das sugestões anteriores do projeto."</li>
                             </ul>
                             <div class="actions">
@@ -1268,6 +1287,23 @@ pub fn consent_card(state: ChatState) -> impl IntoView {
             </section>
         }
         .into_any()
+    }
+}
+
+/// The consent's line about the files: the real count and size of the plan, or the rule while the plan is read.
+fn files_line(plan: Option<(context_picker::Plan, bool)>) -> String {
+    match plan {
+        Some((plan, custom)) => {
+            let count = plan.included.len();
+            format!(
+                "O texto de {count} {} do projeto, cerca de {} mil tokens ({} KiB), {}, até 60% do contexto do modelo e no máximo 2 MiB por pedido.",
+                if count == 1 { "arquivo" } else { "arquivos" },
+                context_picker::thousands(plan.tokens),
+                plan.bytes.div_ceil(1024),
+                if custom { "escolhidos por você" } else { "escolhidos automaticamente em todas as pastas" },
+            )
+        }
+        None => "O texto dos arquivos do projeto que couberem, escolhidos automaticamente em todas as pastas, até 60% do contexto do modelo e no máximo 2 MiB por pedido.".to_string(),
     }
 }
 
