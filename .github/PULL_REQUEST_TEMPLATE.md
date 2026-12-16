@@ -12,6 +12,7 @@ Marque o que rodou. "Não se aplica" é uma resposta válida: escreva ao lado o 
 - [ ] `trunk build --release` em `crates/noct-ui`
 - [ ] `node scripts/check-shell-ui.mjs` e `node scripts/check-shell-csp.mjs` (depois do `trunk build --release`)
 - [ ] Teste manual na janela real (sistema: ___ ) ou não se aplica
+- [ ] Um commit por mudança lógica (backend, interface, testes/docs), cada um compilando e passando fmt/clippy, mensagens `tipo(escopo): resumo` com o porquê no corpo
 - [ ] Não se aplica (motivo: ___ )
 
 ## Segurança e compatibilidade

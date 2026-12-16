@@ -78,9 +78,16 @@ Describe in the Pull Request the commands you ran and any manual validation.
 
 # Commit Messages
 
-Conventional Commits are recommended.
+One commit per logical change, never one commit with several independent
+changes. The code, tests and documentation of a change go in the same Pull
+Request, but in separate commits (backend, interface, tests/docs), ideally up to
+~400 lines each, and every commit builds and passes `cargo fmt` and
+`cargo clippy` on its own.
 
-Examples:
+Messages use the Conventional Commits format `type(scope): summary`, with the why
+in 1 to 3 lines in the body.
+
+Examples of summaries:
 
 ```text
 feat(provider): add provider registry
