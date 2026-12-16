@@ -13,8 +13,10 @@ use crate::validation::ContractError;
 
 /// What the consent covers: OpenRouter, the built-in host, the rules of `ai::context` and the caps of
 /// `limits::provider_context`. Version 2 adds the project tree (names and sizes, no content), the files the person chooses,
-/// and the titles of the project's earlier suggestions; a project that consented to version 1 is asked again.
-pub const CONSENT_VERSION: &str = "openrouter-v2";
+/// and the titles of the project's earlier suggestions. Version 3 sends, by default, every file of the project that may be
+/// sent and fits the model's budget (up to 60% of its context, never more than 2 MiB), not only the top level. A project
+/// that consented to an earlier version is asked again.
+pub const CONSENT_VERSION: &str = "openrouter-v3";
 
 /// A request about one project. The path is checked for its length; the app layer checks that the project is saved.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

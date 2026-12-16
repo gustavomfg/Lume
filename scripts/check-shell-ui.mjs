@@ -146,6 +146,8 @@ const SECURE_STORAGE_ERROR = {
 const TEST_KEY = 'sk-or-v1-check-only-0123456789'
 // A consent call carries the path of a project and nothing else.
 const CONSENT_PAYLOAD = /^\{"input":\{"workspace":"\/work\/[a-z]+"\}\}$/
+// The tree of a project carries its path and the agents of the next question, whose models set the budget.
+const CONTEXT_PAYLOAD = /^\{"input":\{"workspace":"\/work\/[a-z]+","agents":\["(review|build|docs)"(,"(review|build|docs)"){0,2}\]\}\}$/
 const EXAMPLE_NAMES = ['frx', 'ovra']
 // The payload of each read: `settings_get` takes none; `workspaces_list` takes the first page at the largest limit.
 const PAYLOAD_OF = { settings_get: '{}', workspaces_list: '{"input":{"limit":500}}', provider_key_status: '{}', vault_status: '{}', provider_chat_status: '{}', models_list: '{}', agents_list: '{}', file_changes_list: '{"input":"/work/alpha"}' }
@@ -505,11 +507,26 @@ function installMock(config) {
     }
     if (command === 'suggestions_list') return []
     if (command === 'context_tree') {
+      // The plan as the shell computes it: one file, the tree, a known 128k window, and what stayed out.
+      const agents = Math.max(1, (payload.input.agents ?? []).length)
       return {
-        entries: [{ path: 'README.md', bytes: 2048, blocked: false }, { path: '.env', bytes: 12, blocked: true }],
+        entries: [{ path: 'README.md', bytes: 2048, blocked: false }, { path: 'src/main.rs', bytes: 40960, blocked: false }, { path: '.env', bytes: 12, blocked: true }],
         truncated: false,
-        selected: ['README.md'],
+        selected: ['README.md', 'src/main.rs'],
         custom: false,
+        plan: {
+          included: ['README.md', 'src/main.rs'],
+          bytes: 43008,
+          tokens: 10800,
+          treeTokens: 48,
+          modelTokens: 128000,
+          modelKnown: true,
+          budgetTokens: 76752,
+          agents,
+          leftOut: [{ path: '.env', reason: 'sensitive' }, { path: 'Cargo.lock', reason: 'generated' }],
+          leftOutTotal: 2,
+          exclusions: { sensitive: 1, ignored: 3, generated: 1, binary: 0, tooLarge: 0, overBudget: 0 },
+        },
       }
     }
     if (command === 'conversations_create') return { id: 'conv-1', title: 'alpha', workspace: payload.input, createdAt: '2026-01-03T00:00:00.000Z' }
@@ -931,12 +948,37 @@ async function chatFlow(page, scenario, check) {
   await send.click()
   await card.waitFor({ timeout: 8000 })
   const cardText = (await card.textContent()) ?? ''
-  check(cardText.includes('Sua pergunta') && cardText.includes('128 KiB'), 'the card names what is sent: the question and the budget')
+  check(cardText.includes('Sua pergunta') && cardText.includes('O texto de 2 arquivos do projeto, cerca de 11 mil tokens (42 KiB)'), 'the card names what is sent with the real numbers of the plan')
+  check(cardText.includes('openrouter.ai'), 'the card names the destination')
+  check(cardText.includes('Ficam de fora: 1 sensíveis'), 'the card names the exclusions applied')
   check(!cardText.includes('histórico'), 'the card does not claim that the earlier turns are sent')
   check((await question.inputValue()) === CHAT_QUESTION, 'the question stays in the composer until the project is allowed')
   check(!(await calls()).some((call) => call.command === 'provider_chat_send'), 'nothing is sent before the permission')
   await page.getByRole('button', { name: 'Agora não', exact: true }).click()
   check((await card.count()) === 0, '"Agora não" hides the card, and nothing is sent')
+  {
+    // The line over the composer: files, tokens and the model's window; the list shows what went in and what stayed out.
+    const indicator = page.getByTestId('context-indicator')
+    check(
+      ((await indicator.textContent()) ?? '').startsWith('Contexto: 2 arquivos · ~11 mil tokens · de 128 mil do modelo'),
+      'the context line names the files, the tokens and the model window',
+    )
+    const opener = page.getByTestId('context-list-open').first()
+    await opener.click()
+    const list = page.getByTestId('context-list')
+    await list.waitFor({ timeout: 8000 })
+    check((await list.getByTestId('context-in').count()) === 2, 'the list shows the files that go')
+    check(((await list.getByTestId('context-out').first().textContent()) ?? '').includes('sensível'), 'the list says why a file stays out')
+    // The focus moves into the list, on its close button, so the keyboard reaches it.
+    await page.waitForFunction(() => document.activeElement?.id === 'ctx-list-close', null, { timeout: 8000 })
+    await page.keyboard.press('Escape')
+    await list.waitFor({ state: 'detached', timeout: 8000 })
+    check((await list.count()) === 0, 'Escape closes the list')
+    const returned = await page
+      .waitForFunction(() => document.activeElement?.id === 'ctx-list-chat', null, { timeout: 8000 })
+      .then(() => true, () => false)
+    check(returned, 'the focus returns to "Ver lista"')
+  }
   const wanted = scenario.chat?.kind === 'agents' ? ['review', 'build', 'docs'] : scenario.chat?.kind === 'pair' ? ['review', 'docs'] : [asksInBuild ? 'build' : 'review']
   {
     // The chips: the mode's agent alone by default, at least one on, and the note of the cost from two agents on.
@@ -951,6 +993,9 @@ async function chatFlow(page, scenario, check) {
     check(JSON.stringify(await pressed()) === JSON.stringify(wanted), 'a chip turns its agent on')
     if (wanted.length > 1) {
       check((await page.getByTestId('agent-cost').textContent()) === `${wanted.length} agentes · o custo multiplica`, 'two agents or more say the cost multiplies')
+      // The context line multiplies the estimate by the agents, from the plan the shell made for them.
+      const total = `${wanted.length} agentes: ~${Math.round((10800 * wanted.length) / 1000)} mil tokens no total`
+      await page.getByTestId('context-indicator').getByText(total, { exact: false }).waitFor({ timeout: 8000 })
     }
   }
   await send.click()
@@ -1709,7 +1754,9 @@ try {
         const reads = calls.filter((call) => ![...PROVIDER_WRITES, 'settings_set', ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES].includes(call.command))
         check(
           reads.every((call) =>
-            ['provider_consent_status', 'models_bindings_get', 'suggestions_list', 'context_tree'].includes(call.command)
+            call.command === 'context_tree'
+              ? CONTEXT_PAYLOAD.test(JSON.stringify(call.payload))
+              : ['provider_consent_status', 'models_bindings_get', 'suggestions_list'].includes(call.command)
               ? CONSENT_PAYLOAD.test(JSON.stringify(call.payload))
               : JSON.stringify(call.payload) === PAYLOAD_OF[call.command],
           ),
