@@ -590,7 +590,6 @@ fn vault_failures_map_to_the_codes_the_interface_shows() {
     for error in [
         VaultError::InvalidReference,
         VaultError::CorruptStore,
-        VaultError::MasterKeyMissing,
         VaultError::WriteFailed,
         VaultError::ReadFailed,
     ] {
@@ -601,4 +600,17 @@ fn vault_failures_map_to_the_codes_the_interface_shows() {
         "secure-storage-unavailable"
     );
     assert_eq!(CommandError::CredentialStore.code(), "credential-store");
+    assert_eq!(
+        map_vault(VaultError::MasterKeyMissing),
+        CommandError::VaultUnrecoverable
+    );
+    assert_eq!(
+        map_vault(VaultError::InsecureKeyFile),
+        CommandError::VaultInsecure
+    );
+    assert_eq!(
+        CommandError::VaultUnrecoverable.code(),
+        "vault-unrecoverable"
+    );
+    assert_eq!(CommandError::VaultInsecure.code(), "vault-insecure");
 }

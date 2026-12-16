@@ -1729,3 +1729,33 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
   records nothing), `noct-ui` native tests (95), and `check:ui` (35, with the retry of an incomplete answer). Not checked: a
   real slow model on OpenRouter.
 
+
+## The vault without a system keyring, and the unrecoverable vault (2026-12-16) [security-review]
+
+- Diagnosis before the change. Without a Secret Service on D-Bus, `zbus_secret_service_keyring_store::Store::new` failed, every
+  save returned `secure-storage-unavailable` and the key field showed "O sistema operacional não oferece armazenamento seguro de
+  credenciais. Nada foi salvo." With the service present but the old master key gone (a removed GNOME Keyring), the document
+  stayed, every status, save and question failed with `master-key-missing`, shown as "Não foi possível acessar o armazenamento
+  seguro de credenciais. Cadastre a chave novamente.", and a new save failed the same way: no screen offered the reset. With the
+  service working, the key was saved and read.
+- `noct-secrets`: the master key has a source (`keys::KeySource`): the operating system store, or on Unix a private file
+  (`key_file::KeyFile`). `ProviderCredentialVault::select` chooses without asking: an existing key file; else the store when it
+  holds the key or passes a write/read/delete probe; else the file. A store that refuses access while secrets exist fails
+  instead of switching. The envelope and the documents are unchanged (ADR 0002, amendment of 2026-12-16).
+- The file: `$XDG_DATA_HOME/noct-vault/master.key` (default `~/.local/share/noct-vault/`), or `<data-dir>/vault/` with
+  `--data-dir`; folder 0700 and file 0600 from creation, temporary file synced and hard-linked into place (never replaces a key),
+  folder synced. Owner, modes and symbolic links are checked before every read; a failure is `insecure-key-file` (command code
+  `vault-insecure`) and the file is not used. Key bytes are zeroed; no error, log or reply carries them or the path.
+- Commands `vault_status` (`{ method, unrecoverable }`) and `vault_reset` (no argument), in `command_names.rs`, the capability
+  and the ACL test. `master-key-missing` now maps to `vault-unrecoverable`. The reset clears the document, the index, the
+  master key and the saved key reference; projects, conversations and settings stay.
+- Ajustes › Modelo: the unrecoverable card with "Redefinir cofre", the line Cofre (Chaveiro do sistema / Arquivo local) with
+  Redefinir, a reset confirmed in place, and, on a local file, the warning and the spending-limit tip in the key field. Windows
+  keeps the store only, with the existing message.
+- Trust boundary: provider credentials may now rest under a master key kept in a user file instead of the operating system
+  store, on Unix systems where the store does not work. The protection is the file mode and owner, which does not stop a
+  program running as the same user; the interface says so. Two new commands reach the vault; neither returns a secret.
+- Checked: `noct-secrets` tests (`key_file.rs`, 7), `noct-app` tests (`vault_reset.rs`, 2; `credentials.rs`, the error
+  mapping; `capabilities.rs`, the inventory), `noct-ui` native tests, and `check:ui` (36, with a lost vault reset on a local
+  file). Not checked: a real Secret Service without a default collection, KWallet, macOS without a usable Keychain, and the
+  real window.

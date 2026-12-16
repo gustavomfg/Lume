@@ -4,6 +4,9 @@
 //!
 //! The key field is write-only. It holds the key only until a save is sent, and the draft is emptied before the call, so
 //! the field is empty whatever the reply is. The area never shows a key, only whether one is configured.
+//!
+//! The group also shows the vault: where its master key lives (the line Cofre), the warning of the key field when that
+//! is a local file, and the card of a vault whose secrets can no longer be opened. A reset is confirmed in place first.
 
 use std::rc::Rc;
 
@@ -12,7 +15,9 @@ use leptos::prelude::*;
 use crate::chat::{self, ChatStatus};
 use crate::ipc;
 use crate::model_picker::{self, CatalogView};
-use crate::provider::{self, ConsentStatus, KeyStatus, ModelBindingsView, ProviderView};
+use crate::provider::{
+    self, ConsentStatus, KeyStatus, ModelBindingsView, ProviderView, VaultStatus,
+};
 use crate::sidebar::{self, Shared};
 use crate::workspaces::WorkspacesView;
 
@@ -169,6 +174,42 @@ pub fn model_group(shared: Shared) -> impl IntoView {
         });
     };
 
+    let vault_busy = RwSignal::new(false);
+    let vault_error = RwSignal::new(None::<String>);
+    let confirming_reset = RwSignal::new(false);
+    let unrecoverable = move || {
+        shared
+            .vault
+            .with(|view| matches!(view, ProviderView::Ready(status) if status.unrecoverable))
+    };
+    let local_file = move || {
+        shared
+            .vault
+            .with(|view| matches!(view, ProviderView::Ready(status) if status.local_file()))
+    };
+    let read_vault = move || {
+        ipc::call(provider::VAULT_STATUS, move |outcome| {
+            shared.vault.set(provider::settle(outcome));
+        });
+    };
+    let reset_vault = move || {
+        vault_busy.set(true);
+        vault_error.set(None);
+        ipc::call(provider::VAULT_RESET, move |outcome| {
+            vault_busy.set(false);
+            match provider::settle::<VaultStatus>(outcome) {
+                ProviderView::Ready(status) => {
+                    shared.vault.set(ProviderView::Ready(status));
+                    confirming_reset.set(false);
+                    key_error.set(None);
+                    read_key();
+                }
+                ProviderView::Failed(failure) => vault_error.set(Some(failure.message)),
+                ProviderView::Loading => {}
+            }
+        });
+    };
+
     let save_key = move || {
         let key = key_draft.get_untracked();
         key_draft.set(String::new());
@@ -183,6 +224,7 @@ pub fn model_group(shared: Shared) -> impl IntoView {
                     ProviderView::Ready(status) => {
                         shared.key.set(ProviderView::Ready(status));
                         reveal.set(false);
+                        read_vault();
                     }
                     ProviderView::Failed(failure) => key_error.set(Some(failure.message)),
                     ProviderView::Loading => {}
@@ -240,7 +282,7 @@ pub fn model_group(shared: Shared) -> impl IntoView {
                 <div class="item">
                     <div class="item__txt">
                         <div class="item__name">"Chave do OpenRouter"</div>
-                        <div class="item__desc">"Guardada no cofre do sistema. Nunca volta para a tela."</div>
+                        <div class="item__desc">{move || provider::key_place_words(&shared.vault.get())}</div>
                     </div>
                     {move || key_badge(shared.key.get())}
                     <button
@@ -269,7 +311,31 @@ pub fn model_group(shared: Shared) -> impl IntoView {
                         })
                     }}
                 </div>
+                {move || {
+                    unrecoverable().then(|| {
+                        view! {
+                            <div class="item error-card" role="alert" data-testid="vault-unrecoverable">
+                                <div>
+                                    <strong>{provider::UNRECOVERABLE_WORDS}</strong>
+                                    <p>"Redefina o cofre para cadastrar a chave de novo. Projetos, histórico e ajustes ficam."</p>
+                                </div>
+                                <button
+                                    class="btn"
+                                    type="button"
+                                    data-testid="vault-card-reset"
+                                    aria-expanded=move || confirming_reset.get().to_string()
+                                    disabled=move || vault_busy.get()
+                                    on:click=move |_| confirming_reset.set(true)
+                                >
+                                    "Redefinir cofre"
+                                </button>
+                            </div>
+                        }
+                    })
+                }}
                 {move || match shared.key.get() {
+                    // A vault that cannot be opened has its own card above; the key error would repeat it.
+                    ProviderView::Failed(_) if unrecoverable() => ().into_any(),
                     ProviderView::Failed(failure) => view! {
                         <div class="item error-card" role="alert" data-testid="key-error">
                             <div>
@@ -283,6 +349,16 @@ pub fn model_group(shared: Shared) -> impl IntoView {
                     }
                     .into_any(),
                     ProviderView::Loading | ProviderView::Ready(_) => ().into_any(),
+                }}
+                {move || {
+                    (reveal.get() && local_file()).then(|| {
+                        view! {
+                            <div class="item item--stack" data-testid="vault-local-warning">
+                                <p class="note note--warn">{provider::LOCAL_FILE_WARNING}</p>
+                                <p class="note">{provider::SPEND_LIMIT_TIP}</p>
+                            </div>
+                        }
+                    })
                 }}
                 {move || {
                     reveal.get().then(|| {
@@ -328,6 +404,61 @@ pub fn model_group(shared: Shared) -> impl IntoView {
                 {move || {
                     key_error.get().map(|message| {
                         view! { <p class="note note--error" role="alert" data-testid="key-save-error">{message}</p> }
+                    })
+                }}
+                <div class="item" data-testid="vault">
+                    <div class="item__txt">
+                        <div class="item__name">"Cofre"</div>
+                        <div class="item__desc" data-testid="vault-method">
+                            {move || match shared.vault.get() {
+                                ProviderView::Loading => "Verificando…".to_string(),
+                                ProviderView::Ready(status) => provider::method_words(&status.method).to_string(),
+                                ProviderView::Failed(failure) => failure.message,
+                            }}
+                        </div>
+                    </div>
+                    <button
+                        class="btn btn--ghost"
+                        type="button"
+                        data-testid="vault-reset-open"
+                        aria-expanded=move || confirming_reset.get().to_string()
+                        disabled=move || vault_busy.get()
+                        on:click=move |_| confirming_reset.update(|open| *open = !*open)
+                    >
+                        "Redefinir"
+                    </button>
+                </div>
+                {move || {
+                    confirming_reset.get().then(|| {
+                        view! {
+                            <div class="item item--stack" role="group" aria-label="Redefinir o cofre" data-testid="vault-reset-confirm">
+                                <p class="note">{provider::RESET_WORDS}</p>
+                                <div class="actions actions--start">
+                                    <button
+                                        class="btn btn--primary"
+                                        type="button"
+                                        data-testid="vault-reset"
+                                        disabled=move || vault_busy.get()
+                                        on:click=move |_| reset_vault()
+                                    >
+                                        "Redefinir cofre"
+                                    </button>
+                                    <button
+                                        class="btn btn--ghost"
+                                        type="button"
+                                        disabled=move || vault_busy.get()
+                                        on:click=move |_| confirming_reset.set(false)
+                                    >
+                                        "Cancelar"
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    })
+                }}
+                {move || {
+                    vault_error.get().map(|message| {
+                        view! { <p class="note note--error" role="alert" data-testid="vault-error">{message}</p> }
                     })
                 }}
                 <div class="item">

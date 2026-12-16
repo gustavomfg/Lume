@@ -95,14 +95,23 @@ e `/chat/completions`. Conexões remotas validam todos os resultados DNS e deixa
 o socket selecionar um IPv4 ou IPv6 acessível desse conjunto validado, sem nova
 resolução do hostname nem seguir redirecionamentos.
 
-Se a chave não puder ser salva, desbloqueie o chaveiro do sistema. No Linux,
-é necessário Secret Service ou KWallet; a chave nunca é salva em texto puro.
-Em desktops sem detecção nativa pelo Chromium (como Hyprland e Sway), o Nocturne
-procura serviços D-Bus instalados e seleciona Secret Service ou KWallet antes de
-inicializar o Electron. Desktops reconhecidos e uma opção explícita
-`--password-store` mantêm sua seleção. Instalar ou desbloquear o cofre pode
-exigir reiniciar o app; se o KWallet pedir autorização, permita o acesso ao
-Nocturne. A ausência de cofre seguro continua impedindo salvar a chave.
+A chave fica cifrada em um arquivo; só a chave mestra de 32 bytes fica em outro
+lugar. O NOCT guarda essa chave mestra no chaveiro do sistema (Secret Service,
+oferecido pelo GNOME Keyring e pelo KWallet, Keychain no macOS, Gerenciador de
+Credenciais no Windows) quando o chaveiro funciona, o que é testado gravando,
+lendo e apagando um valor de prova. No Linux e no macOS sem chaveiro funcionando,
+a chave mestra vai para `$XDG_DATA_HOME/noct-vault/master.key` (por padrão
+`~/.local/share/noct-vault/`), em uma pasta 0700 e um arquivo 0600 que precisam
+ser do usuário; arquivo ou pasta abertos a outros, ou um link simbólico, são
+recusados e não são usados. Isso protege contra vazamento acidental e outros
+usuários, não contra programas maliciosos na mesma conta; defina um limite de
+gasto na chave da OpenRouter. Um cofre que já tem chave mestra continua onde
+está. Nunca há texto puro. No Windows, um chaveiro que não responde continua
+impedindo salvar, com mensagem clara.
+
+Se o chaveiro que guardava a chave mestra for removido, as chaves salvas não
+abrem mais. Ajustes avisa e oferece "Redefinir cofre", que apaga só as chaves
+salvas e a chave mestra; projetos, histórico e ajustes ficam.
 O catálogo público não comprova que uma chave tenha acesso à inferência ou créditos.
 HTTP 402 significa créditos insuficientes; erros recebidos depois de iniciar o
 stream também interrompem a execução, mantendo a resposta parcial como incompleta.

@@ -32,6 +32,10 @@ pub struct Persistence {
     pub observer: Arc<dyn OperationObserver>,
     /// The folder of the database, the file log and the provider key vault. Never sent to the interface.
     pub data_directory: PathBuf,
+    /// The folder of the local master key of the vault, used only when the operating system store does not work. It
+    /// is `<data directory>/vault` by default; an installation started without `--data-dir` moves it under the
+    /// user's data home (see `credentials::user_key_directory`). Never sent to the interface.
+    pub key_directory: PathBuf,
     /// Held while a proposed change is read or written, so two commands never race on the journal file.
     pub journal_lock: Arc<Mutex<()>>,
 }
@@ -110,6 +114,7 @@ pub fn open_with_profile(
         diagnostics,
         observer,
         data_directory: directory.to_path_buf(),
+        key_directory: crate::credentials::key_directory_in(directory),
         journal_lock: Arc::new(Mutex::new(())),
     })
 }

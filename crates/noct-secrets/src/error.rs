@@ -24,6 +24,9 @@ pub enum VaultError {
     WriteFailed,
     /// The operating system store could not return a value it should hold.
     ReadFailed,
+    /// The local master key file or its folder is open to other users, belongs to someone else,
+    /// or is a symbolic link. The key is not read.
+    InsecureKeyFile,
 }
 
 impl VaultError {
@@ -37,6 +40,7 @@ impl VaultError {
             Self::MasterKeyMissing => "master-key-missing",
             Self::WriteFailed => "write-failed",
             Self::ReadFailed => "read-failed",
+            Self::InsecureKeyFile => "insecure-key-file",
         }
     }
 
@@ -53,6 +57,9 @@ impl VaultError {
             }
             Self::WriteFailed => "Não foi possível salvar a credencial no armazenamento seguro.",
             Self::ReadFailed => "Não foi possível acessar a credencial armazenada.",
+            Self::InsecureKeyFile => {
+                "O arquivo da chave do cofre está aberto a outros usuários ou não pertence a você. Ele não foi usado."
+            }
         }
     }
 }

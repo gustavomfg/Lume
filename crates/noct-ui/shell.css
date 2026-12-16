@@ -584,6 +584,11 @@ button {
   color: var(--ok);
 }
 
+/* An honest caveat: not a failure, but something to weigh. */
+.note--warn {
+  color: var(--warn);
+}
+
 .eyebrow {
   font-size: 12px;
   font-weight: 600;
