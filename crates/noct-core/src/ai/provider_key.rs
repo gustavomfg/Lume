@@ -59,3 +59,22 @@ pub struct ProviderKeyStatus {
     pub provider: ProviderKeyProvider,
     pub configured: bool,
 }
+
+/// Where the master key of the credential vault lives. The secrets are sealed the same way in both cases.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum VaultMethod {
+    /// The operating system credential store.
+    Keyring,
+    /// A private file in the user's data folder, on systems without a working credential store.
+    LocalFile,
+}
+
+/// What the interface sees of the vault. It carries no secret, no key and no path. `unrecoverable` means the vault
+/// holds secrets that its master key cannot open (the key is gone, or it is another key); only a reset leads out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VaultStatus {
+    pub method: VaultMethod,
+    pub unrecoverable: bool,
+}

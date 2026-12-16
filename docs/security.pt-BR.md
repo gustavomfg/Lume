@@ -43,6 +43,14 @@ para serviços locais em loopback.
 
 ## Credenciais e dados locais
 
+O shell em Rust sela as chaves de provedor em um arquivo cifrado e guarda a chave
+mestra à parte: no chaveiro do sistema quando ele funciona; senão (Linux e macOS),
+em um arquivo local privado em `$XDG_DATA_HOME/noct-vault/`, ou
+`<data-dir>/vault/` com `--data-dir`. O arquivo e a pasta precisam ser privados
+do usuário (0600 e 0700, do próprio usuário, sem link simbólico), ou são
+recusados. O arquivo local protege contra vazamento acidental e outros usuários,
+não contra programas maliciosos na mesma conta. Veja o ADR 0002.
+
 Em desktops Linux sem seleção nativa de chaveiro pelo Chromium, o startup detecta
 serviços D-Bus instalados de Secret Service ou KWallet antes de inicializar o
 Electron. Opções explícitas `--password-store` e a seleção de desktops reconhecidos

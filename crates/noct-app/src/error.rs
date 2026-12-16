@@ -25,6 +25,12 @@ pub enum CommandError {
     SecureStorageUnavailable,
     /// The credential vault refused or failed a read or a write. The cause stays in the main process.
     CredentialStore,
+    /// The vault holds secrets its master key can no longer open: the key is gone, usually with a removed keyring.
+    /// Only a reset of the vault leads out.
+    VaultUnrecoverable,
+    /// The local master key file or its folder is open to other users, belongs to another user, or is a symbolic link.
+    /// The key is not used.
+    VaultInsecure,
     /// The request names a suggestion that does not belong to the conversation. The message is the TypeScript one.
     UnknownSuggestion,
     /// The request moves a suggestion to a status its lifecycle does not allow. Unlike the memory message, this one
@@ -88,6 +94,8 @@ impl CommandError {
             Self::InvalidTransition => "invalid-transition",
             Self::SecureStorageUnavailable => "secure-storage-unavailable",
             Self::CredentialStore => "credential-store",
+            Self::VaultUnrecoverable => "vault-unrecoverable",
+            Self::VaultInsecure => "vault-insecure",
             Self::UnknownSuggestion => "unknown-suggestion",
             Self::InvalidSuggestionTransition => "invalid-suggestion-transition",
             Self::UnknownArtifact => "unknown-artifact",
@@ -129,6 +137,12 @@ impl CommandError {
             }
             Self::CredentialStore => {
                 "Não foi possível acessar o armazenamento seguro de credenciais. Cadastre a chave novamente."
+            }
+            Self::VaultUnrecoverable => {
+                "Não consigo abrir as chaves guardadas, provavelmente o chaveiro anterior foi removido. Redefina o cofre em Ajustes e cadastre a chave de novo."
+            }
+            Self::VaultInsecure => {
+                "O arquivo da chave do cofre está aberto a outros usuários ou não pertence a você, então não foi usado. Deixe a pasta com permissão 0700 e o arquivo com 0600, ou redefina o cofre."
             }
             Self::UnknownSuggestion => "Sugestão não pertence a esta conversa.",
             Self::InvalidSuggestionTransition => "Transição de sugestão inválida.",

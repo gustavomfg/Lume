@@ -24,6 +24,57 @@ pub const MODEL_READ: &str = "models_bindings_get";
 /// The default OpenRouter model of a project, set or cleared.
 pub const MODEL_SET: &str = "models_set_default_model";
 
+/// The commands of the credential vault. Neither takes an argument, and neither reply carries a secret.
+pub const VAULT_STATUS: &str = "vault_status";
+pub const VAULT_RESET: &str = "vault_reset";
+
+/// The vault methods, as the shell names them.
+pub const METHOD_KEYRING: &str = "keyring";
+pub const METHOD_LOCAL_FILE: &str = "local-file";
+
+/// The warning of the key field when the master key lives in a local file.
+pub const LOCAL_FILE_WARNING: &str = "Seu sistema não tem chaveiro. A chave será guardada cifrada em um arquivo na sua pasta pessoal: protege contra vazamento acidental e outros usuários, mas não contra programas maliciosos na sua conta.";
+/// The advice under that warning.
+pub const SPEND_LIMIT_TIP: &str = "Dica: na OpenRouter, defina um limite de gasto para esta chave.";
+/// The title of the card of a vault whose secrets can no longer be opened.
+pub const UNRECOVERABLE_WORDS: &str =
+    "Não consigo abrir as chaves guardadas, provavelmente o chaveiro anterior foi removido.";
+/// What a reset clears and keeps, shown before it is confirmed.
+pub const RESET_WORDS: &str = "Redefinir apaga as chaves guardadas e a chave mestra do cofre. Projetos, histórico e ajustes ficam. Depois, cadastre a chave de novo.";
+
+/// What the shell says about the vault: where its master key lives, and whether it holds secrets it cannot open.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct VaultStatus {
+    pub method: String,
+    pub unrecoverable: bool,
+}
+
+impl VaultStatus {
+    pub fn local_file(&self) -> bool {
+        self.method == METHOD_LOCAL_FILE
+    }
+}
+
+/// The name of a vault method, as Ajustes shows it.
+pub fn method_words(method: &str) -> &'static str {
+    match method {
+        METHOD_KEYRING => "Chaveiro do sistema",
+        METHOD_LOCAL_FILE => "Arquivo local",
+        _ => "Desconhecido",
+    }
+}
+
+/// Where the key is kept, under its name in Ajustes.
+pub fn key_place_words(vault: &ProviderView<VaultStatus>) -> &'static str {
+    match vault {
+        ProviderView::Ready(status) if status.local_file() => {
+            "Guardada cifrada em um arquivo na sua pasta pessoal. Nunca volta para a tela."
+        }
+        _ => "Guardada no cofre do sistema. Nunca volta para a tela.",
+    }
+}
+
 /// The provider the area shows. Beta 1 has one.
 pub const PROVIDER: &str = "openrouter";
 
@@ -99,6 +150,38 @@ pub fn settle<T: DeserializeOwned>(outcome: Outcome) -> ProviderView<T> {
             Err(_) => ProviderView::Failed(ipc::invalid_response()),
         },
         Err(failure) => ProviderView::Failed(failure),
+    }
+}
+
+#[cfg(test)]
+mod vault_tests {
+    use super::*;
+
+    #[test]
+    fn the_vault_status_is_read_and_a_reply_with_more_fields_is_refused() {
+        let ready: ProviderView<VaultStatus> = settle(Outcome::Resolved(
+            r#"{"method":"local-file","unrecoverable":false}"#.to_string(),
+        ));
+        let ProviderView::Ready(status) = ready else {
+            panic!("the status is read");
+        };
+        assert!(status.local_file());
+        assert_eq!(method_words(&status.method), "Arquivo local");
+        assert_eq!(method_words(METHOD_KEYRING), "Chaveiro do sistema");
+        let refused: ProviderView<VaultStatus> = settle(Outcome::Resolved(
+            r#"{"method":"keyring","unrecoverable":false,"key":"x"}"#.to_string(),
+        ));
+        assert!(matches!(refused, ProviderView::Failed(_)));
+    }
+
+    #[test]
+    fn the_key_place_follows_the_vault_method() {
+        let file = ProviderView::Ready(VaultStatus {
+            method: METHOD_LOCAL_FILE.to_string(),
+            unrecoverable: false,
+        });
+        assert!(key_place_words(&file).contains("arquivo"));
+        assert!(key_place_words(&ProviderView::Loading).contains("cofre do sistema"));
     }
 }
 

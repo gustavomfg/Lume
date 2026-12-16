@@ -1,4 +1,5 @@
-//! Provider keys in the operating system credential store, through the vault of `noct-secrets`.
+//! Provider keys in the credential vault of `noct-secrets`. The vault keeps its master key in the operating system
+//! credential store, or, on Unix systems without one, in a private file under `VaultPaths::keys`.
 //!
 //! The interface sends a key once and reads back only whether one is configured. The reference that names a key is not
 //! secret. It is kept in the settings table under `OPENROUTER_REFERENCE`, a key with the `maintenance.` prefix. Both the
@@ -8,16 +9,71 @@
 //! it.
 
 use std::collections::BTreeMap;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use noct_core::ai::provider_key::{ProviderKeyInput, ProviderKeyProvider, ProviderKeyStatus};
+use noct_core::ai::provider_key::{
+    ProviderKeyInput, ProviderKeyProvider, ProviderKeyStatus, VaultStatus,
+};
 use noct_db::store::Store;
 use noct_secrets::{CredentialReference, ProviderCredentialVault, SecretString, VaultError};
 
+use crate::bootstrap::Persistence;
 use crate::error::CommandError;
 
 /// The folder of the vault, inside the data directory.
 pub const VAULT_DIRECTORY: &str = "provider-credentials";
+
+/// The folder of the local master key inside a data directory given with `--data-dir` (`NOCT_DATA_DIR`), so that a
+/// test or development run never uses the key of the real installation.
+pub const KEY_DIRECTORY_IN_DATA: &str = "vault";
+
+/// The folder of the local master key under the user's data home (`$XDG_DATA_HOME`, by default `~/.local/share`).
+/// It is apart from the data directory, so that a copy of the database and the encrypted secrets never carries the key
+/// that opens them. `~/.config` is avoided on purpose: dotfiles there are often versioned and published.
+pub const KEY_DIRECTORY_NAME: &str = "noct-vault";
+
+/// Where the vault keeps its files. `documents` holds the encrypted secrets and their index; `keys` is the folder of
+/// the local master key file, used only when the operating system store does not work.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VaultPaths {
+    pub documents: PathBuf,
+    pub keys: PathBuf,
+}
+
+impl VaultPaths {
+    pub fn of(persistence: &Persistence) -> Self {
+        Self {
+            documents: persistence.data_directory.join(VAULT_DIRECTORY),
+            keys: persistence.key_directory.clone(),
+        }
+    }
+}
+
+/// The folder of the local master key for an installation started without `--data-dir`: `$XDG_DATA_HOME/noct-vault`
+/// when that variable is an absolute path, otherwise `$HOME/.local/share/noct-vault`. `None` when neither is known.
+pub fn user_key_directory(data_home: Option<OsString>, home: Option<OsString>) -> Option<PathBuf> {
+    let data_home = data_home
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .or_else(|| {
+            home.map(PathBuf::from)
+                .filter(|path| path.is_absolute())
+                .map(|home| home.join(".local").join("share"))
+        })?;
+    Some(data_home.join(KEY_DIRECTORY_NAME))
+}
+
+/// The key folder inside a data directory: the default of the persistence, and the folder used with `--data-dir`.
+pub fn key_directory_in(data_directory: &Path) -> PathBuf {
+    data_directory.join(KEY_DIRECTORY_IN_DATA)
+}
+
+/// Opens the vault, choosing where its master key lives (see `ProviderCredentialVault::select`).
+pub fn open_vault(paths: &VaultPaths) -> Result<ProviderCredentialVault, CommandError> {
+    ProviderCredentialVault::open_auto(&paths.documents, &paths.keys).map_err(map_vault)
+}
 
 /// The settings key that names the reference of the OpenRouter key. Empty means no key.
 pub const OPENROUTER_REFERENCE: &str = "maintenance.secret.openrouter.reference";
@@ -96,8 +152,29 @@ pub fn map_vault(error: VaultError) -> CommandError {
     match error {
         VaultError::SecureStorageUnavailable => CommandError::SecureStorageUnavailable,
         VaultError::InvalidSecret => CommandError::InvalidInput,
+        VaultError::MasterKeyMissing => CommandError::VaultUnrecoverable,
+        VaultError::InsecureKeyFile => CommandError::VaultInsecure,
         _ => CommandError::CredentialStore,
     }
+}
+
+/// The method and state of the vault. It carries no secret.
+pub fn vault_status(vault: &ProviderCredentialVault) -> Result<VaultStatus, CommandError> {
+    vault.status().map_err(map_vault)
+}
+
+/// Clears the vault after the person confirmed it: the secrets, their index, the master key, and the saved reference
+/// of the OpenRouter key, which would name a secret that no longer exists. Nothing else in the database is touched:
+/// projects, conversations, history and settings stay. The vault is cleared first; if that fails, the reference stays
+/// and nothing is lost that was still readable.
+pub fn reset_vault(
+    store: &Mutex<Store>,
+    vault: &ProviderCredentialVault,
+) -> Result<VaultStatus, CommandError> {
+    let _operation = key_operations();
+    vault.reset().map_err(map_vault)?;
+    write_reference(store, "")?;
+    vault_status(vault)
 }
 
 /// Whether a key is configured: the reference is saved and the vault holds its secret. With no saved reference the

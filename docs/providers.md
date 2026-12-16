@@ -93,14 +93,23 @@ and `/chat/completions`. Remote connections validate all DNS results and let the
 socket select a reachable IPv4 or IPv6 address from that validated snapshot,
 without resolving the hostname again or following redirects.
 
-If saving a key fails, unlock the operating system keychain. On Linux, Nocturne
-requires Secret Service or KWallet; it never falls back to plaintext storage.
-On desktops without Chromium's native keyring selection (such as Hyprland or
-Sway), Nocturne detects installed D-Bus services and selects Secret Service or
-KWallet before Electron initializes. Recognized desktops and explicit
-`--password-store` switches keep their selection. Installing or unlocking the
-keyring may require restarting the app; allow Nocturne access if KWallet prompts.
-Without secure storage, saving credentials remains unavailable.
+The key is sealed in an encrypted file; only its 32-byte master key lives
+elsewhere. NOCT keeps that master key in the operating system keychain (Secret
+Service, which GNOME Keyring and KWallet provide, Keychain on macOS, Credential
+Manager on Windows) when the keychain works, checked by writing, reading and
+removing a throwaway value. On Linux and macOS without a working keychain, the
+master key goes to `$XDG_DATA_HOME/noct-vault/master.key` (by default
+`~/.local/share/noct-vault/`), a folder with mode 0700 and a file with mode
+0600 that must belong to the user; a file or folder open to others, or a
+symbolic link, is refused and not used. This protects against accidental leaks
+and other users, not against a malicious program in the same account; set a
+spending limit on the OpenRouter key. A vault that already has a master key
+keeps using where it is. There is never a plaintext fallback. On Windows, a
+keychain that does not answer still blocks the save, with a clear message.
+
+If the keychain that held the master key is removed, the saved keys cannot be
+opened. Ajustes says so and offers "Redefinir cofre", which deletes only the
+saved keys and the master key; projects, history and settings stay.
 The public model catalog does not prove that a key has inference access or credits.
 HTTP 402 means insufficient credits; errors sent after streaming begins also
 fail the run, preserving any partial response as incomplete.

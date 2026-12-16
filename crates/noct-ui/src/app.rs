@@ -55,6 +55,7 @@ pub fn App() -> impl IntoView {
         projects: RwSignal::new(WorkspacesView::Loading),
         settings_open: RwSignal::new(false),
         key: RwSignal::new(ProviderView::Loading),
+        vault: RwSignal::new(ProviderView::Loading),
         bindings: RwSignal::new(None),
         chat: RwSignal::new(ProviderView::Loading),
         adding: RwSignal::new(false),
