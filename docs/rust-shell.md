@@ -339,7 +339,7 @@ These are recorded in code and in the ADR as well. The workspace folder rules fo
   enabling it. No release exists yet.
 - The public updater guide, https://v2.tauri.app/plugin/updater/ (footer "Last updated: Nov 28, 2025"), was read on 2026-11-17.
   It does not mention the setting. For the pinned version, the plugin source is the only definition found.
-- NOCT sets the value to `true`. That is a decision for the owner to confirm.
+- Lume sets the value to `true`. That is a decision for the owner to confirm.
 
 ## Build provenance (dry run)
 

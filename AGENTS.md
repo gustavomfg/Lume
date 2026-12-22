@@ -1,8 +1,8 @@
-# NOCT — Agent Instructions
+# Lume — Agent Instructions
 
 ## Product identity
 
-NOCT is a local desktop Engineering Workspace for coordinating
+Lume is a local desktop Engineering Workspace for coordinating
 a developer, user-selected AI providers, and the state of a real software project.
 It is free software, independent of any AI vendor; no vendor CLI or account is required.
 

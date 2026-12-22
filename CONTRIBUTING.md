@@ -2,7 +2,7 @@
 
 [Português do Brasil](CONTRIBUTING.pt-BR.md)
 
-Thank you for your interest in contributing to **NOCT**.
+Thank you for your interest in contributing to **Lume**.
 
 Whether you are fixing a bug, improving documentation, proposing a feature or submitting code, your contribution is appreciated.
 
@@ -23,7 +23,7 @@ Before opening a Pull Request, please:
 
 ## Architecture
 
-NOCT is written in Rust. It is a Tauri shell (`crates/noct-app`), a Leptos interface compiled to
+Lume is written in Rust. It is a Tauri shell (`crates/noct-app`), a Leptos interface compiled to
 WebAssembly (`crates/noct-ui`) and a SQLite layer (`crates/noct-db`).
 
 Please preserve the separation between:
@@ -138,4 +138,4 @@ Every contribution should respect the project's design priorities:
 4. Human control before automation.
 5. Extensibility before provider-specific implementations.
 
-Thank you for helping improve NOCT.
+Thank you for helping improve Lume.

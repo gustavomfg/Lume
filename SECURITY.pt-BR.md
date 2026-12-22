@@ -2,7 +2,7 @@
 
 [English](SECURITY.md)
 
-O NOCT é um aplicativo desktop local, mas lida com arquivos de projeto, uma chave de provedor e comunicação com um serviço
+O Lume é um aplicativo desktop local, mas lida com arquivos de projeto, uma chave de provedor e comunicação com um serviço
 de IA externo. Relatos de segurança são bem-vindos.
 
 ## Como relatar uma vulnerabilidade
@@ -14,7 +14,7 @@ você tem um relato de segurança, sem detalhes, e peça ao mantenedor um canal 
 
 Inclua, quando for seguro:
 
-- a versão do NOCT (o nome do instalador a traz) ou o commit;
+- a versão do Lume (o nome do instalador a traz) ou o commit;
 - o sistema operacional, a versão e a arquitetura;
 - o impacto e uma reprodução mínima;
 - o comportamento esperado e o observado;
@@ -30,7 +30,7 @@ persistência e a recuperação, a integração com o OpenRouter e sua política
 instaladores e a configuração do atualizador. O OpenRouter e os provedores de modelos por trás dele têm suas próprias
 políticas de segurança.
 
-O NOCT está em beta. Só a versão mais nova recebe correções. Os instaladores não são assinados pelo sistema operacional
+O Lume está em beta. Só a versão mais nova recebe correções. Os instaladores não são assinados pelo sistema operacional
 (README.pt-BR.md, "Instalar").
 
 ## Desenho de segurança

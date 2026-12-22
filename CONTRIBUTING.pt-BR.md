@@ -17,7 +17,7 @@ Antes de abrir um Pull Request:
 
 ## Arquitetura
 
-O NOCT é escrito em Rust: um shell Tauri (`crates/noct-app`), uma
+O Lume é escrito em Rust: um shell Tauri (`crates/noct-app`), uma
 interface Leptos compilada para WebAssembly (`crates/noct-ui`) e uma camada SQLite
 (`crates/noct-db`). Preserve a separação: a interface chama só os comandos que o
 shell declara, os comandos conferem seus argumentos e a janela que os chama, e a
