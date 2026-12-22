@@ -2,7 +2,7 @@
 
 [Português do Brasil](SECURITY.pt-BR.md)
 
-NOCT is a local desktop application, but it handles project files, a provider key and communication with an external AI
+Lume is a local desktop application, but it handles project files, a provider key and communication with an external AI
 service. Security reports are welcome.
 
 ## Reporting a vulnerability
@@ -14,7 +14,7 @@ you have a security report, with no details, and ask the maintainer for a privat
 
 Include, when safe:
 
-- the NOCT version (the installer's name carries it) or the commit;
+- the Lume version (the installer's name carries it) or the commit;
 - the operating system, its version and the architecture;
 - the impact and a minimal reproduction;
 - the expected and the actual behaviour;
@@ -29,7 +29,7 @@ Content-Security-Policy, workspace authorization and containment, file changes a
 recovery, the OpenRouter integration and its network policy, credential storage, the installers and the updater
 configuration. OpenRouter and the model providers behind it have their own security policies.
 
-NOCT is in beta. Only the newest release receives fixes. The installers are not signed by the operating system
+Lume is in beta. Only the newest release receives fixes. The installers are not signed by the operating system
 (README.md, "Install").
 
 ## Security design

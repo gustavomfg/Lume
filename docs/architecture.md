@@ -2,7 +2,7 @@
 
 [Português do Brasil](architecture.pt-BR.md)
 
-NOCT is an Electron desktop workspace. The renderer presents state
+Lume is an Electron desktop workspace. The renderer presents state
 and requests operations; it does not receive Node.js, Electron, credential or
 direct filesystem access.
 

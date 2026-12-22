@@ -4,7 +4,7 @@
 
 ## Nosso compromisso
 
-O NOCT busca oferecer um ambiente acolhedor, respeitoso e
+O Lume busca oferecer um ambiente acolhedor, respeitoso e
 colaborativo para todos. Valorizamos discussões técnicas construtivas, respeito
 mútuo e colaboração aberta.
 
