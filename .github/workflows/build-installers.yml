@@ -1,6 +1,6 @@
 name: build-installers
 
-# Builds the NOCT installers for Linux, Windows and macOS, and keeps them as artifacts of the run, with a SHA256SUMS file.
+# Builds the Lume installers for Linux, Windows and macOS, and keeps them as artifacts of the run, with a SHA256SUMS file.
 # It runs only when someone starts it by hand. It publishes nothing: no tag, no release, no updater feed.
 #
 # The installers are not signed by the operating system: there is no Windows code-signing certificate and no Apple

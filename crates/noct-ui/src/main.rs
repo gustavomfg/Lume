@@ -1,4 +1,4 @@
-//! NOCT interface entry point. Trunk compiles this crate to WebAssembly.
+//! Lume interface entry point. Trunk compiles this crate to WebAssembly.
 
 mod agents_panel;
 mod app;

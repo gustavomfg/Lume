@@ -1,6 +1,6 @@
 [package]
 name = "noct-db"
-description = "NOCT local persistence: SQLite runtime, schema migrations and repositories (port of electron/database)."
+description = "Lume local persistence: SQLite runtime, schema migrations and repositories (port of electron/database)."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

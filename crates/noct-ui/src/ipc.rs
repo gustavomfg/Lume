@@ -33,11 +33,11 @@ pub struct Failure {
 
 /// The message when the page is not running in the shell.
 pub const UNAVAILABLE_MESSAGE: &str =
-    "Não foi possível falar com o NOCT. Abra o aplicativo pela janela do desktop.";
+    "Não foi possível falar com o Lume. Abra o aplicativo pela janela do desktop.";
 /// The message when the shell answered with a reply that the contract does not allow.
-pub const UNEXPECTED_MESSAGE: &str = "O NOCT respondeu de forma inesperada.";
+pub const UNEXPECTED_MESSAGE: &str = "O Lume respondeu de forma inesperada.";
 /// The message when the shell answered with an error that is not in the shell's shape.
-pub const UNKNOWN_MESSAGE: &str = "O NOCT retornou um erro sem detalhes legíveis.";
+pub const UNKNOWN_MESSAGE: &str = "O Lume retornou um erro sem detalhes legíveis.";
 
 /// The reply text of a call that resolved, or the failure of a call that did not. A reply is checked against
 /// the contract of its command by the caller, which is the only place that knows the shape it expects.

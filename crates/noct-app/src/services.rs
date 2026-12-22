@@ -187,7 +187,7 @@ pub fn workspace_add(
         return Err(CommandError::InvalidInput);
     }
     let path = folder.to_str().ok_or(CommandError::WorkspaceRefused(
-        "O caminho desta pasta não pode ser lido pelo NOCT.",
+        "O caminho desta pasta não pode ser lido pelo Lume.",
     ))?;
     let inspection = workspace_scope::inspect(path, blocked);
     if inspection.availability != noct_core::contracts::WorkspaceAvailability::Available {

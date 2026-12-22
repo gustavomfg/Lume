@@ -1,4 +1,4 @@
-//! Shared NOCT contracts and canonical limits. Migration target for `shared/`.
+//! Shared Lume contracts and canonical limits. Migration target for `shared/`.
 
 pub mod agent;
 pub mod agents;

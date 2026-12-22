@@ -1,6 +1,6 @@
 [package]
 name = "noct-ui"
-description = "NOCT interface in Leptos (CSR, compiled to WebAssembly with trunk)."
+description = "Lume interface in Leptos (CSR, compiled to WebAssembly with trunk)."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

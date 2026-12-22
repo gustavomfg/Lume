@@ -1,4 +1,4 @@
-//! NOCT local persistence: SQLite runtime, schema migrations and repositories.
+//! Lume local persistence: SQLite runtime, schema migrations and repositories.
 //!
 //! Port of `electron/database`. The on-disk format is unchanged: the same
 //! `nocturne.db` file, the same schema version and the same migration history, so
