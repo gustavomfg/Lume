@@ -1789,3 +1789,12 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
   question's file raised, budget for a small and a huge model, consent v2 asks again), `noct-ui` native tests (indicator,
   multiplication, reasons), and `check:ui` (36, with the indicator, the list and the consent numbers). Not checked: a real
   large project against OpenRouter, the token estimate against a real tokenizer, and the real window.
+
+## The product is named Lume, and the updater endpoint follows the repository (2026-12-22) [security-review]
+
+- The repository `gustavomfg/NOCT` is now `gustavomfg/Lume`. The updater endpoint names the new address, on the same host and
+  in the same repository. The public key, `requireSignedVersion` and the signature checks are unchanged.
+- Published 0.1.0 builds keep the old address and rely on GitHub's redirect.
+- `productName`, the installer files, the crates, the data folder and the app ID are unchanged (`IDENTITY-MIGRATION.md`).
+- Checked: `updater_config.rs` and the workspace tests. Not checked: an update between two installed versions; the
+  `updater-feed` channel has no manifest yet (404 before and after the rename).

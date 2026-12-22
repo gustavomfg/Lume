@@ -33,14 +33,14 @@
     ],
     "category": "DeveloperTool",
     "shortDescription": "Local desktop engineering workspace",
-    "longDescription": "NOCT keeps the state of a software project and coordinates the developer with the AI providers they choose. Every file change waits for the developer's approval.",
+    "longDescription": "Lume keeps the state of a software project and coordinates the developer with the AI providers they choose. Every file change waits for the developer's approval.",
     "license": "MIT"
   },
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQwNTAzQjYyNEQ4N0Q2NDYKUldSRzFvZE5ZanRRUU54c3A1UHRkUG1yNE5nL3Q5cm9IMHJONjBIVVRZRGZDNVZXMVNaRFJxQncK",
       "endpoints": [
-        "https://github.com/gustavomfg/NOCT/releases/download/updater-feed/latest.json"
+        "https://github.com/gustavomfg/Lume/releases/download/updater-feed/latest.json"
       ],
       "requireSignedVersion": true
     }
