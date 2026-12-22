@@ -1,4 +1,4 @@
-# NOCT application icons
+# Lume application icons
 
 The interface shows no raster logo: the sidebar writes the name in text.
 

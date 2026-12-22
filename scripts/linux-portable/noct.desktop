@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=NOCT
+Name=Lume
 Comment=Espaço de trabalho de engenharia local
 # Exemplo: troque os dois caminhos pela pasta onde você extraiu o pacote.
 Exec=/caminho/para/a/pasta-do-pacote/noct

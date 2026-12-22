@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "Local-first desktop engineering workspace for projects and any AI provider the developer chooses.",
   "license": "MIT",
-  "author": "NOCT contributors",
+  "author": "Lume contributors",
   "type": "module",
   "packageManager": "npm@11.18.0",
   "engines": {

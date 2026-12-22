@@ -1,6 +1,6 @@
 [package]
 name = "noct-core"
-description = "NOCT shared contracts and canonical limits (port of shared/)."
+description = "Lume shared contracts and canonical limits (port of shared/)."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,4 +1,4 @@
-//! NOCT desktop shell (Tauri 2). The UI runs in the system webview; privileged operations are Rust
+//! Lume desktop shell (Tauri 2). The UI runs in the system webview; privileged operations are Rust
 //! commands granted through `capabilities/`.
 //!
 //! The shell is a library so that its tests run the code the binary runs. See
@@ -122,5 +122,5 @@ pub fn run() {
         updater::with_plugin(builder, context.config()).expect("the updater configuration is safe");
     builder
         .run(context)
-        .expect("error while running the NOCT shell");
+        .expect("error while running the Lume shell");
 }

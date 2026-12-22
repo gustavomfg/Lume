@@ -356,7 +356,7 @@ pub fn stream_failure_words(code: &str) -> &'static str {
         }
         "timeout" | "stream-truncated" | "answer-incomplete" => INCOMPLETE_WORDS,
         "stream-malformed" => {
-            "A resposta veio num formato que o NOCT não reconhece. Nada foi salvo."
+            "A resposta veio num formato que o Lume não reconhece. Nada foi salvo."
         }
         "response-too-large" => "A resposta passou do limite e foi interrompida. Nada foi salvo.",
         "provider-error" | "provider-rejected" => {

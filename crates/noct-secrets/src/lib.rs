@@ -1,4 +1,4 @@
-//! Provider credentials for NOCT.
+//! Provider credentials for Lume.
 //!
 //! The secrets are sealed in an encrypted file (XChaCha20-Poly1305). The 32-byte master key that
 //! opens it lives apart from it: in the operating system credential store (Secret Service on Linux,

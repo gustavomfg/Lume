@@ -23,7 +23,7 @@ const UPDATER_PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZX
 /// The one endpoint: the manifest of the `updater-feed` channel, a pre-release that the release workflow updates. It is
 /// not the release marked "latest", which the Electron application reads, and no shell release is ever marked latest.
 const RELEASE_ENDPOINT: &str =
-    "https://github.com/gustavomfg/NOCT/releases/download/updater-feed/latest.json";
+    "https://github.com/gustavomfg/Lume/releases/download/updater-feed/latest.json";
 
 fn config() -> Value {
     serde_json::from_str(CONFIG).expect("tauri.conf.json is JSON")
@@ -63,7 +63,7 @@ fn the_updater_reads_one_https_endpoint_of_the_updater_feed_channel() {
     );
     assert_eq!(
         RELEASE_ENDPOINT,
-        "https://github.com/gustavomfg/NOCT/releases/download/updater-feed/latest.json"
+        "https://github.com/gustavomfg/Lume/releases/download/updater-feed/latest.json"
     );
     assert!(!RELEASE_ENDPOINT.contains("/releases/latest"));
 }

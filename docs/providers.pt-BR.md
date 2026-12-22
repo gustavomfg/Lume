@@ -2,7 +2,7 @@
 
 [English](providers.md)
 
-O NOCT não depende de nenhuma empresa de IA. Você conecta o Provider
+O Lume não depende de nenhuma empresa de IA. Você conecta o Provider
 que preferir, escolhe um modelo para cada workspace, e esse modelo executa
 Review, Build e Docs. Não é preciso conta em fornecedor, CLI de fornecedor nem
 assinatura.
@@ -96,7 +96,7 @@ o socket selecionar um IPv4 ou IPv6 acessível desse conjunto validado, sem nova
 resolução do hostname nem seguir redirecionamentos.
 
 A chave fica cifrada em um arquivo; só a chave mestra de 32 bytes fica em outro
-lugar. O NOCT guarda essa chave mestra no chaveiro do sistema (Secret Service,
+lugar. O Lume guarda essa chave mestra no chaveiro do sistema (Secret Service,
 oferecido pelo GNOME Keyring e pelo KWallet, Keychain no macOS, Gerenciador de
 Credenciais no Windows) quando o chaveiro funciona, o que é testado gravando,
 lendo e apagando um valor de prova. No Linux e no macOS sem chaveiro funcionando,

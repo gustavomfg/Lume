@@ -20,11 +20,11 @@ the same. The updater adds no advisory.
 | RUSTSEC-2026-0372 | `zvariant_derive` 5.15.1 | unmaintained | Its derive macros are provided by `zbus` 6.0.0. | The same path as `zvariant`; a procedural macro, build time | `zbus` 6.0.0 |
 | RUSTSEC-2026-0371 | `zbus_names` 4.3.5 | unmaintained | Merged into `zbus` 6.0.0 as its `names` module. | The same path as `zvariant`, through `zbus` | `zbus` 6.0.0, `names` module |
 
-## What the list means for NOCT
+## What the list means for Lume
 
 - **Unsound (glib).** The advisory's undefined behaviour is in `VariantStrIter`. The application and `noct-ui` do not call
   `glib` directly (a search of their sources finds no use). It is reached only through Tauri's Linux GTK stack. Fixing it means
-  Tauri moving to a newer GTK binding, which NOCT does not control.
+  Tauri moving to a newer GTK binding, which Lume does not control.
 - **Unmaintained, procedural macros.** `proc-macro-error`, `paste`, `zvariant_derive` run at build time as macros. They are not
   part of the shipped code, but they are part of the build.
 - **Unmaintained, D-Bus (zvariant, zvariant_derive, zbus_names).** These sit under `noct-secrets`, which this change does not

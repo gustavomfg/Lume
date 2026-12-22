@@ -10,7 +10,7 @@
 //! reported as [`StatisticsOutcome::Failed`]. The statistics only steer the planner, so no data is affected.
 //!
 //! No migration is involved and `user_version` does not change. The first `ANALYZE` makes SQLite create
-//! its internal `sqlite_stat1` and `sqlite_stat4` tables, which NOCT does not define or read.
+//! its internal `sqlite_stat1` and `sqlite_stat4` tables, which Lume does not define or read.
 
 use std::path::Path;
 use std::sync::Arc;

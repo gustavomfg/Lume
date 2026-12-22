@@ -43,7 +43,7 @@ impl MemoryStore {
             .cloned()
     }
 
-    /// Writes bytes under `service` and `user`, as a change made outside NOCT would.
+    /// Writes bytes under `service` and `user`, as a change made outside Lume would.
     pub fn put(&self, service: &str, user: &str, bytes: &[u8]) {
         self.secrets
             .lock()
@@ -51,7 +51,7 @@ impl MemoryStore {
             .insert((service.to_string(), user.to_string()), bytes.to_vec());
     }
 
-    /// Removes the entry under `service` and `user`, as a change made outside NOCT would.
+    /// Removes the entry under `service` and `user`, as a change made outside Lume would.
     pub fn forget(&self, service: &str, user: &str) {
         self.secrets
             .lock()

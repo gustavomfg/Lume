@@ -1,4 +1,4 @@
-NOCT - pacote Linux portátil
+Lume - pacote Linux portátil
 
 Conteúdo
 - noct: o programa (binário de release).

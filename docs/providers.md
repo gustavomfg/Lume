@@ -2,7 +2,7 @@
 
 [Português do Brasil](providers.pt-BR.md)
 
-NOCT does not depend on a specific AI company. You connect the
+Lume does not depend on a specific AI company. You connect the
 provider you prefer, choose a model for each workspace and that model runs
 Review, Build and Docs. Nothing else is required: no vendor account, no vendor
 CLI and no subscription.
@@ -94,7 +94,7 @@ socket select a reachable IPv4 or IPv6 address from that validated snapshot,
 without resolving the hostname again or following redirects.
 
 The key is sealed in an encrypted file; only its 32-byte master key lives
-elsewhere. NOCT keeps that master key in the operating system keychain (Secret
+elsewhere. Lume keeps that master key in the operating system keychain (Secret
 Service, which GNOME Keyring and KWallet provide, Keychain on macOS, Credential
 Manager on Windows) when the keychain works, checked by writing, reading and
 removing a throwaway value. On Linux and macOS without a working keychain, the

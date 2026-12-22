@@ -17,7 +17,7 @@ function signatureFor(file, version) {
     ].join('\n');
     return Buffer.from(text).toString('base64');
 }
-const REPOSITORY = 'gustavomfg/NOCT';
+const REPOSITORY = 'gustavomfg/Lume';
 const VERSION = '0.1.0';
 const TAG = 'rust-v0.1.0';
 const PUB_DATE = '2026-11-18T12:00:00Z';
@@ -59,9 +59,9 @@ describe('latest.json of the shell', () => {
         expect(Object.keys(manifest.platforms)).toEqual(['darwin-aarch64', 'linux-x86_64', 'windows-x86_64']);
         expect(manifest.platforms['linux-x86_64']).toEqual({
             signature: assets[0].signature,
-            url: 'https://github.com/gustavomfg/NOCT/releases/download/rust-v0.1.0/NOCT_0.1.0_amd64.AppImage',
+            url: 'https://github.com/gustavomfg/Lume/releases/download/rust-v0.1.0/NOCT_0.1.0_amd64.AppImage',
         });
-        expect(manifest.platforms['darwin-aarch64'].url).toBe('https://github.com/gustavomfg/NOCT/releases/download/rust-v0.1.0/NOCT.app.tar.gz');
+        expect(manifest.platforms['darwin-aarch64'].url).toBe('https://github.com/gustavomfg/Lume/releases/download/rust-v0.1.0/NOCT.app.tar.gz');
     });
     it('refuses a signature made for another version, so an older signed build cannot be served as this one', () => {
         const assets = threeTargets();

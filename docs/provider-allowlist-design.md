@@ -60,7 +60,7 @@ Out of scope: a malicious host the user approved; a compromised operating system
 
 Each preset maps to one host on port 443 (loopback presets use their local port). Selecting a preset is the approval for its host. The sources are the pages read on 2026-11-17.
 
-| Preset | Host | Base URL used by NOCT | Vendor source | Status |
+| Preset | Host | Base URL used by Lume | Vendor source | Status |
 | --- | --- | --- | --- | --- |
 | Gemini | `generativelanguage.googleapis.com` | `https://generativelanguage.googleapis.com/v1beta/openai` | Google AI Studio, OpenAI compatibility page (`https://aistudio.google.com/docs/openai`; the `ai.google.dev` address redirects there). The page quotes the base URL with a trailing slash. | Confirmed |
 | OpenRouter | `openrouter.ai` | `https://openrouter.ai/api/v1` | `https://openrouter.ai/docs/quickstart`, section "Using the OpenAI SDK". Its examples use the Responses API, not Chat Completions. | Base URL confirmed; the Chat Completions path is not shown on that page |
