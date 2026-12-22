@@ -136,7 +136,7 @@ describe('shell release workflow', () => {
         const config = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'crates/noct-app/tauri.conf.json'), 'utf8'));
         const feed = 'updater-feed';
         expect(config.plugins.updater.endpoints).toEqual([
-            `https://github.com/gustavomfg/NOCT/releases/download/${feed}/latest.json`,
+            `https://github.com/gustavomfg/Lume/releases/download/${feed}/latest.json`,
         ]);
         expect(workflow).toContain(`FEED_TAG: ${feed}`);
         for (const pattern of electronTagPatterns()) {

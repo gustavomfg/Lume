@@ -205,7 +205,7 @@ pub fn App() -> impl IntoView {
         <div class="app">
             <aside class="sidebar">
                 <div class="sidebar__top">
-                    <span class="brand">"NOCT"</span>
+                    <span class="brand">"Lume"</span>
                     <button
                         class="icon-btn row"
                         type="button"

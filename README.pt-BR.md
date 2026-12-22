@@ -1,18 +1,21 @@
-# NOCT: shell em Rust e persistência local
+# Lume: shell em Rust e persistência local
 
 [English](README.md)
+
+> Antes se chamava NOCT. O app instalado e os arquivos dos instaladores ainda usam esse nome (`NOCT.app`, `NOCT_0.1.0_*`),
+> assim como as capturas abaixo; [IDENTITY-MIGRATION.md](IDENTITY-MIGRATION.md) diz o que ficou e por quê.
 
 > Este repositório reúne apenas o produto em Rust: o shell Tauri, a camada SQLite, o cofre de credenciais dos provedores e
 > a interface Leptos. Ele é desenvolvido em `migration/rust` e mesclado na `main` por pull request; ainda não é uma versão.
 > O produto anterior, escrito em TypeScript com o shell Electron, fica preservado na tag `electron-final` (commit
 > `c8c378b`). Essa tag é o ponto de restauração de tudo o que foi removido do repositório.
 
-![NOCT em Revisar: uma pergunta sobre o projeto e a resposta desenhada como Markdown, no tema claro com a camada de vidro](docs/images/noct-review-light.png)
+![Lume em Revisar: uma pergunta sobre o projeto e a resposta desenhada como Markdown, no tema claro com a camada de vidro](docs/images/noct-review-light.png)
 
 <details>
 <summary>A mesma tela no tema escuro</summary>
 
-![NOCT em Revisar, no tema escuro](docs/images/noct-review-dark.png)
+![Lume em Revisar, no tema escuro](docs/images/noct-review-dark.png)
 
 </details>
 
@@ -25,7 +28,7 @@ lá; o produto anterior fica na tag `electron-final`.
 
 ## Instalar
 
-> **Os instaladores não são assinados pelo sistema operacional.** O NOCT não tem certificado de assinatura de código do
+> **Os instaladores não são assinados pelo sistema operacional.** O Lume não tem certificado de assinatura de código do
 > Windows nem Apple Developer ID, e não é notarizado. Windows e macOS avisam antes da primeira abertura; os passos abaixo
 > passam pelo aviso. Confira antes o SHA256 do arquivo: é a única prova de que o arquivo é o que o projeto gerou.
 
@@ -74,9 +77,9 @@ xattr -dr com.apple.quarantine /Applications/NOCT.app
 
 macOS 10.15 ou mais novo.
 
-## 1. O que é o NOCT
+## 1. O que é o Lume
 
-O NOCT é um workspace desktop local de engenharia. Ele mantém o estado do projeto de um desenvolvedor e coordena o
+O Lume é um workspace desktop local de engenharia. Ele mantém o estado do projeto de um desenvolvedor e coordena o
 desenvolvedor com os provedores de IA que o usuário escolhe. A aprovação e o julgamento ficam com o desenvolvedor. O
 aplicativo registra planos, aprovações e resultados de validação (`AGENTS.md`, "Product identity").
 
@@ -355,7 +358,7 @@ do shell em Rust.
 
 ## 9. Assinatura de código e instaladores
 
-- O NOCT não tem assinatura de código do sistema operacional: nenhum certificado e nenhuma notarização.
+- O Lume não tem assinatura de código do sistema operacional: nenhum certificado e nenhuma notarização.
 - `bundle.active` é `false` na configuração commitada, então um build comum não gera instalador. O workflow
   `build-installers`, disparado à mão, liga o bundle e gera os instaladores não assinados dos três sistemas com um arquivo
   `SHA256SUMS` (seção "Instalar"). Ele não lê nenhum segredo.

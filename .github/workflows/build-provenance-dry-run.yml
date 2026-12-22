@@ -32,7 +32,7 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: |
           mkdir -p dry-run
-          printf 'NOCT build provenance dry run\ncommit %s\nrun %s\n' "$RUN_SHA" "$RUN_ID" > dry-run/subject.txt
+          printf 'Lume build provenance dry run\ncommit %s\nrun %s\n' "$RUN_SHA" "$RUN_ID" > dry-run/subject.txt
           sha256sum dry-run/subject.txt
 
       - name: Attest the dry-run subject

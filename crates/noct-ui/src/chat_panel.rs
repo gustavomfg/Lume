@@ -371,7 +371,7 @@ impl ChatState {
             for (_, session, run) in &refusals {
                 let run = *run;
                 session.update(|session| {
-                    session.refused(run, "O NOCT não conseguiu abrir a resposta.".to_string())
+                    session.refused(run, "O Lume não conseguiu abrir a resposta.".to_string())
                 });
             }
             return;
@@ -1246,7 +1246,7 @@ pub fn consent_card(state: ChatState) -> impl IntoView {
                         .into_any()
                     } else {
                         view! {
-                            <p class="body">"Para responder a esta pergunta, o NOCT envia ao OpenRouter (openrouter.ai), com o modelo escolhido:"</p>
+                            <p class="body">"Para responder a esta pergunta, o Lume envia ao OpenRouter (openrouter.ai), com o modelo escolhido:"</p>
                             <ul data-testid="consent-scope">
                                 <li>"Sua pergunta. As respostas anteriores desta janela não são enviadas."</li>
                                 <li>{files_line(state.plan.get())}</li>
@@ -1537,7 +1537,7 @@ fn no_project_view(shared: Shared) -> impl IntoView {
         <section class="empty" data-testid="empty-no-project">
             <div class="empty__icon" aria-hidden="true">{folder_icon()}</div>
             <h1 class="empty__title">"Adicione um projeto para começar"</h1>
-            <p class="empty__lead">"Escolha a pasta de um projeto. O NOCT só lê os arquivos; nada é alterado."</p>
+            <p class="empty__lead">"Escolha a pasta de um projeto. O Lume só lê os arquivos; nada é alterado."</p>
             <div class="actions">
                 <button
                     class="btn btn--primary"

@@ -1,4 +1,4 @@
-//! The network policy of the provider adapters: which endpoints NOCT may call, which addresses an endpoint may resolve to,
+//! The network policy of the provider adapters: which endpoints Lume may call, which addresses an endpoint may resolve to,
 //! and which replies are refused before their body is read. Port of `docs/provider-allowlist-design.md`, sections 6 to 8.
 //!
 //! The answers to the open questions of section 11 are the restrictive ones, and they are recorded in
@@ -99,7 +99,7 @@ impl EndpointError {
                 "O endereço do provedor resolveu para um IP que não é permitido."
             }
             Self::RedirectRefused => {
-                "O provedor respondeu com um redirecionamento, que o NOCT não segue."
+                "O provedor respondeu com um redirecionamento, que o Lume não segue."
             }
         }
     }

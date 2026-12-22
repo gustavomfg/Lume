@@ -1,5 +1,5 @@
 ---
-name: "NOCT"
+name: "Lume"
 description: "A neutral, compact desktop engineering workspace with a small generated pixel-art N image."
 colors:
   canvas: "#18191c"
@@ -185,7 +185,7 @@ components:
     height: "40px"
 ---
 
-# Design System: NOCT
+# Design System: Lume
 
 ## Overview
 
@@ -193,7 +193,7 @@ components:
 
 A precise desktop workspace whose hierarchy comes from alignment, readable text, and useful content. Neutral charcoal surfaces, pale primary controls, quiet separators, and restrained peach details support long engineering sessions. The light theme follows the same neutral structure with dark primary controls.
 
-Zed, Linear, and Raycast inform the compact desktop grammar. The brand is the name NOCT written in text; there is no raster mark. The user rejected the illustrated workshop and owl; the confirmed identity has no mascot or large illustration. The request anchors the working area, plans and decisions sit alongside it, and project context can recede during reading or writing.
+Zed, Linear, and Raycast inform the compact desktop grammar. The brand is the name Lume written in text; there is no raster mark. The user rejected the illustrated workshop and owl; the confirmed identity has no mascot or large illustration. The request anchors the working area, plans and decisions sit alongside it, and project context can recede during reading or writing.
 
 **Key Characteristics:**
 
@@ -238,7 +238,7 @@ The interface uses conventional, compact letterforms. Medium weights establish h
 - **Label:** compact navigation, metadata, modes, and controls. Small, caption, label, and code roles share the established legibility floor (13px).
 - **Code:** code blocks, inline code, paths where already monospace, and keyboard shortcuts. Do not introduce pixel fonts.
 
-**The Text Brand Rule.** The sidebar writes the name NOCT in text. Do not add a mascot, scene, or large illustration.
+**The Text Brand Rule.** The sidebar writes the name Lume in text. Do not add a mascot, scene, or large illustration.
 
 ## Layout
 

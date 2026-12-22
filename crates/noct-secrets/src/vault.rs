@@ -253,7 +253,7 @@ impl ProviderCredentialVault {
     /// operating system store, so it answers while the store is locked and never prompts the user
     /// to unlock it. `true` does not prove that the document holds the secret; [`Self::has`] does.
     /// The two differ only after a crash between the writes of `create`, or after an edit made
-    /// outside NOCT.
+    /// outside Lume.
     pub fn listed(&self, reference: &str) -> Result<bool, VaultError> {
         let reference = CredentialReference::parse(reference)?;
         let _guard = self.lock();

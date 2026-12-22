@@ -70,7 +70,7 @@ impl Default for OpenOptions {
     }
 }
 
-/// An open, migrated NOCT database.
+/// An open, migrated Lume database.
 pub struct Database {
     data_directory: PathBuf,
     path: PathBuf,

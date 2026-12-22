@@ -37,7 +37,7 @@ pub fn create_main_window<R: Runtime>(app: &App<R>) -> tauri::Result<WebviewWind
     };
 
     WebviewWindowBuilder::new(app, MAIN_WINDOW_LABEL, WebviewUrl::App("index.html".into()))
-        .title("NOCT")
+        .title("Lume")
         .inner_size(1280.0, 800.0)
         .min_inner_size(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
         .transparent(false)

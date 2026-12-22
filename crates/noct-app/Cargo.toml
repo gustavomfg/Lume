@@ -1,6 +1,6 @@
 [package]
 name = "noct-app"
-description = "NOCT desktop shell on Tauri 2. Privileged commands live here; the UI runs in the webview."
+description = "Lume desktop shell on Tauri 2. Privileged commands live here; the UI runs in the webview."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
