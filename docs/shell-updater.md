@@ -37,7 +37,7 @@ test "$(cat docs/noct-updater.key.pub)" = "$(node -p "require('./crates/noct-app
 "plugins": {
   "updater": {
     "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQwNTAzQjYyNEQ4N0Q2NDYKUldSRzFvZE5ZanRRUU54c3A1UHRkUG1yNE5nL3Q5cm9IMHJONjBIVVRZRGZDNVZXMVNaRFJxQncK",
-    "endpoints": ["https://github.com/gustavomfg/NOCT/releases/latest/download/latest.json"],
+    "endpoints": ["https://github.com/gustavomfg/Lume/releases/latest/download/latest.json"],
     "requireSignedVersion": true
   }
 }
@@ -45,7 +45,7 @@ test "$(cat docs/noct-updater.key.pub)" = "$(node -p "require('./crates/noct-app
 
 - **`pubkey`** is required by the plugin, and every download is verified against it. Verification cannot be turned
   off: the plugin has no option for that.
-- **`endpoints`** lists one HTTPS endpoint: `https://github.com/gustavomfg/NOCT/releases/download/updater-feed/latest.json`,
+- **`endpoints`** lists one HTTPS endpoint: `https://github.com/gustavomfg/Lume/releases/download/updater-feed/latest.json`,
   the manifest of the `updater-feed` channel. That channel is a pre-release that the release workflow moves; it is not
   the release marked latest, which the Electron application reads. The plugin refuses a non-HTTPS endpoint unless
   `dangerousInsecureTransportProtocol` is set, and it is not set.
