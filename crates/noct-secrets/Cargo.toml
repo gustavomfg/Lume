@@ -1,6 +1,6 @@
 [package]
 name = "noct-secrets"
-description = "NOCT provider credentials. Secrets stay in the operating system credential store; the application keeps opaque references only."
+description = "Lume provider credentials. Secrets stay in the operating system credential store; the application keeps opaque references only."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

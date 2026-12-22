@@ -380,7 +380,7 @@ fn steps_view(scope: Scope) -> impl IntoView {
             </div>
             <div class="step">
                 <span class="step__n">"2"</span>
-                <p><b>"O NOCT mostra o diff"</b>" de cada arquivo aqui, antes de gravar."</p>
+                <p><b>"O Lume mostra o diff"</b>" de cada arquivo aqui, antes de gravar."</p>
             </div>
             <div class="step">
                 <span class="step__n">"3"</span>

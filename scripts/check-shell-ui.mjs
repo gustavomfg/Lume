@@ -137,7 +137,7 @@ const MARKDOWN_TAIL = [
   '',
   'Veja [o site](javascript:alert(1)) e ![logo](https://evil.invalid/logo.png).',
 ].join('\n')
-const MODEL_REFUSED = { code: 'invalid-input', message: 'O NOCT recusou o identificador do modelo.' }
+const MODEL_REFUSED = { code: 'invalid-input', message: 'O Lume recusou o identificador do modelo.' }
 const SECURE_STORAGE_ERROR = {
   code: 'secure-storage-unavailable',
   message: 'O sistema operacional não oferece armazenamento seguro de credenciais. Nada foi salvo.',
@@ -725,7 +725,7 @@ async function providerFlow(page, scenario, check) {
   if (scenario.mode === 'invalid') {
     const alert = page.getByTestId('key-error')
     await alert.waitFor({ timeout: 8000 })
-    check((await alert.textContent())?.includes('O NOCT respondeu de forma inesperada.'), 'a key reply outside the contract is an error')
+    check((await alert.textContent())?.includes('O Lume respondeu de forma inesperada.'), 'a key reply outside the contract is an error')
     return
   }
 
@@ -1437,18 +1437,18 @@ try {
       if (scenario.mode === 'invalid') {
         const alert = page.getByTestId('settings-error')
         await alert.waitFor({ timeout: 8000 })
-        check((await alert.textContent())?.includes('O NOCT respondeu de forma inesperada.'), 'an unexpected reply is an error')
+        check((await alert.textContent())?.includes('O Lume respondeu de forma inesperada.'), 'an unexpected reply is an error')
         check(!(await values.isVisible()), 'an unexpected reply shows no values')
       }
 
       if (scenario.mode === 'no-runtime') {
         const alert = page.getByTestId('settings-error')
         await alert.waitFor({ timeout: 8000 })
-        check((await alert.textContent())?.includes('Não foi possível falar com o NOCT'), 'a page outside the shell says so')
+        check((await alert.textContent())?.includes('Não foi possível falar com o Lume'), 'a page outside the shell says so')
         check(!(await values.isVisible()), 'no values are shown without the shell')
         const projectsAlert = page.getByTestId('projects-error')
         await projectsAlert.waitFor({ timeout: 8000 })
-        check((await projectsAlert.textContent())?.includes('Não foi possível falar com o NOCT'), 'the sidebar says a page outside the shell has no projects')
+        check((await projectsAlert.textContent())?.includes('Não foi possível falar com o Lume'), 'the sidebar says a page outside the shell has no projects')
         check(await page.getByTestId('projects').count() === 0, 'no projects are listed without the shell')
       } else {
         // The sidebar's project list: its own states, then the shell's projects in the shell's order.
@@ -1467,7 +1467,7 @@ try {
         if (projects === 'invalid') {
           const alert = page.getByTestId('projects-error')
           await alert.waitFor({ timeout: 8000 })
-          check((await alert.textContent())?.includes('O NOCT respondeu de forma inesperada.'), 'an unexpected project reply is an error')
+          check((await alert.textContent())?.includes('O Lume respondeu de forma inesperada.'), 'an unexpected project reply is an error')
           check(await page.getByTestId('projects').count() === 0, 'an unexpected project reply lists no projects')
         }
         if (projects === 'empty') {
@@ -1586,7 +1586,7 @@ try {
         check((await stepsBox.locator('.step').count()) === 3, 'Construir shows the three steps')
         const stepWords = (await stepsBox.textContent()) ?? ''
         check(
-          ['Você pede', 'O NOCT mostra o diff', 'Você aprova ou recusa'].every((words) => stepWords.includes(words)),
+          ['Você pede', 'O Lume mostra o diff', 'Você aprova ou recusa'].every((words) => stepWords.includes(words)),
           'the steps say what the person does and what the window shows',
         )
         check(await page.getByTestId('unavailable').count() === 0, 'Construir does not say it is not available')

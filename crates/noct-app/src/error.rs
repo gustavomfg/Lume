@@ -127,7 +127,7 @@ impl CommandError {
         match self {
             Self::InvalidInput => "Entrada inválida.",
             Self::Persistence => "Não foi possível acessar os dados locais.",
-            Self::Internal => "Falha interna do NOCT.",
+            Self::Internal => "Falha interna do Lume.",
             Self::UnknownWorkspace => "Pasta do projeto não encontrada.",
             Self::UnknownConversation => "Conversa não encontrada.",
             Self::UnknownMemory => "Memória não encontrada.",
@@ -161,10 +161,10 @@ impl CommandError {
             }
             Self::ChatBusy => "Já existe uma pergunta em andamento.",
             Self::PathNotAllowed => {
-                "Este caminho não pode ser alterado pelo NOCT. Nada foi escrito."
+                "Este caminho não pode ser alterado pelo Lume. Nada foi escrito."
             }
             Self::FileNotEditable => {
-                "Este arquivo não pode ser alterado pelo NOCT: não é texto, é grande demais ou não é um arquivo comum. Nada foi escrito."
+                "Este arquivo não pode ser alterado pelo Lume: não é texto, é grande demais ou não é um arquivo comum. Nada foi escrito."
             }
             Self::ChangeConflict => "O arquivo mudou desde a proposta. Nada foi escrito.",
             Self::UnknownChange => "Alteração não encontrada.",

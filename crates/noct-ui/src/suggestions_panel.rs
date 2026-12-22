@@ -263,7 +263,7 @@ impl SuggestionsState {
             self.event(&workspace, event);
         }) else {
             self.run.set(RunView::Failed(
-                "O NOCT não conseguiu abrir a resposta.".to_string(),
+                "O Lume não conseguiu abrir a resposta.".to_string(),
             ));
             return;
         };
