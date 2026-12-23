@@ -1,6 +1,4 @@
-//! The backup export and import, checked against `BackupRepository.ts`. The row gate compares the
-//! export, the metrics and the imports of a whole database with the TypeScript repository; these
-//! tests cover the rules of the import and the rollback of a refused one.
+//! The backup export and import: the rules of the import and the rollback of a refused one.
 
 use lume_core::limits::DATABASE_SCHEMA_VERSION;
 use lume_db::Database;
@@ -187,36 +185,15 @@ fn a_project_data_import_keeps_the_settings() {
 }
 
 #[test]
-fn an_openai_compatible_provider_is_restored_as_chat_completions() {
-    let db = open("backup-provider");
-    let document = json!({
-        "providerConfigs": [{
-            "id": "prov-1",
-            "provider_type": "openai-compatible",
-            "display_name": "Local",
-            "source": "local",
-            "base_url": "http://127.0.0.1:1234/v1",
-            "enabled": 1,
-            "requires_authentication": 0,
-            "timeout_ms": 30000,
-            "created_at": AT,
-            "updated_at": AT
-        }]
-    });
-    let mut full = restored();
-    full["providerConfigs"] = document["providerConfigs"].clone();
+fn a_row_without_its_parent_rolls_the_whole_import_back() {
+    let db = open("backup-orphan");
+    let mut document = restored();
+    document["messages"][0]["conversation_id"] = json!("missing");
 
-    Backup::new(db.connection())
-        .import(&data(full), ImportScope::Full)
-        .expect("import");
+    let result = Backup::new(db.connection()).import(&data(document), ImportScope::Full);
 
-    assert_eq!(
-        one_text(
-            &db,
-            "SELECT provider_type FROM provider_configs WHERE id='prov-1'"
-        ),
-        "chat-completions"
-    );
+    assert!(result.is_err());
+    assert_eq!(one_text(&db, "SELECT id FROM messages"), "msg-1");
 }
 
 #[test]

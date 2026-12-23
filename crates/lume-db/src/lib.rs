@@ -1,9 +1,6 @@
 //! Lume local persistence: SQLite runtime, schema migrations and repositories.
 //!
-//! Port of `electron/database`. The on-disk format is unchanged: the same
-//! `lume.db` file, the same schema version and the same migration history, so
-//! databases written by the TypeScript application open here and the reverse stays
-//! possible until the TypeScript implementation is retired.
+//! The database is `lume.db` in the data folder. `migrations` holds the schema, one SQL file per version.
 
 mod clock;
 mod codec;

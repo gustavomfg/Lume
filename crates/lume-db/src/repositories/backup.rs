@@ -16,7 +16,7 @@ use serde_json::{Map, Value, json};
 
 use crate::clock::iso_now;
 use crate::repositories::settings::Settings;
-use crate::{Error, Result, runtime, transaction};
+use crate::{Error, Result, transaction};
 
 /// The longest text one column accepts from a backup, in UTF-16 code units.
 const MAX_IMPORT_TEXT_UNITS: usize = 10_000_000;
@@ -37,12 +37,6 @@ const DELETE_SCOPED_SQL: &str = "DELETE FROM workspace_model_bindings;
     DELETE FROM workspace_memory;";
 const DELETE_FULL_SQL: &str =
     "DELETE FROM model_catalog; DELETE FROM provider_configs; DELETE FROM settings;";
-/// A backup of a brain memory without history gets a `created` entry, as the legacy format did.
-const LEGACY_HISTORY_SQL: &str = "INSERT OR IGNORE INTO brain_memory_history(
-        id,memory_id,action,from_status,to_status,summary,created_at
-      ) SELECT 'created-' || id,id,'created',NULL,status,
-        'Memória restaurada de backup legado.',created_at FROM brain_memories";
-
 /// The collections of a backup and the query that reads each one. The order is the order of the
 /// export document.
 const EXPORT_QUERIES: [(&str, &str); 12] = [
@@ -287,8 +281,8 @@ impl<'a> Backup<'a> {
         })
     }
 
-    /// Replaces the data of `scope` with `data`, as one unit of work. A refused value rolls the
-    /// whole import back, and the orphans left by the replacement are removed before it commits.
+    /// Replaces the data of `scope` with `data`, as one unit of work. A refused value or a row without its
+    /// parent rolls the whole import back.
     pub fn import(&self, data: &ImportData, scope: ImportScope) -> Result<()> {
         transaction::run(self.conn, |conn| {
             conn.execute_batch(DELETE_SCOPED_SQL)?;
@@ -329,22 +323,13 @@ impl<'a> Backup<'a> {
                 DECISION_COLUMNS,
                 &data.suggestion_decisions,
             )?;
-            conn.execute_batch(LEGACY_HISTORY_SQL)?;
             if scope == ImportScope::Full {
-                // A provider written by the earlier format keeps its endpoint and becomes a
-                // chat-completions provider.
-                let providers: Vec<Value> = data
-                    .provider_configs
-                    .iter()
-                    .map(|row| {
-                        let mut row = row.as_object().cloned().unwrap_or_default();
-                        if row.get("provider_type") == Some(&json!("openai-compatible")) {
-                            row.insert("provider_type".to_string(), json!("chat-completions"));
-                        }
-                        Value::Object(row)
-                    })
-                    .collect();
-                insert(conn, "provider_configs", PROVIDER_COLUMNS, &providers)?;
+                insert(
+                    conn,
+                    "provider_configs",
+                    PROVIDER_COLUMNS,
+                    &data.provider_configs,
+                )?;
                 insert(
                     conn,
                     "model_catalog",
@@ -361,7 +346,7 @@ impl<'a> Backup<'a> {
                     Settings::new(conn).set(settings)?;
                 }
             }
-            runtime::remove_orphans(conn)
+            Ok(())
         })
     }
 

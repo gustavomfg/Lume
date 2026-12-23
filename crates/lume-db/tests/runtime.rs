@@ -1,13 +1,12 @@
-//! Runtime behaviour of `Database`: startup order, permissions, pre-migration backups,
-//! retention, recovery points and maintenance. Each expectation mirrors
-//! electron/database/DatabaseRuntime.ts.
+//! Runtime behaviour of `Database`: startup checks, permissions, recovery points and maintenance.
 
 use std::fs;
 use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
-use lume_db::migrations;
+use lume_core::limits::DATABASE_SCHEMA_VERSION;
+use lume_db::migrations::APPLICATION_ID;
 use lume_db::runtime::{DATABASE_FILE_NAME, Database, RECOVERY_RETENTION};
 use lume_db::schema;
 use rusqlite::Connection;
@@ -15,15 +14,8 @@ use rusqlite::Connection;
 mod common;
 use common::scratch;
 
+const SCHEMA: u32 = DATABASE_SCHEMA_VERSION as u32;
 const QUICK_CHECK_KEY: &str = "maintenance.lastQuickCheck";
-
-/// Creates a database file the way the runtime does, stopped at `version`.
-fn create_database_at(dir: &Path, version: u32) {
-    let mut conn = Connection::open(dir.join(DATABASE_FILE_NAME)).expect("database file");
-    conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")
-        .expect("pragmas");
-    migrations::migrate_to(&mut conn, 0, version).expect("legacy migrations");
-}
 
 fn file_user_version(path: &Path) -> u32 {
     let conn = Connection::open(path).expect("open for inspection");
@@ -56,11 +48,11 @@ fn mode(path: &Path) -> u32 {
 fn fresh_database_opens_at_latest_schema_with_private_files() {
     let dir = scratch("fresh");
     let db = Database::open_runtime(&dir).expect("open");
-    assert_eq!(schema::user_version(db.connection()).unwrap(), 32);
+    assert_eq!(schema::user_version(db.connection()).unwrap(), SCHEMA);
     db.close().expect("close");
 
     let path = dir.join(DATABASE_FILE_NAME);
-    assert_eq!(file_user_version(&path), 32);
+    assert_eq!(file_user_version(&path), SCHEMA);
     #[cfg(unix)]
     assert_eq!(mode(&path), 0o600);
 }
@@ -71,7 +63,10 @@ fn newer_schema_is_refused_without_touching_the_file() {
     let path = dir.join(DATABASE_FILE_NAME);
     Connection::open(&path)
         .unwrap()
-        .execute_batch("PRAGMA user_version = 33;")
+        .execute_batch(&format!(
+            "PRAGMA application_id = {APPLICATION_ID}; PRAGMA user_version = {};",
+            SCHEMA + 1
+        ))
         .unwrap();
 
     let Err(error) = Database::open_runtime(&dir) else {
@@ -79,54 +74,36 @@ fn newer_schema_is_refused_without_touching_the_file() {
     };
     assert_eq!(
         error.to_string(),
-        "Este banco usa o schema 33, mas esta versão do Lume suporta até o schema 32. Atualize o aplicativo antes de abrir estes dados."
+        format!(
+            "Este banco usa o schema {}, mas esta versão do Lume suporta até o schema {SCHEMA}. Atualize o aplicativo antes de abrir estes dados.",
+            SCHEMA + 1
+        )
     );
-    assert_eq!(file_user_version(&path), 33);
+    assert_eq!(file_user_version(&path), SCHEMA + 1);
     assert!(names_matching(&dir, "lume.db.backup-", ".db").is_empty());
 }
 
 #[test]
-fn legacy_database_is_backed_up_before_migrating_and_backups_are_pruned() {
-    let dir = scratch("legacy");
-    create_database_at(&dir, 20);
-    // Millisecond stamps of the same width as real backups, so ordering is realistic.
-    for stamp in [
-        1_600_000_000_000u64,
-        1_650_000_000_000,
-        1_660_000_000_000,
-        1_670_000_000_000,
-    ] {
-        fs::write(dir.join(format!("lume.db.backup-{stamp}.db")), b"older").unwrap();
-    }
+fn a_database_of_another_application_is_refused_without_touching_the_file() {
+    let dir = scratch("foreign");
+    let path = dir.join(DATABASE_FILE_NAME);
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch("CREATE TABLE other (id INTEGER); PRAGMA user_version = 1;")
+        .unwrap();
+    let before = fs::read(&path).unwrap();
 
-    let db = Database::open_runtime(&dir).expect("open legacy database");
-    db.close().expect("close");
+    let Err(error) = Database::open_runtime(&dir) else {
+        panic!("a database without the Lume mark must be refused");
+    };
 
-    assert_eq!(file_user_version(&dir.join(DATABASE_FILE_NAME)), 32);
-    let backups = names_matching(&dir, "lume.db.backup-", ".db");
-    assert_eq!(
-        backups.len(),
-        3,
-        "retention keeps three backups: {backups:?}"
-    );
-    assert!(!dir.join("lume.db.backup-1600000000000.db").exists());
-    assert!(!dir.join("lume.db.backup-1650000000000.db").exists());
-
-    let newest = backups.last().expect("new backup");
     assert!(
-        !newest.contains("1670000000000"),
-        "the new backup must be the newest entry: {newest}"
+        error
+            .to_string()
+            .contains("não é um banco de dados do Lume"),
+        "{error}"
     );
-    let newest_path = dir.join(newest);
-    assert_eq!(
-        file_user_version(&newest_path),
-        20,
-        "backup holds the pre-migration schema"
-    );
-    assert!(!dir.join(format!("{newest}-wal")).exists());
-    assert!(!dir.join(format!("{newest}-shm")).exists());
-    #[cfg(unix)]
-    assert_eq!(mode(&newest_path), 0o600);
+    assert_eq!(fs::read(&path).unwrap(), before);
 }
 
 #[test]
@@ -150,31 +127,6 @@ fn recovery_snapshots_are_private_and_limited_to_the_newest_points() {
             assert_eq!(mode(&backups_dir.join(name)), 0o600);
         }
     }
-}
-
-#[test]
-fn startup_cleanup_removes_rows_left_behind_by_deleted_conversations() {
-    let dir = scratch("orphans");
-    let db = Database::open_runtime(&dir).expect("open");
-    db.connection()
-        .execute_batch(
-            "PRAGMA foreign_keys = OFF;
-             INSERT INTO messages (id, conversation_id, role, content, created_at)
-               VALUES ('orphan', 'missing', 'user', 'x', '2026-01-01T00:00:00.000Z');
-             PRAGMA foreign_keys = ON;",
-        )
-        .expect("insert orphan");
-
-    db.cleanup_orphans().expect("cleanup");
-    let remaining: i64 = db
-        .connection()
-        .query_row(
-            "SELECT COUNT(*) FROM messages WHERE id = 'orphan'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap();
-    assert_eq!(remaining, 0);
 }
 
 #[test]
