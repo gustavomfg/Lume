@@ -27,13 +27,9 @@ special permission bits and files larger than 32 MiB is not supported.
 
 ## Native worker
 
-A small C++17 executable is built locally (`npm run build:boundary`) and packaged
-as `resources/native-boundary/rollback-boundary[.exe]`, outside ASAR. No Node ABI
-binding or new package dependency is used. Development requires g++ on Linux,
-Apple clang on macOS or MSVC Build Tools on Windows. Production never compiles or
-downloads a worker. The Windows compiler currently targets x64; macOS follows the
-build host architecture. Other architectures require their own real-platform and
-packaged validation, not extrapolation from these runners.
+The worker is the `lume-native` binary (`crates/lume-native`), with one backend per system
+([backends](rust-native-rollback-backends.md)). The shell does not start it yet, so the rules below for its client are
+requirements, not a description of running code.
 
 Only the main process starts this trusted executable, with `shell: false` and a
 minimal environment. The renderer receives no native handle or generic filesystem
@@ -100,7 +96,7 @@ than treating refusal as proof that every structural attack executed.
 Staging has an exclusive diagnostic name, but rename selects
 the retained source HANDLE, never that name. Unpublished artifacts are retained;
 there is no delete-on-close/name-based compensation. Windows mode support is
-limited to writable regular content (Node's emulated 0666); unsupported permissions
+limited to writable regular content (mode 0666); unsupported permissions
 fail before displacement. File flush acknowledgment is not namespace/power-loss
 certification.
 
@@ -117,9 +113,7 @@ each file, retained entry labels and the observed outcome. A failed journal writ
 prevents the next mutation. Snapshot writes can be incomplete on crash; the
 append journal is retained. File/directory fsync acknowledgments are not a
 power-loss certification.
-The Rust worker's macOS backend asks the drive to flush with `F_FULLFSYNC`, which `fsync` does not do.
-The C++ worker that the product runs still uses `fsync` until the owner decides otherwise; see
-[Rust rollback backends](rust-native-rollback-backends.md).
+On macOS the worker asks the drive to flush with `F_FULLFSYNC`, which `fsync` does not do.
 The append log stores compact per-step observations, not repeated cumulative
 snapshots. Entries are limited to 64 KiB and the diagnostic snapshot to 1 MiB;
 exceeding a journal budget aborts further mutations rather than dropping evidence.

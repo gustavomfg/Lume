@@ -1,7 +1,7 @@
 # Windows: the local files have no 0600 equivalent
 
 Status: the warning is implemented; the ACL is not. The owner decided that `windows-sys` is not approved now, so the ACL
-waits for the integration of the Rust vault, with the owner present. The open points are at the end.
+waits for that decision. The open points are at the end.
 
 ## What is applied today
 
@@ -12,8 +12,7 @@ The Rust code restricts the local files on Unix only. Each place is gated with `
 - Directories: mode `0700` (`crates/lume-secrets/src/file.rs`, `crates/lume-db/src/runtime.rs`).
 
 On Windows the mode is ignored. A new file or folder takes the access rules that its parent folder passes down (its
-inherited ACL). The TypeScript application is the same: its `chmod` calls (`electron/persistence/AtomicFile.ts`,
-`electron/security/ProviderCredentialVault.ts`) only set the read-only flag on Windows.
+inherited ACL).
 
 ## Files affected
 
@@ -22,21 +21,19 @@ inherited ACL). The TypeScript application is the same: its `chmod` calls (`elec
 | `lume.db`, `-wal`, `-shm` | Plaintext SQLite: conversations, workspace paths, memories, suggestions | High | `lume-db/src/runtime.rs` |
 | `lume.db.backup-<ms>.db`, `lume-before-restore-<ts>.db` | Copies of the database | High | `lume-db/src/runtime.rs` |
 | `lume.log`, `lume.log.1` | JSON lines, redacted before they are queued (`lume-db/src/file_log.rs`) | Medium: activity metadata | `lume-db/src/file_log.rs` |
-| `provider-credentials.json` (TypeScript vault, in use today) | Base64 of the ciphertext of each credential, from Electron `safeStorage` | Low alone | `electron/security/ProviderCredentialVault.ts` |
-| `provider-credentials.enc` (Rust vault, not yet opened by the shell) | XChaCha20-Poly1305 envelope of the credential document | Low alone | `crates/lume-secrets/src/document.rs` |
-| `provider-credential-index.json` (Rust vault) | Opaque UUIDs of the references, nothing else (`crates/lume-secrets/src/index.rs`) | Low | `crates/lume-secrets/src/index.rs` |
+| `provider-credentials.enc` (vault) | XChaCha20-Poly1305 envelope of the credential document | Low alone | `crates/lume-secrets/src/document.rs` |
+| `provider-credential-index.json` (vault) | Opaque UUIDs of the references, nothing else (`crates/lume-secrets/src/index.rs`) | Low | `crates/lume-secrets/src/index.rs` |
 
 No provider secret is stored in the database: `provider_configurations.credential_ref` holds a 36-character reference.
 
 ## The real risk
 
-**Confidentiality of the vault.** The ciphertext does not open without the key, and the key belongs to the user. For
-the TypeScript vault, Electron's `safeStorage` uses DPAPI on Windows, which is bound to the user's logon. For the Rust
-design, the master key sits in the Windows Credential Manager. Another standard user cannot read the key, so a wide
+**Confidentiality of the vault.** The ciphertext does not open without the key, and the key belongs to the user. The
+master key sits in the Windows Credential Manager. Another standard user cannot read the key, so a wide
 ACL on the folder does not expose the secrets to them. Administrators and SYSTEM read any file in any case.
 
 **Integrity and availability of the vault.** Here a wide ACL matters. Another user who can write the folder can delete
-or replace `provider-credentials.json` or the index. The envelope authenticates its contents, so a replaced file cannot
+or replace `provider-credentials.enc` or the index. The envelope authenticates its contents, so a replaced file cannot
 be read as valid, but the references can be lost or rolled back.
 
 **Database and backups.** The database is plaintext. Its confidentiality depends only on the folder's ACL. The default
@@ -79,8 +76,6 @@ The residual exposure of the default folder is low. The exposure of a custom fol
    proposed now.
 4. **Tests.** A test that runs only on Windows, in the existing `shell` matrix: after `bootstrap::open`, the folder's
    DACL has no entry for `Everyone`, `Users` or `Authenticated Users`, and a file created in it inherits the same rule.
-5. **Nothing in the TypeScript application changes.** Its files keep their current behaviour on Windows, and this
-   proposal does not reach it.
 
 ## Decisions
 
@@ -100,5 +95,4 @@ Still open, for the integration:
 ## Not verified
 
 - The ACL of a default profile folder on a Windows machine.
-- The behaviour of DPAPI for the TypeScript vault on this machine's Windows setup.
 - Any of the proposal: it needs a Windows run, which the matrix provides only after a change is made.
