@@ -48,11 +48,11 @@ jobs:
       - name: Audit the check tooling
         run: npm audit --include=dev --audit-level=high
       - name: Generate CycloneDX SBOM
-        run: npm sbom --sbom-format cyclonedx > noct-check-tooling.cdx.json
+        run: npm sbom --sbom-format cyclonedx > lume-check-tooling.cdx.json
       - name: Upload SBOM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: dependency-sbom-${{ github.sha }}
-          path: noct-check-tooling.cdx.json
+          path: lume-check-tooling.cdx.json
           if-no-files-found: error
           retention-days: 30

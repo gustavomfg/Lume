@@ -5,14 +5,14 @@ desde que o dono testou a chave na janela real (2026-11-18), e pode ser desligad
 
 ## Estado
 
-- Padrão: `PROVIDER_CHAT_DEFAULT = true` em `crates/noct-app/src/provider_chat.rs`. A escolha da pessoa fica na chave
+- Padrão: `PROVIDER_CHAT_DEFAULT = true` em `crates/lume-app/src/provider_chat.rs`. A escolha da pessoa fica na chave
   `providerChatEnabled` da tabela `settings` (`"true"` ou `"false"`); sem ela, vale o padrão.
 - `provider_chat_status` lê o interruptor; `provider_chat_set_enabled` (`{ enabled }`) troca e responde com o valor salvo.
 - Com o interruptor desligado, `provider_chat_send` recusa com `chat-disabled` antes de olhar o projeto, e a linha sobre a
   caixa de pergunta diz "O chat está desligado. Nada é enviado." com o botão **Ligar**.
 - A caixa de pergunta aceita texto sempre que há um projeto. O envio só fica disponível com chave, modelo e chat ligado; a
   linha sobre a caixa diz o que falta (chave, modelo, permissão) e oferece o botão que resolve.
-- A asserção de compilação em `crates/noct-app/tests/provider_chat_flow.rs` agora fixa o padrão ligado.
+- A asserção de compilação em `crates/lume-app/tests/provider_chat_flow.rs` agora fixa o padrão ligado.
 
 ## O que uma pergunta envia
 
@@ -37,7 +37,7 @@ uma pergunta com um agente. O envio de cada agente contém:
 - a instrução do agente (até 4 KiB, como texto), no início do prompt de sistema, seguida das regras fixas do modo do agente
   que o shell acrescenta. A instrução não altera o que o chat pode fazer; ver [agentes dos modos](modes.md#agents-of-the-modes);
 - a árvore do projeto (só nomes e tamanhos, até 2.000 arquivos, sem os sensíveis e os ignorados), sempre;
-- o texto dos arquivos do **plano de contexto** (`noct-app/src/context_files.rs`). Sem escolha da pessoa, é automático: todas
+- o texto dos arquivos do **plano de contexto** (`lume-app/src/context_files.rs`). Sem escolha da pessoa, é automático: todas
   as pastas, respeitando os `.gitignore` do projeto; ficam de fora as pastas de dependência e build (`node_modules`, `target`,
   `dist`, `build`, `vendor`, `.venv`…), lockfiles, minificados, mapas e gerados, binários e imagens, os nomes sensíveis
   (sempre) e arquivos acima de 64 KiB. A ordem é: README e manifestos, pontos de entrada, arquivos citados na pergunta, os 20
@@ -91,7 +91,7 @@ responde; uma segunda recebe `chat-busy`.
   incompleta. O provedor demorou ou cortou." e oferece **Tentar de novo**, que pergunta de novo só àquele agente. Uma resposta
   incompleta não cria alteração nem achado, nem dos blocos completos que vieram antes do corte.
 - Versões: todo agente recebe, nas regras fixas do shell, que o conhecimento do modelo pode estar desatualizado e que uma versão
-  desconhecida não deve ser dada como inexistente (`noct_core::agents::VERSION_RULE`). Um achado que se apoia em "versão
+  desconhecida não deve ser dada como inexistente (`lume_core::agents::VERSION_RULE`). Um achado que se apoia em "versão
   inexistente" recebe o selo "Afirmação externa, não verificada", e a sua severidade fica em no máximo baixa (média, se houver
   evidência conferida no disco).
 - Redirecionamentos são recusados, e o endereço é fixado aos endereços aprovados pela política de rede.
@@ -107,12 +107,12 @@ de ordem (a interface reordena pelo índice). Cancelar mantém o texto já receb
 
 ## Testes
 
-- `crates/noct-app/tests/provider_chat_flow.rs`: ordem das verificações, interruptor, contexto (sensíveis, subpastas,
+- `crates/lume-app/tests/provider_chat_flow.rs`: ordem das verificações, interruptor, contexto (sensíveis, subpastas,
   binários e limite de tamanho), corpo sem chave, streaming, truncamento, JSON inválido, redirecionamento, IP privado, erro
   sem chave, cancelamento e exclusão mútua.
-- `crates/noct-app/tests/provider_transport.rs`: transporte contra servidor de loopback (19 testes).
-- `crates/noct-app/tests/mode_permissions.rs`: uma regra de permissão por modo (Revisar não grava; Documentar só aceita Markdown; Construir mantém as recusas de caminho).
-- `crates/noct-ui/src/chat.rs`: sessão de uma pergunta, execuções antigas, cancelamento e salvamento (testes nativos).
+- `crates/lume-app/tests/provider_transport.rs`: transporte contra servidor de loopback (19 testes).
+- `crates/lume-app/tests/mode_permissions.rs`: uma regra de permissão por modo (Revisar não grava; Documentar só aceita Markdown; Construir mantém as recusas de caminho).
+- `crates/lume-ui/src/chat.rs`: sessão de uma pergunta, execuções antigas, cancelamento e salvamento (testes nativos).
 - `scripts/check-shell-ui.mjs`: cenário `chat-off-by-default` e cinco cenários com o canal simulado (ordem, salvamento,
   cancelamento, recusa e falha).
 

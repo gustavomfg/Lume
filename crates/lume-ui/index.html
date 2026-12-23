@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- data-glass="on|off" switches the glass layer of the window (see shell.css). It is "on" in the committed
+     default; scripts/set-glass.mjs changes it for a comparison, and the test in crates/lume-app/tests fails if
+     the committed value is not "on". -->
+<html lang="pt-BR" data-glass="on">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Lume</title>
+    <link data-trunk rel="copy-file" href="bootstrap.js" />
+    <link data-trunk rel="copy-file" href="shell.css" />
+    <link rel="stylesheet" href="shell.css" />
+    <link
+      data-trunk
+      rel="rust"
+      data-wasm-opt-params="--enable-bulk-memory --enable-bulk-memory-opt --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --enable-reference-types --enable-multivalue"
+    />
+  </head>
+  <body></body>
+</html>

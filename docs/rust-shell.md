@@ -5,7 +5,7 @@
 > launcher now takes `--data-dir` and `--check` only. What was removed, and where the old commands still run, is in
 > [status.md](status.md), "Removal of the TypeScript and Electron side".
 
-The Rust shell (`crates/noct-app`) runs the interface (`crates/noct-ui`, Leptos compiled to WebAssembly
+The Rust shell (`crates/lume-app`) runs the interface (`crates/lume-ui`, Leptos compiled to WebAssembly
 with Trunk) inside a Tauri window. This page is the reference for running it, and for what has and has
 not been checked. The decision behind the layout is in [ADR 0001](adr/0001-rust-migration.md), and the
 design the interface follows is in `docs/New_Design/design.md`.
@@ -27,14 +27,14 @@ node scripts/run-rust-shell.mjs release    # release shell, interface embedded i
 node scripts/run-rust-shell.mjs dev --check   # prints the plan and verifies the tools; starts nothing
 ```
 
-**dev** starts `trunk serve --port 1420` in `crates/noct-ui`, waits until the page answers, and then runs
-`cargo run -p noct-app`. The debug shell loads `build.devUrl` (`http://localhost:1420`). The Trunk server
+**dev** starts `trunk serve --port 1420` in `crates/lume-ui`, waits until the page answers, and then runs
+`cargo run -p lume-app`. The debug shell loads `build.devUrl` (`http://localhost:1420`). The Trunk server
 stops when the shell exits. Running `cargo run` by hand does not start Trunk: the `beforeDevCommand` in
 `tauri.conf.json` is run only by the Tauri CLI. Without a server on port 1420 the window cannot load its
 interface.
 
-**release** runs `trunk build --release`, which writes `crates/noct-ui/dist`, and then
-`cargo run -p noct-app --release --features custom-protocol`. The feature makes the shell embed `dist` and
+**release** runs `trunk build --release`, which writes `crates/lume-ui/dist`, and then
+`cargo run -p lume-app --release --features custom-protocol`. The feature makes the shell embed `dist` and
 load it from the packaged origin. Without it a release build would load `build.devUrl` instead, and the
 navigation policy refuses the dev server outside debug builds. Build the interface again after changing it,
 because `dist` is embedded when the shell is compiled.
@@ -71,10 +71,10 @@ node scripts/run-rust-shell.mjs release --from-fixture v1.0.2
 | --- | --- |
 | Unit and integration tests (`cargo test --workspace`) | Verified locally and in CI |
 | Build of the interface and of the release shell with `custom-protocol` on Linux, Windows and macOS | Configured in CI (`shell` matrix); result in [Gaps in CI](#gaps-in-ci) |
-| Dev port configuration (`crates/noct-app/tests/dev_server.rs`) | Verified by tests |
+| Dev port configuration (`crates/lume-app/tests/dev_server.rs`) | Verified by tests |
 | `trunk serve --port 1420` answers with the page and `bootstrap.js` | Verified locally with HTTP requests, without opening the shell |
 | The release binary embeds the interface | Verified locally: the wasm file name trunk wrote is in the binary of the `custom-protocol` build and not in the debug binary (CI runs the same check on three systems) |
-| Test feature of Tauri stays out of the normal build | Verified: `cargo tree -p noct-app -e normal` lists Tauri without `test`; the release binary has no test mock |
+| Test feature of Tauri stays out of the normal build | Verified: `cargo tree -p lume-app -e normal` lists Tauri without `test`; the release binary has no test mock |
 | **Dev mode** of the settings area, on Linux with WebKitGTK | **Verified by hand.** Command in [Manual check](#manual-check-linux-webkitgtk) |
 | **Release mode** of the settings area (embedded interface), on Linux with WebKitGTK | **Verified by hand.** Command in [Manual check](#manual-check-linux-webkitgtk) |
 | `settings_get` end to end on Linux, in both modes: interface, `invoke`, access control list, command, store, contract, screen | **Verified by hand**, in a real webview, with the values of a scratch data folder |
@@ -83,17 +83,17 @@ node scripts/run-rust-shell.mjs release --from-fixture v1.0.2
 | The sidebar lists the projects of `workspaces_list`, with its loading, empty, error and retry states | Verified in Chromium with a mocked shell. **Not verified** with real workspaces in a real window |
 | The minimum window size, `MIN_WINDOW_WIDTH` x `MIN_WINDOW_HEIGHT` (720x600) | Set in `window.rs` and tested. **Not verified** that the window manager enforces it in a real window |
 | Content-Security-Policy enforced by a webview; the WebAssembly handler runs under it | Verified in Chromium (`scripts/check-shell-csp.mjs`, run in CI on Linux). **Not verified in a webview** |
-| The window is opaque in the colour of the Electron window | Verified by a test of the constant (`crates/noct-app/tests/window.rs`). A thin border with the desktop in the margins remains after the change; it is treated as the desktop's window decoration (see [Window appearance](#window-appearance)) |
-| The mock follows the Tauri version named in Cargo.lock | Verified by a test (`crates/noct-app/tests/shell_ui_mock.rs`) that fails on a mismatch |
-| The glass layer is on in the committed page | Verified by a test (`crates/noct-app/tests/shell_policy.rs`) |
+| The window is opaque in the colour of the Electron window | Verified by a test of the constant (`crates/lume-app/tests/window.rs`). A thin border with the desktop in the margins remains after the change; it is treated as the desktop's window decoration (see [Window appearance](#window-appearance)) |
+| The mock follows the Tauri version named in Cargo.lock | Verified by a test (`crates/lume-app/tests/shell_ui_mock.rs`) that fails on a mismatch |
+| The glass layer is on in the committed page | Verified by a test (`crates/lume-app/tests/shell_policy.rs`) |
 | The glass layer costs nothing measurable in the real window | **Not measured.** See [The glass layer](#the-glass-layer) |
-| The inline-style guard | Verified by a test of the sources and of the page (`crates/noct-app/tests/shell_policy.rs`), and by the DOM check of every browser scenario |
+| The inline-style guard | Verified by a test of the sources and of the page (`crates/lume-app/tests/shell_policy.rs`), and by the DOM check of every browser scenario |
 | Navigation policy in a running webview | **Not verified** |
 | Commands other than `settings_get` and `workspaces_list` called from a window | **Not verified** |
 | WebView2 (Windows) | **Not verified** |
 | WKWebView (macOS) | **Not verified** |
 | The release-line fixture (`--from-fixture v1.0.2`) opens in the shell's store and lists its workspace | Verified on Linux with a probe that was not committed: the shell opened a copy and `workspaces_list` returned `fixture-project`, favourite and available. The copy is made by `scripts/run-rust-shell.test.mjs`. **Not verified** in a window |
-| A data folder outside the user's profile is warned in the log on Windows | Verified by tests (`crates/noct-app/tests/bootstrap.rs`) on Linux, and the Windows job runs them. **Not verified** with a real profile on a Windows machine |
+| A data folder outside the user's profile is warned in the log on Windows | Verified by tests (`crates/lume-app/tests/bootstrap.rs`) on Linux, and the Windows job runs them. **Not verified** with a real profile on a Windows machine |
 
 ## Manual check, Linux (WebKitGTK)
 
@@ -116,8 +116,8 @@ it. It covers Linux only, with WebKitGTK only.
 ## The interface
 
 The window follows `docs/New_Design/design.md` and `docs/New_Design/mockup-vidro-painel.html`, which is the
-reference and is not production code. The source of the window is `crates/noct-ui/src/app.rs`, its styles are
-`crates/noct-ui/shell.css`, and the theme rules are in `crates/noct-ui/src/theme.rs`.
+reference and is not production code. The source of the window is `crates/lume-ui/src/app.rs`, its styles are
+`crates/lume-ui/shell.css`, and the theme rules are in `crates/lume-ui/src/theme.rs`.
 
 - **Sidebar:** the brand, the theme button (a moon when the theme is light, a sun when it is dark), the projects
   the shell lists (`workspaces_list`), a card for the model and a card for the key vault, and Ajustes at the bottom.
@@ -136,7 +136,7 @@ reference and is not production code. The source of the window is `crates/noct-u
   is shown beside that button.
 - **Theme:** the saved setting (`settings_get`). A setting never chosen follows the system. The attribute
   `data-theme` on `<html>` selects the colours.
-- **Example data:** the models, the vault state and the findings are EXAMPLE values in `crates/noct-ui/src/examples.rs`.
+- **Example data:** the models, the vault state and the findings are EXAMPLE values in `crates/lume-ui/src/examples.rs`.
   The window says so. Construir and Documentar are not available yet: they say so and show no example command, diff,
   approval or confirmation, so no control in the window runs a command or writes a file. The projects are not example data: they come from
   `workspaces_list`.
@@ -173,7 +173,7 @@ empty and error states of the projects.
 ## The glass layer
 
 The glass is a layer of the page, on while `<html data-glass="on">`, which is the committed default in
-`crates/noct-ui/index.html`. The window itself stays opaque (`WINDOW_BACKGROUND`). With `off`, or with
+`crates/lume-ui/index.html`. The window itself stays opaque (`WINDOW_BACKGROUND`). With `off`, or with
 `prefers-reduced-transparency`, the panes take the solid colours of the tokens.
 
 To compare the two in the real window, switch the attribute, start the shell again, and measure on the same
@@ -209,15 +209,15 @@ is set, and wry clears the WebKit background only in that case (`wry-0.57.2/src/
 Electron window is opaque, with `backgroundColor: '#0b0b0e'` (`electron/main.ts`).
 
 The main window now sets `transparent(false)` and `background_color` to `#0b0b0e`, the Electron colour
-(`crates/noct-app/src/window.rs`, `WINDOW_BACKGROUND`). After the change, a thin border with the desktop in the
+(`crates/lume-app/src/window.rs`, `WINDOW_BACKGROUND`). After the change, a thin border with the desktop in the
 margins and rounded corners remains, much smaller than before. The person who checked treats it as the
 desktop's window decoration, not the application's. The shell does not draw that frame and does not ask for it,
 so no change is made here. Removing the decoration would change the title bar, which is a separate decision.
 
 ## Minimum size
 
-The window cannot be made smaller than `MIN_WINDOW_WIDTH` x `MIN_WINDOW_HEIGHT` in `crates/noct-app/src/window.rs`,
-which are 720 x 600: the minimum of the Electron window (`electron/main.ts`). `crates/noct-app/tests/window.rs` fixes
+The window cannot be made smaller than `MIN_WINDOW_WIDTH` x `MIN_WINDOW_HEIGHT` in `crates/lume-app/src/window.rs`,
+which are 720 x 600: the minimum of the Electron window (`electron/main.ts`). `crates/lume-app/tests/window.rs` fixes
 the two values, and `scripts/check-shell-ui.mjs` reads them and lays the interface out at that size.
 
 Measured in Chromium with the mock, in a temporary sweep that is not in the repository: at 560 px wide the mode control
@@ -229,13 +229,13 @@ WKWebView, are not verified.
 ## Updater
 
 The shell carries the official updater plugin, `tauri-plugin-updater`, pinned at 2.14.1 in `Cargo.toml`. Its
-configuration is `plugins.updater` in `crates/noct-app/tauri.conf.json`: the public key of the release, the one HTTPS
-endpoint of the `updater-feed` channel, and `requireSignedVersion`. `crates/noct-app/src/updater.rs` registers the plugin only
+configuration is `plugins.updater` in `crates/lume-app/tauri.conf.json`: the public key of the release, the one HTTPS
+endpoint of the `updater-feed` channel, and `requireSignedVersion`. `crates/lume-app/src/updater.rs` registers the plugin only
 when that section is complete and safe, and the shipped section is.
 
 Registering the plugin makes no request: its setup only stores the configuration. Nothing calls its `check`,
 `download` or `install` commands, and the main window is granted no updater permission, so the window cannot call them
-either. `crates/noct-app/tests/updater_config.rs` locks the configuration, and `crates/noct-app/tests/capabilities.rs`
+either. `crates/lume-app/tests/updater_config.rs` locks the configuration, and `crates/lume-app/tests/capabilities.rs`
 locks the window's permissions. The key, what remains before an update can be installed, and the release workflow are
 in [docs/shell-updater.md](shell-updater.md).
 
@@ -251,8 +251,8 @@ On Windows and macOS nine steps ran and eleven Linux-only steps were skipped, as
 - `cargo test --workspace --no-fail-fast` runs every test binary, without the ignored tests. The integration test
   executables on Windows carry the Common Controls v6 manifest that the application has: they build the application
   with `tauri::test`, which reaches `comctl32` exports, and tauri-build embeds the manifest only in binaries. The
-  manifest is `crates/noct-app/windows/common-controls.manifest`, a copy of tauri-build's, linked by
-  `crates/noct-app/build.rs`. Without it the Windows test executables stopped with STATUS_ENTRYPOINT_NOT_FOUND.
+  manifest is `crates/lume-app/windows/common-controls.manifest`, a copy of tauri-build's, linked by
+  `crates/lume-app/build.rs`. Without it the Windows test executables stopped with STATUS_ENTRYPOINT_NOT_FOUND.
 - The command access tests send their requests from the window's own page, so each platform's origin is the one the
   access control list checks: `tauri://localhost`, or `http://tauri.localhost` on Windows.
 - The release shell builds with `--features custom-protocol`, and the step checks that the wasm file name trunk wrote
@@ -260,7 +260,7 @@ On Windows and macOS nine steps ran and eleven Linux-only steps were skipped, as
 
 **Covered on Linux only, on purpose:**
 
-- The permission drift check (`crates/noct-app/permissions`), so that one system's output is compared with the
+- The permission drift check (`crates/lume-app/permissions`), so that one system's output is compared with the
   committed files.
 - The output differential against TypeScript, which needs the release-line bases.
 - The Chromium checks: the Content-Security-Policy, the settings and the interface, the redaction fixture and the
@@ -281,7 +281,7 @@ On Windows and macOS nine steps ran and eleven Linux-only steps were skipped, as
 - The TypeScript row gate and its release-line bases no longer run on this branch: `row-gate.yml` was removed. The gate
   stays at the tag `electron-final`.
 - The Windows restrictive file permissions: the POSIX modes of the database, the logs and the atomic writes apply on
-  Linux and macOS only, as the tests in `crates/noct-db` gate them. On Windows the Rust code applies no ACL, so
+  Linux and macOS only, as the tests in `crates/lume-db` gate them. On Windows the Rust code applies no ACL, so
   Windows gives new files the access rules of their folder. The TypeScript application has the same limit: its
   `chmod` calls (`electron/persistence/AtomicFile.ts`, `electron/security/ProviderCredentialVault.ts`) only change the
   read-only flag on Windows. On Windows, a data folder outside the user's profile is reported in `nocturne.log` (category
@@ -302,7 +302,7 @@ These are recorded in code and in the ADR as well. The workspace folder rules fo
 - **Access check.** `WorkspaceTrust.ts` asks the operating system with `access(R_OK | X_OK)`. The standard
   library has no such call and the shell adds no native dependency for it, so the Rust check lists the
   folder (`read_dir`) and looks up its `.` entry (`metadata`). Both calls need the permissions that
-  `access` checks, read and search. The tests in `crates/noct-app/tests/workspace_scope.rs` cover folders
+  `access` checks, read and search. The tests in `crates/lume-app/tests/workspace_scope.rs` cover folders
   with no permission bits and read-only folders, as the owner. They do not cover ACLs, other users, or
   access granted through groups, where `access` and the two calls can still differ.
 - **Home folder.** The blocked roots include the home folder. The shell reads `HOME` on Linux and macOS and
@@ -315,14 +315,14 @@ These are recorded in code and in the ADR as well. The workspace folder rules fo
 ## Updater (prepared, not configured)
 
 - The plugin is `tauri-plugin-updater` 2.14.1, the official Tauri plugin, pinned exactly in the workspace `Cargo.toml`.
-- The configuration is `plugins.updater` in `crates/noct-app/tauri.conf.json`. It ships empty: `pubkey` is `""`, `endpoints`
+- The configuration is `plugins.updater` in `crates/lume-app/tauri.conf.json`. It ships empty: `pubkey` is `""`, `endpoints`
   is `[]`, and `requireSignedVersion` is `true`.
-- The shell registers the plugin only when that section is complete and safe (`crates/noct-app/src/updater.rs`): a public
+- The shell registers the plugin only when that section is complete and safe (`crates/lume-app/src/updater.rs`): a public
   key; at least one https endpoint; `requireSignedVersion` on; and none of `dangerousInsecureTransportProtocol`,
   `dangerousAcceptInvalidCerts`, `dangerousAcceptInvalidHostnames` or `allowDowngrades` set. A partial, insecure or
   malformed section stops the start, because it is a defect of the build, and the tests read the shipped section.
 - With the shipped section, the shell makes no update request and reads no update feed. The window is granted no updater
-  permission (`crates/noct-app/capabilities/default.json`, locked by `tests/capabilities.rs`).
+  permission (`crates/lume-app/capabilities/default.json`, locked by `tests/capabilities.rs`).
 - Not done, and kept with the owner: the signing key pair (the owner keeps custody, and nothing in the repository creates or
   holds one), the update feed and where it is hosted, and any release signing step. No key, token or secret is committed.
 - To enable it, the owner fills `pubkey` and `endpoints` in a reviewed change marked `[security-review]`. The code that

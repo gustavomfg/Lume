@@ -13,7 +13,7 @@ name: build-installers
 # - Windows: the NSIS installer (.exe).
 # - macOS: a .dmg for Apple silicon (aarch64) and one for Intel (x86_64), both built on the Apple silicon runner.
 #
-# The interface is compiled by `beforeBuildCommand` in crates/noct-app/tauri.conf.json (`trunk build --release`), and the
+# The interface is compiled by `beforeBuildCommand` in crates/lume-app/tauri.conf.json (`trunk build --release`), and the
 # Tauri CLI builds the shell with `custom-protocol`, so each installer holds the built interface.
 
 on:
@@ -92,7 +92,7 @@ jobs:
         # The committed configuration keeps bundle.active false, so ordinary builds make no installer; it is turned on
         # for this build only. The targets and the icons come from tauri.conf.json.
         shell: bash
-        working-directory: crates/noct-app
+        working-directory: crates/lume-app
         env:
           BUNDLES: ${{ matrix.bundles }}
           TARGET: ${{ matrix.target }}
@@ -106,7 +106,7 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          scripts/package-linux-portable.sh target/release/noct-app crates/noct-app/icons/icon.png installers
+          scripts/package-linux-portable.sh target/release/lume-app crates/lume-app/icons/icon.png installers
 
       - name: Collect the installers
         shell: bash
@@ -165,7 +165,7 @@ jobs:
       - name: Keep the installers with their checksums
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: noct-installers
+          name: lume-installers
           path: installers/*
           if-no-files-found: error
           retention-days: 14

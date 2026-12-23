@@ -35,12 +35,12 @@ Lume is in beta. Only the newest release receives fixes. The installers are not 
 ## Security design
 
 - **The key stays in the operating system's credential store.** The OpenRouter key is written once to the vault
-  (`crates/noct-secrets`), whose master key is in the operating system's credential store. It is never returned to the
+  (`crates/lume-secrets`), whose master key is in the operating system's credential store. It is never returned to the
   interface and never written to the logs; log lines are redacted before they are written.
 - **Files are written only inside the project, and only after approval.** The assistant proposes changes; each one waits
   until the person approves it, and can be undone. The path rules refuse anything outside the project, symbolic links
   that leave it, Git and CI files, self-running files, device names and encoded paths
-  (`noct_core::file_change`). Review Mode (Revisar) never writes.
+  (`lume_core::file_change`). Review Mode (Revisar) never writes.
 - **Narrow commands.** The interface reaches native code only through the commands the shell declares, granted to the
   main window alone. Each command checks its input and returns a fixed error message; causes and paths stay in the shell.
 - **A strict webview.** No inline script or style, no remote origin, navigation limited to the app; in a release build,

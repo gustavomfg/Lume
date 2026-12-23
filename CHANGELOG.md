@@ -7,16 +7,16 @@ NOCT is rewritten in Rust. The TypeScript and Electron product is removed from t
 
 ### Changed
 
-- **Shell.** Tauri 2 (`crates/noct-app`) replaces Electron. The window reaches native code only through 37 declared
+- **Shell.** Tauri 2 (`crates/lume-app`) replaces Electron. The window reaches native code only through 37 declared
   commands, granted to the main window alone and covered by an ACL test. The webview has a strict
   Content-Security-Policy (no inline script or style), and a release build has no page menu, reload shortcut or
   inspector.
-- **Interface.** Leptos compiled to WebAssembly (`crates/noct-ui`) replaces React and Vite: Revisar, Construir,
+- **Interface.** Leptos compiled to WebAssembly (`crates/lume-ui`) replaces React and Vite: Revisar, Construir,
   Documentar and Ajustes, the project sidebar, light and dark themes, the glass layer, and the app's own select.
-- **Persistence.** The SQLite layer is ported to Rust (`crates/noct-db`) with the same schema (32), transactional
+- **Persistence.** The SQLite layer is ported to Rust (`crates/lume-db`) with the same schema (32), transactional
   migrations, backups before a migration, atomic writes and restrictive file modes.
 - **Credentials.** Provider keys live in an encrypted vault whose master key is in the operating system's credential
-  store (`crates/noct-secrets`, ADR 0002). Keys from the Electron product are not migrated; type them again.
+  store (`crates/lume-secrets`, ADR 0002). Keys from the Electron product are not migrated; type them again.
 - **Provider.** OpenRouter is the only provider of this line, behind a network policy (HTTPS only, no redirects, every
   resolved address checked, no proxy, bounded time and size) and a consent per project. The model is chosen from
   OpenRouter's list.

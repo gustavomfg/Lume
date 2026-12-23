@@ -127,7 +127,7 @@ The renderer keeps its rule: it sees `credentialConfigured` and never the key. T
 - **Preload:** named methods only, following the existing rule: `providerHostApprovals.list()`, `.approve(input)`, `.revoke(id)`.
 - **IPC handler:** checks the origin (main window only), validates the payload with Zod, and applies the same rate limit as the other provider calls. Approval input from any other origin is refused.
 - **Error behaviour:** `host-not-approved` is returned without an address, and diagnostics do not record resolved addresses.
-- **Rust port:** the same error code and schemas in `noct-core`, the handler in `noct-app`, and the DNS and pinned connection in the Rust adapter when phase 5 starts. The choice of a crate for the pinned connection needs the dependency review AGENTS.md requires; this document does not make that choice.
+- **Rust port:** the same error code and schemas in `lume-core`, the handler in `lume-app`, and the DNS and pinned connection in the Rust adapter when phase 5 starts. The choice of a crate for the pinned connection needs the dependency review AGENTS.md requires; this document does not make that choice.
 - **Database:** an approval table is a schema change. It would make the first migration after 32 and would raise the version that the Electron runtime refuses (`electron/database/DatabaseRuntime.ts`). See question Q4 before choosing.
 
 ## 10. Test cases
@@ -170,13 +170,13 @@ No code, no schema, no workflow and no existing document changes with this propo
 The owner's review of this proposal is pending. Until it is recorded, the Rust port of beta 1 takes the most restrictive answer to each question, and the code enforces it. Each answer can be widened later by a new decision; none is widened silently.
 
 - **Q1.** Not applicable in beta 1: no loopback endpoint is in the list. The policy refuses any host or port that is not approved, so a loopback port that is not approved is refused.
-- **Q2.** Restrictive: a local source reaches loopback only. The `private-network` scope is not implemented. This closes G1 in the Rust port (`check_addresses`, `allowed_class`, tests in `crates/noct-core/tests/provider_network.rs`). The TypeScript product still has G1 open, because it is outside this change.
+- **Q2.** Restrictive: a local source reaches loopback only. The `private-network` scope is not implemented. This closes G1 in the Rust port (`check_addresses`, `allowed_class`, tests in `crates/lume-core/tests/provider_network.rs`). The TypeScript product still has G1 open, because it is outside this change.
 - **Q3.** Restrictive: the approval is per host and port. A host approved on 443 does not reach 8443.
-- **Q4.** Restrictive: beta 1 adds no approval table and no migration. The approvals are the built-in list in `crates/noct-core/src/ai/network.rs`. The per-project consent of beta 1 is kept in the settings store under the `maintenance.consent.openrouter.` prefix, which both readers hide. `provider_consent_grant` and `provider_consent_revoke` write it (`crates/noct-app/src/consent.rs`), and the version string is `openrouter-v1`.
+- **Q4.** Restrictive: beta 1 adds no approval table and no migration. The approvals are the built-in list in `crates/lume-core/src/ai/network.rs`. The per-project consent of beta 1 is kept in the settings store under the `maintenance.consent.openrouter.` prefix, which both readers hide. `provider_consent_grant` and `provider_consent_revoke` write it (`crates/lume-app/src/consent.rs`), and the version string is `openrouter-v1`.
 - **Q5.** Restrictive: the built-in list holds OpenRouter alone. Mistral and xAI are not added until their base URLs are confirmed.
 - **Q6.** Restrictive: beta 1 has no "Other" endpoints. The form that would accept one does not exist yet.
 
-Redirects are refused for every source (`check_status`). The connection timeout, the request timeout and the reply size limit are in `crates/noct-core/src/limits.rs`, module `provider_network`. No HTTP client exists in beta 1, so no code applies these values yet. The pinned connection of section 8, step 4, is not implemented in beta 1: the reqwest dependency that would carry it is waiting for the owner's decision on its native build (see `docs/status.md`).
+Redirects are refused for every source (`check_status`). The connection timeout, the request timeout and the reply size limit are in `crates/lume-core/src/limits.rs`, module `provider_network`. No HTTP client exists in beta 1, so no code applies these values yet. The pinned connection of section 8, step 4, is not implemented in beta 1: the reqwest dependency that would carry it is waiting for the owner's decision on its native build (see `docs/status.md`).
 
 ### 13.1 The model list (`GET /api/v1/models`, 2026-11-19)
 
@@ -184,10 +184,10 @@ The owner asked to choose the model from OpenRouter's list instead of typing its
 as the chat, under the same built-in approval (`openrouter.ai`, port 443, remote source). Nothing in the approvals, the
 address scope, the redirect rule or the time caps changed. What is new:
 
-- **Path.** `https://openrouter.ai/api/v1/models` (`OPENROUTER_MODELS_PATH` in `crates/noct-core/src/ai/catalog.rs`). The
+- **Path.** `https://openrouter.ai/api/v1/models` (`OPENROUTER_MODELS_PATH` in `crates/lume-core/src/ai/catalog.rs`). The
   approval is per host and port, so no new approval was needed.
 - **No credential.** The endpoint is public. The request is a `GET` with `Accept: application/json` and no `Authorization`
-  header, no key and no cookie (`fetch_json` in `crates/noct-app/src/provider_transport.rs`; a test reads the request the
+  header, no key and no cookie (`fetch_json` in `crates/lume-app/src/provider_transport.rs`; a test reads the request the
   fake server received).
 - **Own size cap.** The list is larger than a chat reply, so it has its own cap of 4 MiB
   (`limits::model_catalog::MAXIMUM_RESPONSE_BYTES`). A `Content-Length` over the cap is refused before the body is read; a
@@ -196,7 +196,7 @@ address scope, the redirect rule or the time caps changed. What is new:
   `id` fails `validated_model_id` is dropped; a name loses control characters and is cut to 120 characters; every other
   field is ignored. The window receives these four values and shows them as text.
 - **Cache and cancel.** A list that was read is kept in memory for one hour (`ModelCatalog` in
-  `crates/noct-app/src/model_catalog.rs`). One read runs at a time; `models_list_cancel` stops it. A failed or cancelled read
+  `crates/lume-app/src/model_catalog.rs`). One read runs at a time; `models_list_cancel` stops it. A failed or cancelled read
   is not kept.
 - **Typed failures.** `models-network` (policy, DNS, connection, timeout, redirect or error status), `models-invalid` (not a
   list, or cut), `models-too-large`, `models-cancelled`, `models-busy`. No part of the reply is put in a message.

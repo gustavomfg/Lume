@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* global window, document, getComputedStyle, matchMedia */
 // Checks the interface of the shell in a browser, with a mocked shell. The page is the Trunk build in
-// crates/noct-ui/dist, served with the Content-Security-Policy the shell ships with. Before the page runs, the
+// crates/lume-ui/dist, served with the Content-Security-Policy the shell ships with. Before the page runs, the
 // mock defines `window.__TAURI_INTERNALS__.invoke`, which is the function the shell's webview defines
 // (tauri-2.12.5/scripts/core.js). Each scenario answers `settings_get` and `workspaces_list` in its own way.
 //
@@ -19,7 +19,7 @@
 // so nothing is sent; with the switch on (a mocked shell), the answer streams in order even when its events arrive out of
 // order, a cancel keeps the text so far and ignores what follows it, a save keeps the answer in a conversation of the
 // project only when the person asks, and each failure says that nothing was saved; the layout fits the window's minimum
-// size (read from crates/noct-app/src/window.rs) and 1440x920 without horizontal scroll, with the modes and the
+// size (read from crates/lume-app/src/window.rs) and 1440x920 without horizontal scroll, with the modes and the
 // project names inside their panes; a card keeps its box under the pointer; the focus is visible; the glass layer
 // can be switched off; the reduced-motion and reduced-transparency preferences are honoured where the browser
 // reports them; and no inline style is set under the policy.
@@ -40,27 +40,27 @@ const require = createRequire(path.join(root, 'package.json'))
 const { chromium } = require('playwright')
 
 // The version of Tauri whose `__TAURI_INTERNALS__.invoke` the mock follows (tauri-2.12.5/scripts/core.js).
-// `crates/noct-app/tests/shell_ui_mock.rs` fails when Cargo.lock names another version, so a Tauri update is
+// `crates/lume-app/tests/shell_ui_mock.rs` fails when Cargo.lock names another version, so a Tauri update is
 // not taken until the mock has been checked against it.
 const MOCKED_TAURI_VERSION = '2.12.5'
 
-const dist = path.join(root, 'crates', 'noct-ui', 'dist')
-const config = JSON.parse(fs.readFileSync(path.join(root, 'crates', 'noct-app', 'tauri.conf.json'), 'utf8'))
+const dist = path.join(root, 'crates', 'lume-ui', 'dist')
+const config = JSON.parse(fs.readFileSync(path.join(root, 'crates', 'lume-app', 'tauri.conf.json'), 'utf8'))
 const policy = config.app.security.csp
 if (!fs.existsSync(path.join(dist, 'index.html'))) {
-  console.error('The UI is not built. Run: cd crates/noct-ui && trunk build --release')
+  console.error('The UI is not built. Run: cd crates/lume-ui && trunk build --release')
   process.exit(2)
 }
 
 // The smallest size the window can be is named in the shell's source. The layout is checked at that size, so the
 // minimum and the check cannot drift apart.
-const windowSource = fs.readFileSync(path.join(root, 'crates', 'noct-app', 'src', 'window.rs'), 'utf8')
+const windowSource = fs.readFileSync(path.join(root, 'crates', 'lume-app', 'src', 'window.rs'), 'utf8')
 const minimum = {
   width: Number(windowSource.match(/MIN_WINDOW_WIDTH: f64 = (\d+(?:\.\d+)?);/)?.[1]),
   height: Number(windowSource.match(/MIN_WINDOW_HEIGHT: f64 = (\d+(?:\.\d+)?);/)?.[1]),
 }
 if (!(minimum.width > 0 && minimum.height > 0)) {
-  console.error('crates/noct-app/src/window.rs must name MIN_WINDOW_WIDTH and MIN_WINDOW_HEIGHT')
+  console.error('crates/lume-app/src/window.rs must name MIN_WINDOW_WIDTH and MIN_WINDOW_HEIGHT')
   process.exit(2)
 }
 const SIZES = [minimum, { width: 1440, height: 920 }]
@@ -79,7 +79,7 @@ const CHAT_COMMANDS = ['provider_chat_send', 'provider_chat_cancel', 'conversati
 const AGENT_WRITES = ['agents_set', 'agents_restore']
 // The vault's only write: the reset, sent after its confirmation in Ajustes.
 const VAULT_WRITES = ['vault_reset']
-// The words of the vault, copied from crates/noct-ui/src/provider.rs and crates/noct-app/src/error.rs.
+// The words of the vault, copied from crates/lume-ui/src/provider.rs and crates/lume-app/src/error.rs.
 const VAULT_LOST_WORDS = 'Não consigo abrir as chaves guardadas, provavelmente o chaveiro anterior foi removido.'
 const LOCAL_FILE_WARNING = 'Seu sistema não tem chaveiro. A chave será guardada cifrada em um arquivo na sua pasta pessoal: protege contra vazamento acidental e outros usuários, mas não contra programas maliciosos na sua conta.'
 const SPEND_LIMIT_TIP = 'Dica: na OpenRouter, defina um limite de gasto para esta chave.'
@@ -87,7 +87,7 @@ const VAULT_LOST_ERROR = {
   code: 'vault-unrecoverable',
   message: 'Não consigo abrir as chaves guardadas, provavelmente o chaveiro anterior foi removido. Redefina o cofre em Ajustes e cadastre a chave de novo.',
 }
-// The words the chat shows, copied from crates/noct-ui/src/chat.rs. The check compares them, so a change there is seen here.
+// The words the chat shows, copied from crates/lume-ui/src/chat.rs. The check compares them, so a change there is seen here.
 const NEED_CHAT_OFF = 'O chat está desligado. Nada é enviado.'
 const NEED_KEY = 'Falta a chave do OpenRouter.'
 const NEED_MODEL = 'Falta o modelo deste projeto.'
@@ -412,7 +412,7 @@ function installMock(config) {
   // The settings the shell holds: a save changes them, and the next read or save shows the change.
   const saved = { ...config.settings }
   // The key state and the consent of each project. The key itself is never kept, and never returned.
-  // The agents of the modes, as the shell starts them. The texts are the shell's defaults (noct_core::agents).
+  // The agents of the modes, as the shell starts them. The texts are the shell's defaults (lume_core::agents).
   const AGENT_DEFAULTS = {
     review: 'Você responde perguntas sobre o projeto. Use o contexto abaixo e diga quando ele não bastar.',
     build: 'Você ajuda a construir o projeto. Explique o que mudar e, quando for o caso, proponha alterações pequenas, uma por arquivo, que a pessoa aprova uma a uma.',

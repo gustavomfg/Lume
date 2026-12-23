@@ -7,9 +7,9 @@ waits for the integration of the Rust vault, with the owner present. The open po
 
 The Rust code restricts the local files on Unix only. Each place is gated with `#[cfg(unix)]`:
 
-- Files: mode `0600`, created with `create_new` (`crates/noct-secrets/src/file.rs`, `crates/noct-db/src/file_log.rs`,
-  `crates/noct-db/src/runtime.rs`, `crates/noct-db/src/recovery.rs`, `crates/noct-db/src/persistence/atomic_file.rs`).
-- Directories: mode `0700` (`crates/noct-secrets/src/file.rs`, `crates/noct-db/src/runtime.rs`).
+- Files: mode `0600`, created with `create_new` (`crates/lume-secrets/src/file.rs`, `crates/lume-db/src/file_log.rs`,
+  `crates/lume-db/src/runtime.rs`, `crates/lume-db/src/recovery.rs`, `crates/lume-db/src/persistence/atomic_file.rs`).
+- Directories: mode `0700` (`crates/lume-secrets/src/file.rs`, `crates/lume-db/src/runtime.rs`).
 
 On Windows the mode is ignored. A new file or folder takes the access rules that its parent folder passes down (its
 inherited ACL). The TypeScript application is the same: its `chmod` calls (`electron/persistence/AtomicFile.ts`,
@@ -19,12 +19,12 @@ inherited ACL). The TypeScript application is the same: its `chmod` calls (`elec
 
 | File (default folder) | Content | Sensitivity | Written by |
 | --- | --- | --- | --- |
-| `nocturne.db`, `-wal`, `-shm` | Plaintext SQLite: conversations, workspace paths, memories, suggestions | High | `noct-db/src/runtime.rs` |
-| `nocturne.db.backup-<ms>.db`, `nocturne-before-restore-<ts>.db` | Copies of the database | High | `noct-db/src/runtime.rs` |
-| `nocturne.log`, `nocturne.log.1` | JSON lines, redacted before they are queued (`noct-db/src/file_log.rs`) | Medium: activity metadata | `noct-db/src/file_log.rs` |
+| `nocturne.db`, `-wal`, `-shm` | Plaintext SQLite: conversations, workspace paths, memories, suggestions | High | `lume-db/src/runtime.rs` |
+| `nocturne.db.backup-<ms>.db`, `nocturne-before-restore-<ts>.db` | Copies of the database | High | `lume-db/src/runtime.rs` |
+| `nocturne.log`, `nocturne.log.1` | JSON lines, redacted before they are queued (`lume-db/src/file_log.rs`) | Medium: activity metadata | `lume-db/src/file_log.rs` |
 | `provider-credentials.json` (TypeScript vault, in use today) | Base64 of the ciphertext of each credential, from Electron `safeStorage` | Low alone | `electron/security/ProviderCredentialVault.ts` |
-| `provider-credentials.enc` (Rust vault, not yet opened by the shell) | XChaCha20-Poly1305 envelope of the credential document | Low alone | `crates/noct-secrets/src/document.rs` |
-| `provider-credential-index.json` (Rust vault) | Opaque UUIDs of the references, nothing else (`crates/noct-secrets/src/index.rs`) | Low | `crates/noct-secrets/src/index.rs` |
+| `provider-credentials.enc` (Rust vault, not yet opened by the shell) | XChaCha20-Poly1305 envelope of the credential document | Low alone | `crates/lume-secrets/src/document.rs` |
+| `provider-credential-index.json` (Rust vault) | Opaque UUIDs of the references, nothing else (`crates/lume-secrets/src/index.rs`) | Low | `crates/lume-secrets/src/index.rs` |
 
 No provider secret is stored in the database: `provider_configurations.credential_ref` holds a 36-character reference.
 
@@ -44,7 +44,7 @@ folder is inside the user's profile, whose ACL normally excludes other standard 
 Windows machine here.
 
 **`NOCT_DATA_DIR` outside the profile.** This is the case that changes the picture. `resolve_data_directory`
-(`crates/noct-app/src/bootstrap.rs`) accepts any absolute path and checks neither its location nor its ACL, and a
+(`crates/lume-app/src/bootstrap.rs`) accepts any absolute path and checks neither its location nor its ACL, and a
 release build honours the variable too. A data folder in a shared location (for example `C:\Users\Public`), on a
 network share, or in a cloud-synced folder (OneDrive, Dropbox) exposes the plaintext database and its backups to other
 users, or uploads them. The same applies to a folder that inherits `Everyone` or `Users` read access from its parent.
@@ -57,7 +57,7 @@ The residual exposure of the default folder is low. The exposure of a custom fol
   `USERPROFILE`), `bootstrap::open` writes one warning to `nocturne.log`: category `bootstrap.data-directory`, level
   `warn`, and a fixed message in English that names no path. The shell still opens the folder; the check informs, it
   does not refuse. The profile is not checked on the other systems, where the POSIX modes apply.
-- **The tests** (`crates/noct-app/tests/bootstrap.rs`): a folder outside the profile is warned and still opens; a folder
+- **The tests** (`crates/lume-app/tests/bootstrap.rs`): a folder outside the profile is warned and still opens; a folder
   inside it, or a shell with no known profile, is not warned; a sibling whose name starts with the profile's name is
   outside it. The reading of `USERPROFILE` itself runs only on Windows and is not tested directly; the Windows job
   runs the rest of the tests.
