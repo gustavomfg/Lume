@@ -266,8 +266,8 @@ mod tests {
     #[test]
     fn the_home_folder_is_shown_as_a_tilde() {
         assert_eq!(
-            super::short_path("/home/ana/projetos/noct"),
-            "~/projetos/noct"
+            super::short_path("/home/ana/projetos/lume"),
+            "~/projetos/lume"
         );
         assert_eq!(super::short_path("/home/ana"), "~");
         assert_eq!(super::short_path("/Users/ana/src"), "~/src");

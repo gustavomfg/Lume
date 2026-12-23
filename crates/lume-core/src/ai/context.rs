@@ -22,7 +22,7 @@ pub const IGNORED_DIRECTORIES: &[&str] = &[
     "release",
     "out",
     "coverage",
-    ".nocturne",
+    ".lume",
     ".next",
     ".turbo",
     ".cache",
@@ -139,7 +139,7 @@ const ENTRY_POINTS: &[&str] = &[
     "index.php",
 ];
 
-const IGNORED_PREFIX: &str = ".nocturne-rollback-";
+const IGNORED_PREFIX: &str = ".lume-rollback-";
 
 const SENSITIVE_NAMES: &[&str] = &[
     ".env",

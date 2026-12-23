@@ -212,7 +212,7 @@ fn valid_entry(name: &[u8], internal: bool) -> Outcome<()> {
     require(!device, "Device name unsupported")?;
     if !internal {
         require(
-            upper != ".GIT" && upper != ".NOCTURNE" && !upper.starts_with(".NOCTURNE-ROLLBACK-"),
+            upper != ".GIT" && upper != ".LUME" && !upper.starts_with(".LUME-ROLLBACK-"),
             "Protected entry",
         )?;
     }
@@ -618,7 +618,7 @@ pub fn split_relative(relative: &[u8]) -> Outcome<(Vec<u8>, Vec<u8>)> {
 pub fn validate_retention(name: &[u8]) -> Outcome<()> {
     valid_entry(name, true)?;
     require(
-        name.starts_with(b".nocturne-rollback-"),
+        name.starts_with(b".lume-rollback-"),
         "Invalid retention entry",
     )
 }
@@ -641,7 +641,7 @@ pub fn check_stage_mode(mode: u32) -> Outcome<()> {
 pub fn stage(parent: &Object, bytes: &[u8], _mode: u32) -> Outcome<(Object, Vec<u8>)> {
     static SERIAL: AtomicU32 = AtomicU32::new(0);
     let serial = SERIAL.fetch_add(1, Ordering::Relaxed) + 1;
-    let name = format!(".nocturne-rollback-stage-{}-{serial}", std::process::id());
+    let name = format!(".lume-rollback-stage-{}-{serial}", std::process::id());
     let staged = open_or_refuse(parent.0, &name, false, true, true, true)?;
     write_all(&staged, bytes)?;
     flush(&staged)?;

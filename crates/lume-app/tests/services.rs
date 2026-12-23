@@ -937,7 +937,7 @@ fn brain_extract_stores_the_candidates_of_a_reply_and_skips_the_known_ones() {
         },
     )
     .expect("the known memory is stored");
-    let reply = "Resposta final.\n```nocturne-memories\n[\
+    let reply = "Resposta final.\n```lume-memories\n[\
         {\"kind\":\"decision\",\"scope\":\"conversation\",\"content\":\"Keep the review read-only\"},\
         {\"kind\":\"fact\",\"scope\":\"workspace\",\"content\":\"use sqlite\"}]\n```";
 
@@ -988,7 +988,7 @@ fn a_reply_whose_memories_cannot_be_stored_is_kept_with_a_warning() {
              BEGIN SELECT RAISE(ABORT, 'refused by the test'); END;",
         )
         .expect("the trigger is installed");
-    let reply = "Resposta.\n```nocturne-memories\n[{\"kind\":\"fact\",\"scope\":\"workspace\",\"content\":\"A note\"}]\n```";
+    let reply = "Resposta.\n```lume-memories\n[{\"kind\":\"fact\",\"scope\":\"workspace\",\"content\":\"A note\"}]\n```";
 
     let extraction = services::brain_extract(
         &store,
@@ -1047,7 +1047,7 @@ fn suggestions_create_reconciles_a_review_with_the_previous_one() {
     let review = |body: &str| ReplyRequest {
         conversation_id: conversation.id.clone(),
         content: format!(
-            "Revisão.\n```nocturne-suggestions\n[{{\"title\":\"Missing tests\",\"description\":\"d\",\"reasoning\":\"r\",\"category\":\"testing\",\"severity\":\"medium\"{body}}}]\n```"
+            "Revisão.\n```lume-suggestions\n[{{\"title\":\"Missing tests\",\"description\":\"d\",\"reasoning\":\"r\",\"category\":\"testing\",\"severity\":\"medium\"{body}}}]\n```"
         ),
     };
 
@@ -1136,7 +1136,7 @@ fn suggestions_create_names_a_conversation_that_does_not_exist() {
 fn review_of_one(conversation: &str) -> ReplyRequest {
     ReplyRequest {
         conversation_id: conversation.to_string(),
-        content: "Revisão.\n```nocturne-suggestions\n[{\"title\":\"Pin the toolchain\",\"description\":\"d\",\"reasoning\":\"r\",\"category\":\"dependency\",\"severity\":\"low\"}]\n```".to_string(),
+        content: "Revisão.\n```lume-suggestions\n[{\"title\":\"Pin the toolchain\",\"description\":\"d\",\"reasoning\":\"r\",\"category\":\"dependency\",\"severity\":\"low\"}]\n```".to_string(),
     }
 }
 

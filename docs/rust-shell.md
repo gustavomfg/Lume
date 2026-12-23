@@ -39,10 +39,10 @@ load it from the packaged origin. Without it a release build would load `build.d
 navigation policy refuses the dev server outside debug builds. Build the interface again after changing it,
 because `dist` is embedded when the shell is compiled.
 
-Both modes accept `--data-dir <absolute path>`, which sets `NOCT_DATA_DIR` for the shell. Use a scratch
+Both modes accept `--data-dir <absolute path>`, which sets `LUME_DATA_DIR` for the shell. Use a scratch
 folder when trying the shell. Without the flag the shell uses the application data folder of its
-identifier (`com.nocturne.codex`), for example `~/.local/share/com.nocturne.codex` on Linux. That folder
-is not the one the Electron application uses (`Nocturne Studio`), so the shell does not open an existing
+identifier (`io.github.gustavomfg.lume`), for example `~/.local/share/io.github.gustavomfg.lume` on Linux. That folder
+is not the one the Electron application uses (`Lume`), so the shell does not open an existing
 installation's database by default.
 
 **`--from-fixture <release tag>`** starts the shell from the synthetic database of a pinned release line, for example
@@ -53,7 +53,7 @@ and the shell opens the copy. The fixture and every real data folder are left un
 
 ```sh
 node scripts/run-rust-shell.mjs release --from-fixture v1.0.2
-# fixture: v1.0.2; the shell opens a copy in /…/noct-rust-spike/target/shell-fixtures/v1.0.2-XXXXXX
+# fixture: v1.0.2; the shell opens a copy in /…/lume-rust-spike/target/shell-fixtures/v1.0.2-XXXXXX
 ```
 
 - Each run makes a new folder, which stays until it is deleted. `target/shell-fixtures/` is the place to clear.
@@ -97,16 +97,16 @@ node scripts/run-rust-shell.mjs release --from-fixture v1.0.2
 
 ## Manual check, Linux (WebKitGTK)
 
-The check was done by hand on Linux with WebKitGTK, with the scratch data folder `/tmp/noct-teste`. Both
+The check was done by hand on Linux with WebKitGTK, with the scratch data folder `/tmp/lume-teste`. Both
 modes were run. The window of that check showed the settings area of the earlier interface; the new layout of
 [The interface](#the-interface) has not been run in a window yet.
 
 | Mode | Exact command | Result |
 | --- | --- | --- |
-| dev | `node scripts/run-rust-shell.mjs dev --data-dir /tmp/noct-teste` | The window opened and showed the settings area with the default values |
-| release | `node scripts/run-rust-shell.mjs release --data-dir /tmp/noct-teste` | The window opened with the embedded assets and showed the same settings area as dev |
+| dev | `node scripts/run-rust-shell.mjs dev --data-dir /tmp/lume-teste` | The window opened and showed the settings area with the default values |
+| release | `node scripts/run-rust-shell.mjs release --data-dir /tmp/lume-teste` | The window opened with the embedded assets and showed the same settings area as dev |
 
-The values shown in both modes were: Tema "NOCT escuro", Idioma "Português (Brasil)", Segurança do agente
+The values shown in both modes were: Tema "Lume escuro", Idioma "Português (Brasil)", Segurança do agente
 "Comandos sempre exigem aprovação", Diagnóstico "Inativo", and Pandoc "Não informado".
 
 This covers one chain, end to end, in a real webview: the interface calls `settings_get` through `invoke`, the
@@ -181,11 +181,11 @@ machine:
 
 ```sh
 node scripts/set-glass.mjs off
-node scripts/run-rust-shell.mjs dev --data-dir /tmp/noct-teste   # window with the glass off
+node scripts/run-rust-shell.mjs dev --data-dir /tmp/lume-teste   # window with the glass off
 # leave it open for 30 s idle, then 30 s moving the pointer over the cards and switching modes
 pidstat -u -p "$(pgrep -f WebKitWebProcess | head -n 1)" 1 30   # CPU of the web process, sysstat
 node scripts/set-glass.mjs on
-node scripts/run-rust-shell.mjs dev --data-dir /tmp/noct-teste   # the same steps with the glass on
+node scripts/run-rust-shell.mjs dev --data-dir /tmp/lume-teste   # the same steps with the glass on
 ```
 
 Record, for each setting: the CPU of the web process while idle and while moving, the GPU load if the machine
@@ -284,7 +284,7 @@ On Windows and macOS nine steps ran and eleven Linux-only steps were skipped, as
   Linux and macOS only, as the tests in `crates/lume-db` gate them. On Windows the Rust code applies no ACL, so
   Windows gives new files the access rules of their folder. The TypeScript application has the same limit: its
   `chmod` calls (`electron/persistence/AtomicFile.ts`, `electron/security/ProviderCredentialVault.ts`) only change the
-  read-only flag on Windows. On Windows, a data folder outside the user's profile is reported in `nocturne.log` (category
+  read-only flag on Windows. On Windows, a data folder outside the user's profile is reported in `lume.log` (category
   `bootstrap.data-directory`), and the shell still opens it. The folder's ACL is not set: that needs the `windows-sys`
   dependency, which the owner has not approved yet. The analysis and the decisions are in
   [the Windows file permissions analysis](rust-windows-file-permissions.md).

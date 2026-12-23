@@ -79,10 +79,10 @@ fn newer_schema_is_refused_without_touching_the_file() {
     };
     assert_eq!(
         error.to_string(),
-        "Este banco usa o schema 33, mas esta versão do Nocturne suporta até o schema 32. Atualize o aplicativo antes de abrir estes dados."
+        "Este banco usa o schema 33, mas esta versão do Lume suporta até o schema 32. Atualize o aplicativo antes de abrir estes dados."
     );
     assert_eq!(file_user_version(&path), 33);
-    assert!(names_matching(&dir, "nocturne.db.backup-", ".db").is_empty());
+    assert!(names_matching(&dir, "lume.db.backup-", ".db").is_empty());
 }
 
 #[test]
@@ -96,21 +96,21 @@ fn legacy_database_is_backed_up_before_migrating_and_backups_are_pruned() {
         1_660_000_000_000,
         1_670_000_000_000,
     ] {
-        fs::write(dir.join(format!("nocturne.db.backup-{stamp}.db")), b"older").unwrap();
+        fs::write(dir.join(format!("lume.db.backup-{stamp}.db")), b"older").unwrap();
     }
 
     let db = Database::open_runtime(&dir).expect("open legacy database");
     db.close().expect("close");
 
     assert_eq!(file_user_version(&dir.join(DATABASE_FILE_NAME)), 32);
-    let backups = names_matching(&dir, "nocturne.db.backup-", ".db");
+    let backups = names_matching(&dir, "lume.db.backup-", ".db");
     assert_eq!(
         backups.len(),
         3,
         "retention keeps three backups: {backups:?}"
     );
-    assert!(!dir.join("nocturne.db.backup-1600000000000.db").exists());
-    assert!(!dir.join("nocturne.db.backup-1650000000000.db").exists());
+    assert!(!dir.join("lume.db.backup-1600000000000.db").exists());
+    assert!(!dir.join("lume.db.backup-1650000000000.db").exists());
 
     let newest = backups.last().expect("new backup");
     assert!(
@@ -141,7 +141,7 @@ fn recovery_snapshots_are_private_and_limited_to_the_newest_points() {
     }
 
     let backups_dir = dir.join("backups");
-    let snapshots = names_matching(&backups_dir, "nocturne-before-restore-", ".db");
+    let snapshots = names_matching(&backups_dir, "lume-before-restore-", ".db");
     assert_eq!(snapshots.len(), RECOVERY_RETENTION);
     #[cfg(unix)]
     {

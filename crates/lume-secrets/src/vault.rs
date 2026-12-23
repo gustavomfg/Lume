@@ -15,7 +15,7 @@ use crate::keys::{self, KeySource};
 use crate::{CredentialReference, VaultError, default_store};
 
 /// Service name under which the master key is stored in the operating system.
-pub const SERVICE_NAME: &str = "com.nocturne.codex.provider-credentials";
+pub const SERVICE_NAME: &str = "io.github.gustavomfg.lume.provider-credentials";
 
 /// Account name of the master key. It is the only entry the vault writes to the operating system;
 /// every secret lives in the encrypted document.

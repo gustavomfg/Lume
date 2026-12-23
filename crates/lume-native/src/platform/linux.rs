@@ -275,8 +275,8 @@ pub fn split_relative(relative: &[u8]) -> Outcome<(Vec<u8>, Vec<u8>)> {
             || part == &b"."[..]
             || part == &b".."[..]
             || part == &b".git"[..]
-            || part == &b".nocturne"[..]
-            || part.starts_with(b".nocturne-rollback-");
+            || part == &b".lume"[..]
+            || part.starts_with(b".lume-rollback-");
         require(!protected, "Protected path")?;
     }
     Ok(match relative.iter().rposition(|&byte| byte == b'/') {
@@ -288,7 +288,7 @@ pub fn split_relative(relative: &[u8]) -> Outcome<(Vec<u8>, Vec<u8>)> {
 /// The name that a displaced entry is kept under: a retention entry of this worker, in the same directory.
 pub fn validate_retention(name: &[u8]) -> Outcome<()> {
     require(
-        name.starts_with(b".nocturne-rollback-") && !name.contains(&b'/') && !name.contains(&0),
+        name.starts_with(b".lume-rollback-") && !name.contains(&b'/') && !name.contains(&0),
         "Invalid retention entry",
     )
 }

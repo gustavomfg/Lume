@@ -236,7 +236,7 @@ mod tests {
             .join(name);
         let _ = fs::remove_dir_all(&directory);
         fs::create_dir_all(&directory).expect("directory");
-        let path = directory.join("nocturne.db");
+        let path = directory.join("lume.db");
         let connection = Connection::open(&path).expect("open");
         connection
             .execute_batch(

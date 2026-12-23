@@ -33,7 +33,7 @@ pub fn run<T>(conn: &Connection, operation: impl FnOnce(&Connection) -> Result<T
         }
     } else {
         let name = format!(
-            "noct_savepoint_{}",
+            "lume_savepoint_{}",
             SAVEPOINTS.fetch_add(1, Ordering::Relaxed)
         );
         conn.execute_batch(&format!("SAVEPOINT {name}"))?;

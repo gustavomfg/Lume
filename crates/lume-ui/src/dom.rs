@@ -112,10 +112,10 @@ extern "C" {
 }
 
 /// The key under which the glass choice is remembered for this viewer.
-const GLASS_KEY: &str = "noct.glass";
+const GLASS_KEY: &str = "lume.glass";
 
 /// The key under which the last project chosen is remembered for this viewer.
-const PROJECT_KEY: &str = "noct.project";
+const PROJECT_KEY: &str = "lume.project";
 
 /// The box of the element with an id on the screen: left, top, bottom and width, in CSS pixels.
 pub fn box_of(id: &str) -> Option<(f64, f64, f64, f64)> {
@@ -199,7 +199,7 @@ pub fn set_glass(on: bool) {
 }
 
 /// The key under which the "bordas sem camadas" test is remembered for this viewer.
-const LAYERS_KEY: &str = "noct.layers";
+const LAYERS_KEY: &str = "lume.layers";
 
 /// Whether this viewer turned on the "bordas sem camadas" test. Off unless stored as on.
 pub fn stored_flat_layers() -> bool {

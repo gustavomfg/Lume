@@ -1,4 +1,4 @@
-//! Database recovery: lists the copies that can replace a damaged `nocturne.db`, checks them
+//! Database recovery: lists the copies that can replace a damaged `lume.db`, checks them
 //! and restores one. The damaged files move to a quarantine directory before the copy is
 //! installed, so a restore never destroys them. Port of `electron/database/recovery.ts`.
 //!
@@ -22,7 +22,7 @@ use crate::{Error, Result, clock, schema};
 
 const QUARANTINE_PREFIX: &str = "database-corrupt-";
 /// Prefix of the verified copy written before it is installed.
-const STAGING_PREFIX: &str = "nocturne.db.recovery-";
+const STAGING_PREFIX: &str = "lume.db.recovery-";
 const SUPPORTED_SCHEMA: u32 = DATABASE_SCHEMA_VERSION as u32;
 const RECOVERY_FAILED: &str = "A recuperação do banco falhou; o arquivo original foi preservado";
 /// Texts that mark a damaged file when the error carries no SQLite code.
@@ -123,7 +123,7 @@ pub fn list_recovery_candidates(data_directory: &Path) -> Vec<RecoveryCandidate>
     found.into_iter().map(|(_, candidate)| candidate).collect()
 }
 
-/// Replaces `nocturne.db` with `source`, once the copy passes the integrity check. The damaged
+/// Replaces `lume.db` with `source`, once the copy passes the integrity check. The damaged
 /// database and its `-wal` and `-shm` files move first to a new quarantine directory, which is
 /// returned. A failed restore moves them back. The database must be closed.
 pub fn restore_database_file(data_directory: &Path, source: &Path) -> Result<PathBuf> {
@@ -204,7 +204,7 @@ fn install(
     Ok(())
 }
 
-/// Moves `nocturne.db` and its sidecars into the quarantine. A file that does not exist is
+/// Moves `lume.db` and its sidecars into the quarantine. A file that does not exist is
 /// skipped.
 fn move_damaged_files(
     database_path: &Path,

@@ -186,7 +186,7 @@ budget, or clearly observable reduction in work.
 
 ## UI, accessibility, and design system
 
-Respect the existing Nocturne design language (`DESIGN.md`,
+Respect the existing Lume design language (`DESIGN.md`,
 `docs/New_Design/`) and the tokens of `crates/lume-ui/shell.css`.
 
 Preserve:
@@ -274,7 +274,7 @@ npm run check:ui
 
 CI runs the same steps in `.github/workflows/rust-shell-validation.yml`.
 
-# Nocturne Philosophy
+## Engineering philosophy
 
 When faced with multiple valid implementations, prefer the solution that:
 

@@ -149,7 +149,7 @@ fn opening_with_options_reconciles_like_the_default_open() {
 #[test]
 fn opening_with_options_refuses_a_newer_schema_and_keeps_the_file() {
     let directory = scratch("store-open-with-newer-schema");
-    let path = directory.join("nocturne.db");
+    let path = directory.join("lume.db");
     {
         let connection = rusqlite::Connection::open(&path).expect("create the file");
         connection

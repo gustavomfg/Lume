@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "NOCT",
+  "productName": "Lume",
   "version": "0.1.0",
-  "identifier": "com.nocturne.codex",
+  "identifier": "io.github.gustavomfg.lume",
   "build": {
     "frontendDist": "../lume-ui/dist",
     "devUrl": "http://localhost:1420",

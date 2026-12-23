@@ -7,7 +7,7 @@ node_modules
 dist
 out
 /output/
-.nocturne
+.lume
 *.AppImage
 *.deb
 *.tar.gz

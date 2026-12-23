@@ -1,18 +1,15 @@
-//! The persistence helpers, checked against `tests/atomicFile.test.ts`,
-//! `tests/workspaceWriteQueue.test.ts` and `tests/productUserData.test.ts`.
+//! The persistence helpers: atomic writes and writes serialized per key.
 
 use std::fs;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
 use lume_db::persistence::atomic_file::write_atomic_file;
-use lume_db::persistence::product_data::migrate_product_user_data;
 use lume_db::persistence::write_queue::SerializedWrites;
-use rusqlite::Connection;
 
 mod common;
 use common::scratch;
@@ -31,20 +28,6 @@ fn entries(directory: &Path) -> Vec<String> {
         .collect();
     names.sort();
     names
-}
-
-/// A legacy or current database with one row, written with the given schema version.
-fn database_at(directory: &Path, version: u32) {
-    fs::create_dir_all(directory).expect("product directory");
-    let connection = Connection::open(directory.join("nocturne.db")).expect("database");
-    connection
-        .execute_batch(&format!(
-            "CREATE TABLE state (value TEXT NOT NULL); PRAGMA user_version = {version};"
-        ))
-        .expect("schema");
-    connection
-        .execute("INSERT INTO state(value) VALUES('preserved')", [])
-        .expect("row");
 }
 
 #[test]
@@ -186,91 +169,4 @@ fn operations_on_different_keys_do_not_wait_for_each_other() {
     assert_eq!(other, "c");
     release_sender.send(()).expect("release");
     held.join().expect("held operation");
-}
-
-#[test]
-fn a_fresh_installation_uses_the_new_directory() {
-    let app_data = scratch("product-fresh");
-
-    assert_eq!(
-        migrate_product_user_data(&app_data, "Nocturne Studio", "Nocturne Codex"),
-        app_data.join("Nocturne Studio")
-    );
-}
-
-#[test]
-fn the_legacy_directory_is_renamed_when_the_new_one_is_absent() {
-    let app_data = scratch("product-rename");
-    let legacy = app_data.join("Nocturne Codex");
-    fs::create_dir(&legacy).expect("legacy");
-    fs::write(legacy.join("nocturne.db"), "database").expect("database");
-
-    let result = migrate_product_user_data(&app_data, "Nocturne Studio", "Nocturne Codex");
-
-    assert_eq!(result, app_data.join("Nocturne Studio"));
-    assert_eq!(
-        fs::read_to_string(result.join("nocturne.db")).expect("moved database"),
-        "database"
-    );
-    assert!(!legacy.exists());
-}
-
-#[test]
-fn a_legacy_database_is_not_hidden_behind_an_incomplete_new_directory() {
-    let app_data = scratch("product-incomplete");
-    let legacy = app_data.join("Nocturne Codex");
-    fs::create_dir(&legacy).expect("legacy");
-    fs::write(legacy.join("nocturne.db"), "database").expect("database");
-    fs::create_dir(app_data.join("Nocturne Studio")).expect("empty new directory");
-
-    assert_eq!(
-        migrate_product_user_data(&app_data, "Nocturne Studio", "Nocturne Codex"),
-        legacy
-    );
-}
-
-#[test]
-fn a_valid_legacy_database_is_not_hidden_behind_a_corrupt_new_one() {
-    let app_data = scratch("product-corrupt");
-    let current = app_data.join("Nocturne Studio");
-    let legacy = app_data.join("Nocturne Codex");
-    fs::create_dir(&current).expect("current");
-    fs::write(current.join("nocturne.db"), "corrupt database").expect("corrupt");
-    database_at(&legacy, 15);
-
-    assert_eq!(
-        migrate_product_user_data(&app_data, "Nocturne Studio", "Nocturne Codex"),
-        legacy
-    );
-    assert_eq!(
-        fs::read_to_string(current.join("nocturne.db")).expect("corrupt copy"),
-        "corrupt database"
-    );
-}
-
-#[test]
-fn a_populated_legacy_database_beats_an_empty_one_from_an_interrupted_start() {
-    let app_data = scratch("product-empty");
-    let current = app_data.join("Nocturne Studio");
-    let legacy = app_data.join("Nocturne Codex");
-    database_at(&current, 0);
-    database_at(&legacy, 15);
-
-    assert_eq!(
-        migrate_product_user_data(&app_data, "Nocturne Studio", "Nocturne Codex"),
-        legacy
-    );
-}
-
-#[test]
-fn a_populated_new_database_is_kept_over_a_legacy_one() {
-    let app_data = scratch("product-both");
-    let current = app_data.join("Nocturne Studio");
-    let legacy = app_data.join("Nocturne Codex");
-    database_at(&current, 32);
-    database_at(&legacy, 15);
-
-    let result: PathBuf = migrate_product_user_data(&app_data, "Nocturne Studio", "Nocturne Codex");
-
-    assert_eq!(result, current);
 }

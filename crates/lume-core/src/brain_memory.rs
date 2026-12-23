@@ -228,7 +228,7 @@ static MEMORY_BLOCK: LazyLock<Regex> = LazyLock::new(|| {
     let space = JS_WHITESPACE_CLASS;
     Regex::new(&format!(
         "{}[{space}]*\n([\\s\\S]*?)```",
-        ascii_insensitive("```nocturne-memories")
+        ascii_insensitive("```lume-memories")
     ))
     .expect("the memory block pattern is valid")
 });

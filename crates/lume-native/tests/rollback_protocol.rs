@@ -239,7 +239,7 @@ fn an_observed_file_is_displaced_and_the_staged_file_takes_its_place() {
         .stage("AUTHORIZED", "420")
         .expect("STAGE writes the bytes");
     let displaced = fixture
-        .displace(".nocturne-rollback-test.after")
+        .displace(".lume-rollback-test.after")
         .expect("DISPLACE moves the observed file aside");
     assert_eq!(fields(&displaced)[0], "DISPLACED");
     assert_eq!(
@@ -255,7 +255,7 @@ fn an_observed_file_is_displaced_and_the_staged_file_takes_its_place() {
     let retained = fixture
         .workspace
         .join("parent")
-        .join(".nocturne-rollback-test.after");
+        .join(".lume-rollback-test.after");
     assert_eq!(
         fs::read(retained).expect("the observed file is kept"),
         b"AFTER"
@@ -274,7 +274,7 @@ fn a_destination_that_changes_after_it_was_observed_is_refused() {
         .stage("AUTHORIZED", "420")
         .expect("STAGE writes the bytes");
     assert_eq!(
-        code(fixture.displace(".nocturne-rollback-test.after")),
+        code(fixture.displace(".lume-rollback-test.after")),
         "CONFLICT"
     );
     assert_eq!(
@@ -302,8 +302,8 @@ fn names_outside_the_workspace_and_protected_names_are_refused() {
         "../outside.txt",
         "/absolute.txt",
         ".git/config",
-        ".nocturne/state",
-        "parent/.nocturne-rollback-x",
+        ".lume/state",
+        "parent/.lume-rollback-x",
         "parent/./x",
         "parent/",
         "parent//x",
@@ -461,11 +461,7 @@ fn a_command_before_init_is_revoked_and_an_unknown_one_is_refused_after_it() {
 #[test]
 fn case_aliases_of_protected_names_are_refused_on_apfs() {
     let mut fixture = Fixture::initialized("aliases");
-    for relative in [
-        ".GIT/config",
-        ".NocTurne/state",
-        "parent/.NOCTURNE-ROLLBACK-x",
-    ] {
+    for relative in [".GIT/config", ".LuMe/state", "parent/.LUME-ROLLBACK-x"] {
         assert_eq!(
             code(fixture.open(relative)),
             "CONFLICT",

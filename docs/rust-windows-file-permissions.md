@@ -19,9 +19,9 @@ inherited ACL). The TypeScript application is the same: its `chmod` calls (`elec
 
 | File (default folder) | Content | Sensitivity | Written by |
 | --- | --- | --- | --- |
-| `nocturne.db`, `-wal`, `-shm` | Plaintext SQLite: conversations, workspace paths, memories, suggestions | High | `lume-db/src/runtime.rs` |
-| `nocturne.db.backup-<ms>.db`, `nocturne-before-restore-<ts>.db` | Copies of the database | High | `lume-db/src/runtime.rs` |
-| `nocturne.log`, `nocturne.log.1` | JSON lines, redacted before they are queued (`lume-db/src/file_log.rs`) | Medium: activity metadata | `lume-db/src/file_log.rs` |
+| `lume.db`, `-wal`, `-shm` | Plaintext SQLite: conversations, workspace paths, memories, suggestions | High | `lume-db/src/runtime.rs` |
+| `lume.db.backup-<ms>.db`, `lume-before-restore-<ts>.db` | Copies of the database | High | `lume-db/src/runtime.rs` |
+| `lume.log`, `lume.log.1` | JSON lines, redacted before they are queued (`lume-db/src/file_log.rs`) | Medium: activity metadata | `lume-db/src/file_log.rs` |
 | `provider-credentials.json` (TypeScript vault, in use today) | Base64 of the ciphertext of each credential, from Electron `safeStorage` | Low alone | `electron/security/ProviderCredentialVault.ts` |
 | `provider-credentials.enc` (Rust vault, not yet opened by the shell) | XChaCha20-Poly1305 envelope of the credential document | Low alone | `crates/lume-secrets/src/document.rs` |
 | `provider-credential-index.json` (Rust vault) | Opaque UUIDs of the references, nothing else (`crates/lume-secrets/src/index.rs`) | Low | `crates/lume-secrets/src/index.rs` |
@@ -43,7 +43,7 @@ be read as valid, but the references can be lost or rolled back.
 folder is inside the user's profile, whose ACL normally excludes other standard users. That was not verified on a
 Windows machine here.
 
-**`NOCT_DATA_DIR` outside the profile.** This is the case that changes the picture. `resolve_data_directory`
+**`LUME_DATA_DIR` outside the profile.** This is the case that changes the picture. `resolve_data_directory`
 (`crates/lume-app/src/bootstrap.rs`) accepts any absolute path and checks neither its location nor its ACL, and a
 release build honours the variable too. A data folder in a shared location (for example `C:\Users\Public`), on a
 network share, or in a cloud-synced folder (OneDrive, Dropbox) exposes the plaintext database and its backups to other
@@ -54,7 +54,7 @@ The residual exposure of the default folder is low. The exposure of a custom fol
 ## What is implemented
 
 - **The warning, on Windows only.** When the data folder is outside the user's profile (the folder named by
-  `USERPROFILE`), `bootstrap::open` writes one warning to `nocturne.log`: category `bootstrap.data-directory`, level
+  `USERPROFILE`), `bootstrap::open` writes one warning to `lume.log`: category `bootstrap.data-directory`, level
   `warn`, and a fixed message in English that names no path. The shell still opens the folder; the check informs, it
   does not refuse. The profile is not checked on the other systems, where the POSIX modes apply.
 - **The tests** (`crates/lume-app/tests/bootstrap.rs`): a folder outside the profile is warned and still opens; a folder
@@ -74,7 +74,7 @@ The residual exposure of the default folder is low. The exposure of a custom fol
    already in `Cargo.lock` as a transitive dependency, in two versions. Using it directly adds a direct dependency,
    which needs the owner's approval first. `icacls` run as a child process was rejected: its output depends on the
    locale, and it spawns a process to change a security descriptor.
-3. **`NOCT_DATA_DIR` policy.** The warning when the folder is not under the user's profile is implemented (see above).
+3. **`LUME_DATA_DIR` policy.** The warning when the folder is not under the user's profile is implemented (see above).
    Refusing such a folder, or refusing one whose ACL grants access beyond the owner, SYSTEM and Administrators, is not
    proposed now.
 4. **Tests.** A test that runs only on Windows, in the existing `shell` matrix: after `bootstrap::open`, the folder's
@@ -86,7 +86,7 @@ The residual exposure of the default folder is low. The exposure of a custom fol
 
 Decided by the owner:
 
-- `NOCT_DATA_DIR` outside the profile: warn, and do not refuse. Implemented.
+- `LUME_DATA_DIR` outside the profile: warn, and do not refuse. Implemented.
 - `windows-sys` as a direct dependency: not approved now. It is decided with the owner present, in the integration of
   the Rust vault.
 - The ACL itself is not applied by this slice.

@@ -87,7 +87,7 @@ responde; uma segunda recebe `chat-busy`.
 - Tempo: conexão, leitura e total com limites. Um fluxo parado por 90 segundos é interrompido, e uma chamada inteira tem até
   5 minutos, para modelos lentos. Uma chamada que falha antes de chegar qualquer texto (tempo esgotado, fluxo cortado, conexão
   perdida, provedor indisponível) é repetida uma vez, automaticamente. Depois que o texto começa a chegar, nada é repetido.
-- Resposta incompleta: tempo esgotado, fluxo cortado ou um bloco `noct-change` que não fechou. O cartão do agente diz "Resposta
+- Resposta incompleta: tempo esgotado, fluxo cortado ou um bloco `lume-change` que não fechou. O cartão do agente diz "Resposta
   incompleta. O provedor demorou ou cortou." e oferece **Tentar de novo**, que pergunta de novo só àquele agente. Uma resposta
   incompleta não cria alteração nem achado, nem dos blocos completos que vieram antes do corte.
 - Versões: todo agente recebe, nas regras fixas do shell, que o conhecimento do modelo pode estar desatualizado e que uma versão

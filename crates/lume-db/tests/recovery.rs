@@ -68,14 +68,14 @@ fn recovery_artifacts_are_found_by_their_names() {
     let root = scratch("recovery-artifacts");
     assert!(!has_recovery_artifacts(&root));
 
-    fs::write(root.join("nocturne.db.backup-kept"), "not an artifact").expect("file");
+    fs::write(root.join("lume.db.backup-kept"), "not an artifact").expect("file");
     assert!(!has_recovery_artifacts(&root));
 
     fs::create_dir(root.join("database-corrupt-interrupted")).expect("quarantine");
     assert!(has_recovery_artifacts(&root));
     fs::remove_dir(root.join("database-corrupt-interrupted")).expect("remove quarantine");
 
-    fs::write(root.join("nocturne.db.recovery-123"), "partial copy").expect("staged copy");
+    fs::write(root.join("lume.db.recovery-123"), "partial copy").expect("staged copy");
     assert!(has_recovery_artifacts(&root));
 }
 
@@ -91,7 +91,7 @@ fn access_failures_are_not_corruption() {
 #[test]
 fn a_file_that_is_not_a_database_is_recoverable_corruption() {
     let root = scratch("recovery-not-database");
-    let damaged = root.join("nocturne.db");
+    let damaged = root.join("lume.db");
     fs::write(&damaged, "file is not a database, really").expect("damaged file");
 
     let error = inspect_database_file(&damaged).expect_err("damaged file");
@@ -102,7 +102,7 @@ fn a_file_that_is_not_a_database_is_recoverable_corruption() {
 #[test]
 fn a_truncated_database_is_reported_as_corruption() {
     let root = scratch("recovery-truncated");
-    let path = root.join("nocturne.db");
+    let path = root.join("lume.db");
     database_at(&path, "preserved", 1);
     let file = File::options()
         .write(true)
@@ -119,7 +119,7 @@ fn a_truncated_database_is_reported_as_corruption() {
 #[test]
 fn an_intact_copy_reports_its_schema_version() {
     let root = scratch("recovery-inspect");
-    let path = root.join("nocturne.db");
+    let path = root.join("lume.db");
     database_at(&path, "value", 7);
 
     assert_eq!(inspect_database_file(&path).expect("intact copy"), 7);
@@ -130,12 +130,12 @@ fn only_intact_supported_copies_are_offered_newest_first() {
     let root = scratch("recovery-candidates");
     let backups = root.join("backups");
     fs::create_dir(&backups).expect("backups directory");
-    let older = root.join("nocturne.db.backup-1");
-    let interrupted = root.join("nocturne.db.recovery-interrupted");
-    let newer = backups.join("nocturne-before-restore-2.db");
-    let invalid = backups.join("nocturne-before-restore-invalid.db");
-    let sidecar = root.join("nocturne.db.backup-1-wal");
-    let future = root.join("nocturne.db.backup-future");
+    let older = root.join("lume.db.backup-1");
+    let interrupted = root.join("lume.db.recovery-interrupted");
+    let newer = backups.join("lume-before-restore-2.db");
+    let invalid = backups.join("lume-before-restore-invalid.db");
+    let sidecar = root.join("lume.db.backup-1-wal");
+    let future = root.join("lume.db.backup-future");
     database_at(&older, "older", 1);
     database_at(&interrupted, "interrupted", 1);
     database_at(&newer, "newer", 1);
@@ -160,10 +160,10 @@ fn a_restore_installs_the_copy_and_quarantines_the_damaged_files() {
     let root = scratch("recovery-restore");
     let data = root.join("data");
     fs::create_dir(&data).expect("data directory");
-    let current = data.join("nocturne.db");
+    let current = data.join("lume.db");
     fs::write(&current, "banco corrompido").expect("damaged database");
-    fs::write(data.join("nocturne.db-wal"), "wal corrompido").expect("damaged wal");
-    let source = root.join("nocturne.db.backup-valid");
+    fs::write(data.join("lume.db-wal"), "wal corrompido").expect("damaged wal");
+    let source = root.join("lume.db.backup-valid");
     database_at(&source, "restored", 1);
 
     let quarantine = restore_database_file(&data, &source).expect("restore");
@@ -171,14 +171,14 @@ fn a_restore_installs_the_copy_and_quarantines_the_damaged_files() {
     assert_eq!(inspect_database_file(&current).expect("restored copy"), 1);
     assert_eq!(stored_value(&current), "restored");
     assert_eq!(
-        fs::read_to_string(quarantine.join("nocturne.db")).expect("quarantined database"),
+        fs::read_to_string(quarantine.join("lume.db")).expect("quarantined database"),
         "banco corrompido"
     );
     assert_eq!(
-        fs::read_to_string(quarantine.join("nocturne.db-wal")).expect("quarantined wal"),
+        fs::read_to_string(quarantine.join("lume.db-wal")).expect("quarantined wal"),
         "wal corrompido"
     );
-    assert!(!data.join("nocturne.db-wal").exists());
+    assert!(!data.join("lume.db-wal").exists());
     assert!(
         quarantine
             .file_name()
@@ -193,9 +193,9 @@ fn a_restore_installs_the_copy_and_quarantines_the_damaged_files() {
 #[test]
 fn a_refused_copy_puts_the_original_files_back() {
     let root = scratch("recovery-rollback");
-    let current = root.join("nocturne.db");
+    let current = root.join("lume.db");
     fs::write(&current, "estado original").expect("original database");
-    fs::write(root.join("nocturne.db-wal"), "wal original").expect("original wal");
+    fs::write(root.join("lume.db-wal"), "wal original").expect("original wal");
     let invalid = root.join("invalid-backup.db");
     fs::write(&invalid, "cópia inválida").expect("invalid copy");
 
@@ -207,18 +207,18 @@ fn a_refused_copy_puts_the_original_files_back() {
         "estado original"
     );
     assert_eq!(
-        fs::read_to_string(root.join("nocturne.db-wal")).expect("original wal"),
+        fs::read_to_string(root.join("lume.db-wal")).expect("original wal"),
         "wal original"
     );
     assert!(names_starting_with(&root, "database-corrupt-").is_empty());
-    assert!(names_starting_with(&root, "nocturne.db.recovery-").is_empty());
+    assert!(names_starting_with(&root, "lume.db.recovery-").is_empty());
     assert!(invalid.exists());
 }
 
 #[test]
 fn a_missing_copy_leaves_the_database_untouched() {
     let root = scratch("recovery-missing");
-    let current = root.join("nocturne.db");
+    let current = root.join("lume.db");
     fs::write(&current, "estado original").expect("original database");
 
     let error = restore_database_file(&root, &root.join("nao-existe.db")).expect_err("missing");

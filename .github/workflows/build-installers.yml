@@ -102,7 +102,7 @@ jobs:
           cargo tauri build "${args[@]}"
 
       - name: Make the portable Linux package
-        # The release binary as `noct`, with the icon, an example desktop entry and a LEIA-ME. Nothing is signed.
+        # The release binary as `lume`, with the icon, an example desktop entry and a LEIA-ME. Nothing is signed.
         if: runner.os == 'Linux'
         shell: bash
         run: |
