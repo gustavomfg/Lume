@@ -1,7 +1,6 @@
 //! The consent of a project to send its context to a provider. The consent is one setting per project, under the
-//! `maintenance.` prefix, so the settings reads of the shell and of the Electron app hide it. Revoking writes an empty
-//! value, as the key reference does. A project that is not saved cannot consent, and the store lock is held only while
-//! the setting is read or written.
+//! `maintenance.` prefix, so the settings reads hide it. Revoking writes an empty value, as the key reference does. A
+//! project that is not saved cannot consent, and the store lock is held only while the setting is read or written.
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;

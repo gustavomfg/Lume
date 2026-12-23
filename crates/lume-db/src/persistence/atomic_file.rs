@@ -1,5 +1,4 @@
-//! Replaces a regular file without exposing a partly written payload. Port of
-//! `electron/persistence/AtomicFile.ts`.
+//! Replaces a regular file without exposing a partly written payload.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};

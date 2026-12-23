@@ -1,5 +1,4 @@
-//! Model descriptors and workspace bindings, checked against `shared/ai`. The expected
-//! texts were produced by the TypeScript Zod schemas followed by `JSON.stringify`.
+//! Model descriptors and workspace bindings.
 
 use lume_core::ai::ProviderSource;
 use lume_core::ai::bindings::WorkspaceModelBindings;

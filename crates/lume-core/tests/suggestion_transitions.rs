@@ -1,5 +1,4 @@
-//! The lifecycle of a suggestion, checked against the table of `SuggestionRepository.setStatus` in
-//! `electron/database/SuggestionRepository.ts`, one row per current status.
+//! The lifecycle of a suggestion.
 
 use SuggestionStatus::{Accepted, Deferred, InAnalysis, Invalid, New, Rejected, Resolved};
 use lume_core::suggestions::{SuggestionStatus, allowed_suggestion_transition};
@@ -19,7 +18,7 @@ fn expected(from: SuggestionStatus) -> &'static [SuggestionStatus] {
 }
 
 #[test]
-fn every_pair_of_statuses_follows_the_typescript_table() {
+fn every_pair_of_statuses_follows_the_table() {
     for from in ALL {
         for to in ALL {
             assert_eq!(

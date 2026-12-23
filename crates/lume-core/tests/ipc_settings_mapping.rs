@@ -1,5 +1,4 @@
-//! The mapping between the saved settings and the `settings` contract, checked against the behavior of
-//! `electron/ipc/registerSettingsIpc.ts` and `electron/database/SettingsRepository.ts`.
+//! The mapping between the saved settings and the `settings` contract.
 
 use std::collections::BTreeMap;
 
@@ -65,7 +64,7 @@ fn values_that_are_not_allowed_read_as_their_fallbacks() {
 }
 
 #[test]
-fn an_update_is_written_as_the_strings_the_typescript_application_stores() {
+fn an_update_is_written_as_the_strings_the_store_keeps() {
     let update = SettingsUpdate {
         approval_policy: Some(ApprovalPolicy::OnRequest),
         diagnostic_mode: Some(false),

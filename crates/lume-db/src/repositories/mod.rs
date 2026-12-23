@@ -1,4 +1,4 @@
-//! Repositories over the Lume schema. Port of `electron/database/*Repository.ts`.
+//! Repositories over the Lume schema.
 //!
 //! Each repository borrows the connection owned by [`crate::Database`]. Writes that
 //! touch more than one row run through [`crate::transaction::run`].

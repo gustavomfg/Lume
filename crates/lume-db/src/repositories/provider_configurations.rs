@@ -1,4 +1,4 @@
-//! Provider configurations. Port of `electron/database/ProviderConfigurationRepository.ts`.
+//! Provider configurations.
 //!
 //! A configuration never holds secret material. Its credential is a reference into the
 //! operating system store, managed by `lume-secrets`; this repository only stores and
@@ -36,8 +36,7 @@ const UPDATE_SETTING_CREDENTIAL: &str = "UPDATE provider_configs SET \
     requires_authentication=?6, timeout_ms=?7, credential_ref=?8, updated_at=?9 \
     WHERE id=?10";
 
-/// What an update does with the credential reference. The TypeScript `update` changes it
-/// only when the optional argument is passed, so both outcomes are explicit here.
+/// What an update does with the credential reference. Both outcomes are explicit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CredentialChange<'a> {
     Keep,
@@ -179,8 +178,8 @@ impl<'a> ProviderConfigurations<'a> {
         self.get(&id)?.ok_or_else(not_found)
     }
 
-    /// The reference held by a configuration. An unknown identifier is an error, as in the
-    /// TypeScript repository; a configuration without a credential yields `None`.
+    /// The reference held by a configuration. An unknown identifier is an error; a configuration without a credential
+    /// yields `None`.
     pub fn credential_reference(&self, id: &str) -> Result<Option<String>> {
         let id = identifier(id)?;
         let row = self

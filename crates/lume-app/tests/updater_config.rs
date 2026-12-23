@@ -20,8 +20,9 @@ const CONFIG: &str = include_str!("../tauri.conf.json");
 /// docs/shell-updater.md.
 const UPDATER_PUBKEY: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQwNTAzQjYyNEQ4N0Q2NDYKUldSRzFvZE5ZanRRUU54c3A1UHRkUG1yNE5nL3Q5cm9IMHJONjBIVVRZRGZDNVZXMVNaRFJxQncK";
 
-/// The one endpoint: the manifest of the `updater-feed` channel, a pre-release that the release workflow updates. It is
-/// not the release marked "latest", which the Electron application reads, and no shell release is ever marked latest.
+/// The one endpoint: the manifest of the `updater-feed` channel, a pre-release that the release workflow updates. It
+/// is not the release marked "latest", which the last installed 1.0 builds still read, and no shell release is ever
+/// marked latest.
 const RELEASE_ENDPOINT: &str =
     "https://github.com/gustavomfg/Lume/releases/download/updater-feed/latest.json";
 
@@ -52,7 +53,8 @@ fn the_committed_public_key_file_is_the_configured_key() {
 }
 
 /// The endpoint is the `updater-feed` channel and nothing else: HTTPS, under this repository's download path, and
-/// never the "latest" release, which the Electron application reads and which a shell release must not take.
+/// never the "latest" release, which the last installed 1.0 builds still read and which a shell release must not
+/// take.
 #[test]
 fn the_updater_reads_one_https_endpoint_of_the_updater_feed_channel() {
     let config = config();

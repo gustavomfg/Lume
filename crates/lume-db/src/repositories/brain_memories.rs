@@ -1,4 +1,4 @@
-//! Brain memories and their audit history. Port of `electron/database/BrainMemoryRepository.ts`.
+//! Brain memories and their audit history.
 //!
 //! A memory belongs to a workspace, or to one conversation of that workspace. Its status moves
 //! along a fixed lifecycle, and every change is kept in the history. Retrieval reads only active
@@ -446,7 +446,7 @@ impl<'a> BrainMemories<'a> {
         scope: BrainMemoryScope,
         conversation: Option<&str>,
     ) -> Result<()> {
-        // The TypeScript check is a truthiness test, so an empty identifier counts as none.
+        // An empty identifier counts as none.
         let conversation = conversation.filter(|id| !id.is_empty());
         match scope {
             BrainMemoryScope::Workspace if conversation.is_some() => {

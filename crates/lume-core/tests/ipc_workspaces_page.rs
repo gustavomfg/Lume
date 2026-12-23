@@ -233,7 +233,7 @@ fn a_page_with_more_serializes_its_cursor_in_camel_case() {
 fn a_reply_must_carry_next_cursor_even_when_it_is_null() {
     assert!(
         serde_json::from_value::<WorkspacePage>(json!({ "items": [], "hasMore": false })).is_err(),
-        "a reply without nextCursor is refused, as the TypeScript type refuses it"
+        "a reply without nextCursor is refused"
     );
     assert!(
         serde_json::from_value::<WorkspacePage>(

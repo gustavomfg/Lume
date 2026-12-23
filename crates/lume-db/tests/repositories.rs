@@ -1,5 +1,4 @@
-//! Behaviour of the repositories, checked against the rules of the TypeScript
-//! repositories they port (`electron/database/*Repository.ts`).
+//! Behaviour of the repositories.
 
 use std::collections::BTreeMap;
 use std::thread;

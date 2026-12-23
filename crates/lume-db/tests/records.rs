@@ -1,6 +1,4 @@
-//! Behaviour of the artifact, approval and workspace-memory repositories, checked
-//! against `ArtifactRepository.ts`, `ApprovalRepository.ts` and
-//! `WorkspaceMemoryRepository.ts`.
+//! Behaviour of the artifact, approval and workspace-memory repositories.
 
 use std::thread;
 use std::time::Duration;

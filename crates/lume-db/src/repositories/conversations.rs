@@ -1,4 +1,4 @@
-//! Conversations and their messages. Port of `ConversationRepository.ts`.
+//! Conversations and their messages.
 
 use lume_core::json::serialize_within_limit;
 use lume_core::limits::persistence::METADATA_CHARACTERS;
@@ -243,7 +243,7 @@ pub fn insert_message(
     content: &str,
     metadata: Option<&Value>,
 ) -> Result<MessageRow> {
-    // A missing or null value is stored as NULL, as the TypeScript repository does.
+    // A missing or null value is stored as NULL.
     let metadata = match metadata.filter(|value| !value.is_null()) {
         Some(value) => Some(
             serialize_within_limit(value, METADATA_LIMIT)
@@ -322,8 +322,8 @@ fn to_i64(value: usize) -> i64 {
     i64::try_from(value).unwrap_or(i64::MAX)
 }
 
-/// Port of `renameFromPrompt`: collapse whitespace runs, trim, keep the first 52 UTF-16
-/// code units, and fall back to the default title when nothing is left.
+/// Collapse whitespace runs, trim, keep the first 52 UTF-16 code units, and fall back to the default title when
+/// nothing is left.
 fn title_from_prompt(prompt: &str) -> String {
     let collapsed = collapse_js_whitespace(prompt);
     let title = utf16_prefix(collapsed.trim_matches(' '), TITLE_UTF16_UNITS);

@@ -76,8 +76,8 @@ pub const PROFILE_WARNING_EVENT: &str = "bootstrap.data-directory";
 /// other diagnostics. It names no path, because the log is shared when it is sent for support.
 pub const OUTSIDE_PROFILE_MESSAGE: &str = "The data directory is outside the user profile. Its files are protected only by the permissions of that folder.";
 
-/// Opens the store and the file log in `directory`, creating the directory when it does not exist. The
-/// diagnostic gate starts with the saved `diagnosticMode`, as the TypeScript logger does at startup.
+/// Opens the store and the file log in `directory`, creating the directory when it does not exist. The diagnostic gate
+/// starts with the saved `diagnosticMode`.
 ///
 /// On Windows the directory is checked against the user's profile folder, and a warning is written when it is
 /// outside it. The shell still opens the directory: the check informs, it does not refuse.

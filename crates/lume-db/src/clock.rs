@@ -1,5 +1,4 @@
-//! UTC timestamps written in the format the TypeScript application uses
-//! (`Date.prototype.toISOString`): millisecond precision and a `Z` suffix.
+//! UTC timestamps in the ISO 8601 form, with millisecond precision and a `Z` suffix.
 
 use time::OffsetDateTime;
 use time::macros::format_description;

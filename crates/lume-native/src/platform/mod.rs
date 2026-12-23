@@ -1,5 +1,5 @@
-//! The system calls of the rollback worker, one module per supported system. Each module exports the same items, which
-//! `operation.rs` uses and nothing else. The names follow the C++ worker's helpers:
+//! The system calls of the rollback worker, one module per supported system. Each module exports the same items,
+//! which `operation.rs` uses and nothing else.
 //!
 //! - `Object`: an owned handle of an open file or directory, held for the life of an operation.
 //! - `acquire_root`, `walk`, `child`, `create_new`: open a root, a directory beneath it, an entry beneath a directory,
@@ -11,8 +11,8 @@
 //! - `stage`, `produced_mode`, `publish`, `displace`: the publication steps.
 //! - `refused`, `absence`, `check_stage_mode`: the refusals whose message or outcome differs between the systems.
 //!
-//! Each module also carries the system's own refusal messages, so that the protocol answers as the matching C++ backend
-//! does. The state machine in `operation.rs` is the same for all of them.
+//! Each module also carries the system's own refusal messages. The state machine in `operation.rs` is the same for
+//! all of them.
 
 #[cfg(target_os = "linux")]
 mod linux;

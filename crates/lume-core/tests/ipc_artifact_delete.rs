@@ -1,4 +1,4 @@
-//! The request of `artifacts_delete`, checked against `artifacts.delete` in `electron/ipc/registerArtifactIpc.ts`.
+//! The request of `artifacts_delete`.
 
 use lume_core::ipc::artifacts::ArtifactDeleteRequest;
 use serde_json::json;

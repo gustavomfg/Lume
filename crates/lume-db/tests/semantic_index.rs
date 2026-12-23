@@ -1,6 +1,5 @@
-//! The semantic index, checked against `SemanticIndexRepository.ts`. The row gate compares the
-//! reads and the write scenario with the TypeScript repository; these tests cover the write rules,
-//! the embedding layout, the bounds of the queries and the evidence of a run.
+//! The semantic index. These tests cover the write rules, the embedding layout, the bounds of the queries and the
+//! evidence of a run.
 
 use lume_core::code_intelligence::{
     DiscoveryFileClassification, ProjectIndexFile, ProjectIndexFileState,
@@ -147,8 +146,8 @@ fn unit(
     }
 }
 
-/// A unit stored with an embedding in `space`. The caller chooses the status; the vector's length
-/// is not checked against `space` on write, as in the TypeScript repository.
+/// A unit stored with an embedding in `space`. The caller chooses the status; the vector's length is not checked
+/// against `space` on write.
 fn embedded(
     mut value: SemanticUnit,
     embedding: &[f64],

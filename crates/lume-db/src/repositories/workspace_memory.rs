@@ -1,4 +1,4 @@
-//! Free-form memory kept per workspace. Port of `WorkspaceMemoryRepository.ts`.
+//! Free-form memory kept per workspace.
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;

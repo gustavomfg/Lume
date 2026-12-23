@@ -1,4 +1,4 @@
-//! Immutable observations of workspace state. Port of `WorkspaceEvidenceRepository.ts`.
+//! Immutable observations of workspace state.
 //!
 //! An observation never claims that independent tools read one atomic snapshot. Its
 //! validity only moves from `unknown` to `stale`, and a manifest that cites a stale
@@ -137,8 +137,7 @@ impl<'a> WorkspaceEvidence<'a> {
             {
                 records.push(parse(&json)?);
             }
-            // The list grows while it is walked, as the TypeScript loop does, so parents
-            // of parents are followed too.
+            // The list grows while it is walked, so parents of parents are followed too.
             let mut index = 0;
             while index < records.len() {
                 let references = records[index].references.clone();
@@ -161,8 +160,7 @@ impl<'a> WorkspaceEvidence<'a> {
             .collect()
     }
 
-    /// Marks every observation of the workspace that is not stale yet. The first reason
-    /// is kept, as the TypeScript repository does.
+    /// Marks every observation of the workspace that is not stale yet. The first reason is kept.
     pub fn invalidate(&self, workspace: &str, reason: &str) -> Result<()> {
         self.conn.execute(
             "UPDATE workspace_evidence \

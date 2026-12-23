@@ -51,8 +51,8 @@ use crate::services;
 use crate::suggestion_analysis::{self, FindingsReport, FindingsStatus, SuggestionEvent};
 use crate::workspace_scope::default_blocked_roots;
 
-// The commands below are measured under the names the TypeScript runtime gives the same reads and writes
-// (`lume_db::observer::CATALOG`). A command with no such name is not measured; see docs/status.md.
+// The commands below are measured under the names of `lume_db::observer::CATALOG`. A command with no such name is not
+// measured; see docs/status.md.
 
 #[tauri::command]
 pub async fn settings_get(state: State<'_, Persistence>) -> Result<AppSettings, CommandError> {
@@ -114,8 +114,8 @@ pub async fn workspaces_list(
     .await
 }
 
-/// Creates a conversation in a saved project. The argument is the project path as a string, which is the contract
-/// the TypeScript shell uses. The store lock covers the scope check, the saved check and the write.
+/// Creates a conversation in a saved project. The argument is the project path as a string. The store lock covers the
+/// scope check, the saved check and the write.
 #[tauri::command]
 pub async fn conversations_create(
     state: State<'_, Persistence>,

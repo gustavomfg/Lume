@@ -1,10 +1,9 @@
 //! The project analysis of Revisar › Sugestões: the instructions sent to the model, and the reading of its reply into
 //! suggestions.
 //!
-//! The instructions are a port of `reviewInstructions` of the Electron product (`shared/suggestions.ts`), adapted to what
-//! the Rust shell does: the model reads only the files sent with the call and runs nothing. The reply is untrusted. It is
-//! read with [`extract_suggestions`], which refuses the whole snapshot when one item breaks the schema, and then each
-//! suggestion passes the tighter bounds of [`crate::limits::suggestion_analysis`]:
+//! The instructions say what the shell does: the model reads only the files sent with the call and runs nothing. The
+//! reply is untrusted. It is read with [`extract_suggestions`], which refuses the whole snapshot when one item breaks
+//! the schema, and then each suggestion passes the tighter bounds of [`crate::limits::suggestion_analysis`]:
 //!
 //! - a suggestion over a bound is discarded, never cut;
 //! - an affected file must be a project path that a change could be proposed for ([`check_relative_path`]: relative, no

@@ -1,10 +1,8 @@
 //! Operation observer of the persistence layer.
 //!
-//! The TypeScript runtime measures each database operation and hands it to one observer, and
-//! `electron/main.ts` turns a failed or slow operation into a warning. This module is the Rust
-//! mechanism for the same contract. No operation calls it yet: the call sites come with the phase
-//! that moves the repositories (phase 6). A measurement never changes the outcome of the operation:
-//! an observer or a sink that panics is contained, and the result is returned as it was.
+//! A measured database operation is handed to one observer, and a failed or slow one becomes a warning. A measurement
+//! never changes the outcome of the operation: an observer or a sink that panics is contained, and the result is
+//! returned as it was.
 
 use std::fmt::Debug;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -12,15 +10,13 @@ use std::time::{Duration, Instant};
 
 use crate::diagnostics::DiagnosticSink;
 
-/// An operation at or above this many milliseconds is reported as slow, as in `electron/main.ts`.
+/// An operation at or above this many milliseconds is reported as slow.
 pub const SLOW_OPERATION_MS: u64 = 50;
 
 /// The event that the warning policy names when it writes to the sink.
 pub const OPERATION_EVENT: &str = "persistence.operation";
 
-/// Every operation name the TypeScript runtime reports: the reads measured in `Database.ts`, the
-/// repository transactions, and the default transaction of `runInTransaction`. The integration
-/// test `tests/observer.rs` checks this list against `electron/database`.
+/// Every operation name a measurement may carry: the reads, the repository transactions, and the default transaction.
 pub const CATALOG: &[&str] = &[
     "artifacts.list",
     "artifacts.page",
@@ -78,7 +74,7 @@ pub const CATALOG: &[&str] = &[
     "workspaces.relocate",
 ];
 
-/// One measured operation, as the TypeScript observer receives it.
+/// One measured operation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OperationMetric {
     pub operation: &'static str,
@@ -92,9 +88,8 @@ pub trait OperationObserver: Send + Sync + Debug {
     fn observe(&self, metric: &OperationMetric);
 }
 
-/// The warning policy of `electron/main.ts`: a failed operation, or one that takes at least
-/// [`SLOW_OPERATION_MS`], is written to the sink. The others are not warned. The shell applies the same policy to
-/// its own operations, so the two warn alike.
+/// The warning policy: a failed operation, or one that takes at least [`SLOW_OPERATION_MS`], is written to the sink.
+/// The others are not warned. The shell applies the same policy to its own operations, so the two warn alike.
 pub fn warn_on_attention(metric: &OperationMetric, sink: &dyn DiagnosticSink) {
     if metric.failed || metric.duration_ms >= SLOW_OPERATION_MS {
         sink.warn(
@@ -107,7 +102,7 @@ pub fn warn_on_attention(metric: &OperationMetric, sink: &dyn DiagnosticSink) {
     }
 }
 
-/// Milliseconds rounded to the nearest, as `Math.round` in the TypeScript runtime.
+/// Milliseconds rounded to the nearest.
 pub(crate) fn milliseconds(elapsed: Duration) -> u64 {
     (elapsed.as_secs_f64() * 1000.0).round() as u64
 }
@@ -159,7 +154,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn milliseconds_round_to_the_nearest_like_the_typescript_runtime() {
+    fn milliseconds_round_to_the_nearest() {
         assert_eq!(milliseconds(Duration::from_micros(1_499)), 1);
         assert_eq!(milliseconds(Duration::from_micros(1_500)), 2);
         assert_eq!(milliseconds(Duration::ZERO), 0);

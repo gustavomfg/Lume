@@ -1,5 +1,4 @@
-//! Brain memories, checked against `BrainMemoryRepository.ts`. The row gate compares the same
-//! reads and the same error messages with the TypeScript repository.
+//! Brain memories.
 
 use lume_core::brain_memory::{
     BrainMemory, BrainMemoryCandidate, BrainMemoryHistoryAction, BrainMemoryKind, BrainMemoryScope,

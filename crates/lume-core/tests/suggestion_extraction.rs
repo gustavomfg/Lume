@@ -1,5 +1,4 @@
-//! The review snapshot of a reply, checked against `extractSuggestions` and `suggestionInputSchema` in
-//! `shared/suggestions.ts`, and the comparison text against `reviewComparisonMarkdown`.
+//! The review snapshot of a reply.
 
 use lume_core::suggestions::{
     ReviewComparison, ReviewComparisonItem, ReviewSeverityChange, SuggestionCategory,

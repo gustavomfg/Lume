@@ -1,6 +1,4 @@
-//! Startup reconciliation of interrupted operations, checked against
-//! `OperationRecoveryRepository.ts`. Fixtures are plain SQL: the execution, checkpoint
-//! and change repositories are not ported yet, so their rows are written here directly.
+//! Startup reconciliation of interrupted operations. Fixtures are plain SQL.
 
 use lume_db::Database;
 use lume_db::repositories::operation_recovery::{OperationRecovery, PendingDecision};

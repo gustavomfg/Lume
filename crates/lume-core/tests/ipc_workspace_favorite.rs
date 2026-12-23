@@ -1,6 +1,5 @@
 //! The request of `workspace_set_favorite`. Both fields are required, the path has from 1 to 4,000 characters, the
-//! flag is a boolean, and anything else is refused before the store is read. The TypeScript schema
-//! `workspaceFavoriteSchema` refuses the same inputs, so these cases are the ones that schema refuses.
+//! flag is a boolean, and anything else is refused before the store is read.
 
 use lume_core::ipc::workspaces::{PATH_CHARACTERS_MAX, WorkspaceFavoriteRequest};
 use serde_json::{Value, json};

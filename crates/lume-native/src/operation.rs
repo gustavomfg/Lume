@@ -1,5 +1,4 @@
 //! The protocol state machine of the rollback worker, the same on every system. The system calls are in `platform`.
-//! Port of the `Operation` class and of `main` in `native/rollback-boundary.cpp`.
 //!
 //! An operation is one capability: its root and recovery directories are bound at `INIT`, and every later command
 //! first checks that the bindings still resolve to the same identities. A failed command revokes the operation for
@@ -13,8 +12,7 @@ use crate::protocol::{Failure, MAX_BYTES, Outcome, hex, require, split_frame, un
 /// The largest frame the worker reads: two hex digits per byte of a file, and room for the fields.
 const FRAME_BUDGET: usize = MAX_BYTES * 2 + 16 * 1024;
 
-/// The messages that differ between the C++ backends in this state machine. Each system answers with its own wording,
-/// so the client reads the same text it would from the matching C++ worker.
+/// The messages that differ between the systems in this state machine. Each system answers with its own wording.
 #[cfg(not(windows))]
 mod messages {
     pub const STAGE_STATE: &str = "Invalid staging state";
@@ -318,7 +316,7 @@ impl Operation {
         self.moved = true;
         platform::flush_directory(parent)?;
 
-        // A missing retention entry is a failed reopen, as in the C++ worker.
+        // A missing retention entry is a failed reopen.
         let displaced =
             platform::child(parent, &self.displaced_name, true)?.ok_or_else(platform::refused)?;
         let displaced_id = platform::identity(&displaced)?;

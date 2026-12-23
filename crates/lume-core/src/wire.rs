@@ -1,6 +1,5 @@
-//! Wire helpers that reproduce what the TypeScript side does when it serializes and
-//! parses JSON: `JSON.stringify` number text, and Zod's `.optional()`, which accepts an
-//! absent key but rejects an explicit `null`.
+//! Helpers for the JSON of the contracts: number text in the form JavaScript writes it, and optional fields, which
+//! accept an absent key but refuse an explicit `null`.
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::value::RawValue;
@@ -72,8 +71,8 @@ pub mod js_number {
     }
 }
 
-/// Deserializes an optional field the way Zod's `.optional()` does: an absent key is
-/// `None` (through `#[serde(default)]`), and an explicit `null` is an error, not `None`.
+/// Deserializes an optional field: an absent key is `None` (through `#[serde(default)]`), and an explicit `null` is
+/// an error, not `None`.
 pub fn present<'de, T, D>(deserializer: D) -> Result<Option<T>, D::Error>
 where
     T: Deserialize<'de>,

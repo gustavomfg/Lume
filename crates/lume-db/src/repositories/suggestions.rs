@@ -1,4 +1,4 @@
-//! Review suggestions and their decision history. Port of `SuggestionRepository.ts`.
+//! Review suggestions and their decision history.
 //!
 //! A review reconciles its structured suggestions with the open ones of a conversation. A
 //! suggestion matches by identity, an open match keeps its record, and an open suggestion
@@ -28,7 +28,7 @@ use crate::{Error, Result, transaction};
 
 const NOT_FOUND: &str = "Sugestão não encontrada.";
 const INVALID_ROW: &str = "A sugestão persistida está inválida.";
-/// The longest result a status change keeps, in UTF-16 units, as the TypeScript repository cuts it.
+/// The longest result a status change keeps, in UTF-16 units.
 const RESOLVED_REASON: &str = "A sugestão não reapareceu na revisão estruturada atual.";
 
 const SELECT: &str = "SELECT id, workspace_id, conversation_id, title, description, reasoning, \
@@ -402,8 +402,8 @@ impl<'a> Suggestions<'a> {
         Ok(rows)
     }
 
-    /// Attaches each suggestion's decision history. A suggestion stored before decisions were
-    /// recorded gets one legacy entry, as the TypeScript repository gives it.
+    /// Attaches each suggestion's decision history. A suggestion stored before decisions were recorded gets one legacy
+    /// entry.
     fn decode(&self, rows: Vec<Stored>) -> Result<Vec<Suggestion>> {
         if rows.is_empty() {
             return Ok(Vec::new());

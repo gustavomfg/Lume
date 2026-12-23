@@ -1,6 +1,5 @@
-//! The semantic index: rebuildable, workspace-scoped units of source text, their runs and their
-//! search filters. Port of the persisted part of `shared/semanticIndex.ts`. The embedding binding
-//! and the search scores belong to the AI layer and are not part of this module.
+//! The semantic index: rebuildable, workspace-scoped units of source text, their runs and their search filters. The
+//! embedding binding and the search scores belong to the AI layer and are not part of this module.
 
 use serde::{Deserialize, Serialize};
 

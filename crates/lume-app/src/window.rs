@@ -10,14 +10,12 @@ use crate::navigation;
 /// The label the capability in `capabilities/default.json` grants to.
 pub const MAIN_WINDOW_LABEL: &str = "main";
 
-/// The colour the window and its webview paint before the interface does. It is the `backgroundColor` of the
-/// Electron window (`electron/main.ts`). The window is opaque: it asks for no transparency, so the desktop
-/// does not show through it, and the interface paints over this colour.
+/// The colour the window and its webview paint before the interface does. The window is opaque: it asks for no
+/// transparency, so the desktop does not show through it, and the interface paints over this colour.
 pub const WINDOW_BACKGROUND: Color = Color(0x0b, 0x0b, 0x0e, 0xff);
 
-/// The smallest size the window can be. The layout is checked at this size by `scripts/check-shell-ui.mjs`,
-/// which reads these two constants, so the minimum and the check cannot drift apart. It is the minimum of the
-/// Electron window as well (`electron/main.ts`).
+/// The smallest size the window can be. The layout is checked at this size by `scripts/check-shell-ui.mjs`, which
+/// reads these two constants, so the minimum and the check cannot drift apart.
 pub const MIN_WINDOW_WIDTH: f64 = 720.0;
 pub const MIN_WINDOW_HEIGHT: f64 = 600.0;
 

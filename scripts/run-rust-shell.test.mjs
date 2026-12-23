@@ -17,10 +17,6 @@ test('an unknown argument is refused', () => {
   assert.throws(() => parseOptions(['--pandoc']), /unknown argument: --pandoc/)
 })
 
-test('the release-line fixture option is removed with the TypeScript side', () => {
-  assert.throws(() => parseOptions(['--from-fixture', 'v1.0.2']), /unknown argument: --from-fixture/)
-})
-
 test('the options are read as they are written', () => {
   const dataDirectory = path.resolve('some-data')
 

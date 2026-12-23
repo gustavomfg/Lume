@@ -1,5 +1,4 @@
-//! The persistence facade, checked against the workflows of `electron/database/Database.ts`:
-//! the reconciliation at open, the conversation that opens its workspace, and the assistant
+//! The persistence facade: the reconciliation at open, the conversation that opens its workspace, and the assistant
 //! turn that is stored whole or not at all.
 
 use std::path::Path;

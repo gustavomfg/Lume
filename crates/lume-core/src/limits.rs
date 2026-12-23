@@ -18,11 +18,9 @@ pub mod persistence {
     pub const DOCUMENT_CHARACTERS: u64 = 2_000_000;
     pub const DOCUMENT_NAME_CHARACTERS: u64 = 200;
     pub const METADATA_CHARACTERS: u64 = 500_000;
-    /// The longest brain memory content, in UTF-16 units after trimming. `safeBrainMemoryContent` in
-    /// `shared/ipc/schemas.ts` uses the same number.
+    /// The longest brain memory content, in UTF-16 units after trimming.
     pub const BRAIN_MEMORY_CHARACTERS: u64 = 8_000;
-    /// The longest result of a suggestion decision, in UTF-16 units. `suggestionStatusSchema` in `shared/ipc/schemas.ts`
-    /// uses the same number.
+    /// The longest result of a suggestion decision, in UTF-16 units.
     pub const SUGGESTION_RESULT_CHARACTERS: u64 = 20_000;
 }
 
@@ -89,14 +87,10 @@ pub mod collection_page {
     pub const VALIDATION: u64 = 20;
 }
 
-/// Limits of provider definitions. Port of `PROVIDER_CONFIGURATION_LIMITS` in
-/// `shared/ai/providerConfiguration.ts`.
+/// Limits of provider definitions.
 ///
-/// `credentialCharacters` (64,000) is deliberately not ported. It was sized for the Windows
-/// Credential Manager, whose 2,560-byte blob limit a UTF-16 secret of that length exceeds. The
-/// Rust vault keeps secrets in an encrypted file and bounds the file instead (see `lume-secrets`).
-/// The TypeScript constant stays until the TypeScript application is retired, and the difference
-/// is recorded in the migration ADR.
+/// There is no limit for a credential here: the vault keeps secrets in an encrypted file and bounds the file instead
+/// (see `lume-secrets`).
 pub mod provider_configuration {
     pub const IDENTIFIER_CHARACTERS: u64 = 512;
     pub const DISPLAY_NAME_CHARACTERS: u64 = 500;
@@ -216,7 +210,7 @@ pub mod suggestion_analysis {
     pub const MAXIMUM_PREVIOUS_BYTES: usize = 3 * 1024;
 }
 
-/// Limits of model descriptors. Port of `MODEL_LIMITS` in `shared/ai/model.ts`.
+/// Limits of model descriptors.
 pub mod model {
     pub const IDENTIFIER_CHARACTERS: u64 = 512;
     pub const DISPLAY_NAME_CHARACTERS: u64 = 500;

@@ -1,6 +1,5 @@
-//! Provider configurations. Port of `shared/ai/providerConfiguration.ts` and
-//! `providerConfigurationSchemas.ts`. Secrets are never part of these types: a summary
-//! reports only whether a credential is configured.
+//! Provider configurations. Secrets are never part of these types: a summary reports only whether a credential is
+//! configured.
 
 use serde::{Deserialize, Serialize};
 
@@ -62,7 +61,7 @@ pub struct ProviderConfigurationSummary {
     pub updated_at: String,
 }
 
-/// Validates an identifier the way `z.string().uuid()` does.
+/// Validates an identifier: a UUID in its canonical form.
 pub fn identifier(value: &str) -> Result<String, ContractError> {
     uuid_text("id", value)
 }

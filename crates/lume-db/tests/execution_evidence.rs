@@ -1,6 +1,4 @@
-//! Execution evidence (commands, errors and validation links), checked against
-//! `ExecutionEvidenceRepository.ts`. The row gate compares the same reads with the rows the
-//! TypeScript repository writes.
+//! Execution evidence (commands, errors and validation links).
 
 use lume_core::change_control::{
     ExecutionCommandRecord, ExecutionCommandSource, ExecutionCommandStatus, ExecutionErrorRecord,

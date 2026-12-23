@@ -1,5 +1,4 @@
-//! Serializes the writes that share a key, such as the files of one workspace, without changing
-//! their results. Port of `electron/persistence/SerializedWriteQueue.ts`.
+//! Serializes the writes that share a key, such as the files of one workspace, without changing their results.
 //!
 //! Operations on different keys run in parallel. A failed operation does not block the ones
 //! after it, and a key that has no pending operation is forgotten.

@@ -1,7 +1,6 @@
-//! The statistics of the semantic index. `ANALYZE` runs on `semantic_units` when a large round ends, when a
-//! database whose table needs statistics is opened (in the background), and when the database is closed.
-//! The check compares the stored statistics with the table, so a database closed by the TypeScript build,
-//! which holds the sampled estimates of `PRAGMA optimize`, is recognised too.
+//! The statistics of the semantic index. `ANALYZE` runs on `semantic_units` when a large round ends, when a database
+//! whose table needs statistics is opened (in the background), and when the database is closed. The check compares
+//! the stored statistics with the table, so the sampled estimates of `PRAGMA optimize` are recognised too.
 
 use std::ops::Range;
 use std::path::Path;
@@ -232,8 +231,7 @@ fn user_version(connection: &Connection) -> i64 {
         .expect("user_version")
 }
 
-/// What `PRAGMA optimize` stores for a table without statistics, on a separate connection, as the
-/// TypeScript build does when it closes a database.
+/// What `PRAGMA optimize` stores for a table without statistics, on a separate connection.
 fn optimize_on_its_own(directory: &Path) {
     let connection = Connection::open(directory.join(DATABASE_FILE_NAME)).expect("connection");
     connection

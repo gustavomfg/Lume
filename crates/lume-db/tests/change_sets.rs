@@ -1,6 +1,4 @@
-//! Change sets, file changes, hunks and review decisions, checked against
-//! `ChangeSetRepository.ts`. The gate in `scripts/verify-row-gate.mjs` compares the same
-//! reads against rows the TypeScript repository wrote.
+//! Change sets, file changes, hunks and review decisions.
 
 use lume_core::agent::AgentMode;
 use lume_core::change_control::{

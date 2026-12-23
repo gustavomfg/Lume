@@ -1,6 +1,4 @@
-//! Model catalog, workspace model bindings and workspace relocation, checked against
-//! `ModelCatalogRepository.ts`, `WorkspaceModelBindingRepository.ts` and
-//! `WorkspaceRepository.ts`.
+//! Model catalog, workspace model bindings and workspace relocation.
 
 use lume_core::ai::bindings::WorkspaceModelBindings;
 use lume_core::ai::model::ModelReference;

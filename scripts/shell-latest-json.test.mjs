@@ -76,7 +76,7 @@ describe('latest.json of the shell', () => {
     it('refuses a tag that does not name the version', () => {
         expect(() => build(threeTargets(), { tag: 'rust-v0.1.1' })).toThrow('does not name version 0.1.0');
     });
-    it('refuses the Electron tag of the same version, so a v tag cannot publish a shell manifest', () => {
+    it('refuses a v tag of the same version, so it cannot publish a shell manifest', () => {
         expect(() => build(threeTargets(), { tag: 'v0.1.0' })).toThrow('does not name version 0.1.0');
     });
     it('refuses a platform key outside OS-ARCH, and two artifacts for one platform', () => {

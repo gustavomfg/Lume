@@ -1,5 +1,4 @@
-//! Validation runs, checked against `ValidationRepository.ts`. The row gate in
-//! `scripts/verify-row-gate.mjs` reads the same rows from the TypeScript repository.
+//! Validation runs.
 
 use lume_core::validation_run::{
     ValidationArtifact, ValidationKind, ValidationRun, ValidationRunStatus,

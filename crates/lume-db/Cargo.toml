@@ -1,6 +1,6 @@
 [package]
 name = "lume-db"
-description = "Lume local persistence: SQLite runtime, schema migrations and repositories (port of electron/database)."
+description = "Lume local persistence: SQLite runtime, schema migrations and repositories."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

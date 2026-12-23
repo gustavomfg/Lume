@@ -1,5 +1,4 @@
-//! The project index: files, runs, symbols and relations of a workspace, with its stack evidence
-//! and exclusions. Port of `electron/database/ProjectIndexRepository.ts`.
+//! The project index: files, runs, symbols and relations of a workspace, with its stack evidence and exclusions.
 //!
 //! The index keeps derived knowledge and never source contents. A file's symbols, imports and
 //! exports are replaced as one unit, and a run that ends is recorded as workspace evidence.
@@ -43,7 +42,7 @@ const EXPORT_COLUMNS: &str = "id, workspace, source_path, source_hash, name, kin
 const STACK_COLUMNS: &str = "id, workspace, category, value, confidence, source_path, \
     source_hash, source_line, reason, detected_at";
 
-/// The categories that make up the detected stack, as the TypeScript repository lists them.
+/// The categories that make up the detected stack.
 const STACK_CATEGORIES: [StackEvidenceCategory; 8] = [
     StackEvidenceCategory::Runtime,
     StackEvidenceCategory::Framework,
@@ -659,8 +658,7 @@ fn detection_time(value: Option<&str>) -> Result<String> {
     }
 }
 
-/// A path as the TypeScript repository compares it: separators become `/`, a leading `./` and a
-/// trailing `/` are removed.
+/// A path: separators become `/`, a leading `./` and a trailing `/` are removed.
 fn normalize_requested(value: &str) -> String {
     let slashes = value.replace('\\', "/");
     let relative = slashes.strip_prefix("./").unwrap_or(&slashes);

@@ -1,12 +1,11 @@
-//! Validation rules shared by the contracts. They reproduce the Zod schemas of
-//! `shared/`: strings are trimmed with JavaScript's `trim` before their length is checked.
+//! Validation rules shared by the contracts. Strings are trimmed with JavaScript's `trim` rules before their length
+//! is checked.
 
 use std::fmt;
 
 use crate::text::{js_trim, utf16_len};
 
-/// A value that a TypeScript schema would reject. The message names the field and is
-/// safe to show; it never includes the value.
+/// A value that a contract refuses. The message names the field and is safe to show; it never includes the value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContractError(String);
 
@@ -28,7 +27,7 @@ impl fmt::Display for ContractError {
 
 impl std::error::Error for ContractError {}
 
-/// `z.string().trim().min(1).max(max)`: returns the trimmed text.
+/// A required text of 1 to `max` characters after trimming. Returns the trimmed text.
 pub fn text(field: &str, value: &str, max: u64) -> Result<String, ContractError> {
     let trimmed = js_trim(value);
     let length = utf16_len(trimmed) as u64;
@@ -38,7 +37,7 @@ pub fn text(field: &str, value: &str, max: u64) -> Result<String, ContractError>
     Ok(trimmed.to_string())
 }
 
-/// `z.string().trim().min(1).max(max).optional()`.
+/// The same rule for a text that may be absent.
 pub fn optional_text(
     field: &str,
     value: Option<String>,
@@ -57,8 +56,8 @@ pub fn optional_positive(field: &str, value: Option<u64>) -> Result<Option<u64>,
     }
 }
 
-/// `z.string().uuid()`: the canonical hyphenated form, with a version digit from 1 to 8,
-/// an RFC variant, or the nil and max UUIDs. Returns the value unchanged when it passes.
+/// A UUID: the canonical hyphenated form, with a version digit from 1 to 8, an RFC variant, or the nil and max UUIDs.
+/// Returns the value unchanged when it passes.
 pub fn uuid_text(field: &str, value: &str) -> Result<String, ContractError> {
     if is_zod_uuid(value) {
         Ok(value.to_string())

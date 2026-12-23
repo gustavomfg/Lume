@@ -1,7 +1,6 @@
-//! Model descriptors. Port of `shared/ai/model.ts` and `shared/ai/modelSchemas.ts`.
+//! Model descriptors.
 //!
-//! Field order matches the Zod output order, so `serde_json::to_string` writes the same
-//! text as `JSON.stringify` on the parsed TypeScript descriptor.
+//! Field order is part of the contract: the stored text of a descriptor is compared as a whole.
 
 use std::collections::HashSet;
 

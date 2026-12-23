@@ -1,10 +1,7 @@
-//! Which project files may be sent to a provider as context, and how much of them. Port of the path rules of
-//! `electron/semantic-index/SemanticPrivacyPolicy.ts` (`isPotentiallySensitivePath`) and of the ignored directories of
-//! `electron/workspaces/WorkspacePathPolicy.ts`.
+//! Which project files may be sent to a provider as context, and how much of them.
 //!
-//! One deliberate difference from the TypeScript rules, recorded in `docs/status.md`: a file whose whole name is a
-//! sensitive extension, such as `.pem`, is sensitive here. The TypeScript check reads such a name as a dotfile with no
-//! extension and lets it through.
+//! A file whose whole name is a sensitive extension, such as `.pem`, is sensitive too, although it reads as a dotfile
+//! with no extension.
 //!
 //! The rules do no I/O. The app layer lists the candidates and reads only the files that `select` includes.
 //!
@@ -14,7 +11,7 @@
 
 use crate::limits::provider_context as limits;
 
-/// Directory names that are never sent. A match on any segment of the path excludes the file, as in the TypeScript rule.
+/// Directory names that are never sent. A match on any segment of the path excludes the file.
 pub const IGNORED_DIRECTORIES: &[&str] = &[
     ".git",
     "node_modules",

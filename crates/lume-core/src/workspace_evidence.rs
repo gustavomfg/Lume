@@ -1,7 +1,6 @@
-//! Workspace state evidence. Port of `shared/workspaceEvidence.ts`.
+//! Workspace state evidence.
 //!
-//! Field order follows the TypeScript object, so a manifest serialized here reads back
-//! byte-for-byte like one the TypeScript repository wrote.
+//! Field order is part of the stored format, so a manifest reads back byte for byte.
 
 use serde::{Deserialize, Serialize};
 

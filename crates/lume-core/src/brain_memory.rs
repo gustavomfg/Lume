@@ -1,10 +1,8 @@
-//! Brain memories. Port of `shared/brainMemory.ts`: the stored shape, the lifecycle
-//! vocabulary, the search expression that retrieval uses, and the credential filter that keeps
-//! secrets out of memory.
+//! Brain memories. The stored shape, the lifecycle vocabulary, the search expression that retrieval uses, and the
+//! credential filter that keeps secrets out of memory.
 //!
-//! The credential filter answers as the TypeScript filter does, on purpose. `\s` is JavaScript
-//! whitespace, `\S{n}` counts UTF-16 code units, and `/i` folds ASCII letters only. The row gate
-//! compares the answers of both sides on the same inputs.
+//! In the credential filter, `\s` is JavaScript whitespace, `\S{n}` counts UTF-16 code units, and `/i` folds ASCII
+//! letters only.
 
 use std::sync::LazyLock;
 
@@ -17,7 +15,7 @@ use serde_json::Value;
 use crate::limits::persistence::BRAIN_MEMORY_CHARACTERS;
 use crate::text::{JS_WHITESPACE_CLASS, ascii_insensitive, js_trim, utf16_len};
 
-/// The search tokens a retrieval keeps, as the TypeScript repository does.
+/// The search tokens a retrieval keeps.
 const SEARCH_TOKENS: usize = 12;
 
 /// The private-use character a UTF-16 surrogate pair becomes, so that one astral character
@@ -202,8 +200,8 @@ pub fn is_safe_brain_memory_content(value: &str) -> bool {
 }
 
 /// The content as the memory schema stores it: trimmed, from 1 to `BRAIN_MEMORY_CHARACTERS` UTF-16 units, and not a
-/// credential. `None` means the content is refused. The check follows `safeBrainMemoryContent` in `shared/ipc/schemas.ts`,
-/// where the trim comes first and the credential check runs on the trimmed text.
+/// credential. `None` means the content is refused. The trim comes first, and the credential check runs on the
+/// trimmed text.
 pub fn normalize_brain_content(value: &str) -> Option<String> {
     let trimmed = js_trim(value);
     let units = utf16_len(trimmed) as u64;

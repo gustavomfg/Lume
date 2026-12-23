@@ -1,4 +1,4 @@
-//! Provider configurations, checked against `ProviderConfigurationRepository.ts`.
+//! Provider configurations.
 
 use lume_core::ai::ProviderSource;
 use lume_core::ai::provider_configuration::{

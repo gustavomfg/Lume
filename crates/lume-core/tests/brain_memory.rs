@@ -1,10 +1,9 @@
-//! Brain memory contract, checked against `shared/brainMemory.ts`. The row gate compares the
-//! same credential answers with the TypeScript filter on a larger set of inputs.
+//! Brain memory contract.
 
 use lume_core::brain_memory::{fts_query, is_safe_brain_memory_content};
 
 #[test]
-fn credentials_are_detected_at_the_typescript_thresholds() {
+fn credentials_are_detected_at_the_thresholds() {
     let cases = [
         ("Usar SQLite local para persistência.", true),
         ("", true),

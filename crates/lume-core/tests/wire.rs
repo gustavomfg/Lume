@@ -1,4 +1,4 @@
-//! `JSON.stringify` number text, checked against the values Node.js writes.
+//! JSON number text, checked against the values Node.js writes.
 
 use lume_core::wire::js_number_string;
 

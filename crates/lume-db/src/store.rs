@@ -1,10 +1,9 @@
-//! The persistence facade of the application: the runtime, every repository, and the workflows
-//! that write to more than one of them. Port of `electron/database/Database.ts` (`LocalDatabase`).
+//! The persistence facade of the application: the runtime, every repository, and the workflows that write to more than
+//! one of them.
 //!
-//! A repository is a view over the connection, so each accessor is cheap and holds no state.
-//! Opening the store records the operations that the last run left running, as the TypeScript
-//! facade does, and the two workflows that span several repositories run in one transaction or
-//! in the order the TypeScript facade uses.
+//! A repository is a view over the connection, so each accessor is cheap and holds no state. Opening the store
+//! records the operations that the last run left running, and the two workflows that span several repositories run in
+//! one transaction or in a fixed order.
 
 use std::path::Path;
 

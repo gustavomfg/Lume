@@ -1,5 +1,5 @@
-//! The request of `brain_update`, checked against `brainMemoryUpdateSchema` in `shared/ipc/schemas.ts`. A request must
-//! change something, and each field that is present is checked the way the schema checks it.
+//! The request of `brain_update`. A request must change something, and each field that is present is checked the way
+//! the schema checks it.
 
 use lume_core::brain_memory::{BrainMemoryKind, BrainMemoryScope, BrainMemoryStatus};
 use lume_core::ipc::brain::BrainMemoryUpdateRequest;

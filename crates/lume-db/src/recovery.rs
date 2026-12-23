@@ -1,6 +1,5 @@
-//! Database recovery: lists the copies that can replace a damaged `lume.db`, checks them
-//! and restores one. The damaged files move to a quarantine directory before the copy is
-//! installed, so a restore never destroys them. Port of `electron/database/recovery.ts`.
+//! Database recovery: lists the copies that can replace a damaged `lume.db`, checks them and restores one. The damaged
+//! files move to a quarantine directory before the copy is installed, so a restore never destroys them.
 //!
 //! The functions do blocking filesystem I/O, so the application runs them off the interactive
 //! path. A restore needs the database closed.

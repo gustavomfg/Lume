@@ -1,5 +1,4 @@
-//! Startup classification of interrupted operations. Port of
-//! `OperationRecoveryRepository.ts`.
+//! Startup classification of interrupted operations.
 //!
 //! Reconciliation changes database state only. It touches no file, restarts no process,
 //! and never assumes that an interrupted operation succeeded.

@@ -1,5 +1,5 @@
-//! Text rules shared by the repositories. They follow JavaScript's string semantics,
-//! because the TypeScript application stored data with them.
+//! Text rules shared by the repositories. They follow JavaScript's string semantics, so the interface and the shell
+//! count and trim a text alike.
 
 /// Replaces every run of JavaScript `\s` characters with one space.
 pub fn collapse_js_whitespace(text: &str) -> String {

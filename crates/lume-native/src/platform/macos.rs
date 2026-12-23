@@ -3,8 +3,7 @@
 //! Publication is a controlled clone of the staged descriptor, not a link to its inode: the staged name is never used
 //! again, and the clone is verified by its bytes and mode.
 //!
-//! Durability is `F_FULLFSYNC`, which asks the drive to flush its cache. The C++ worker uses `fsync`, which does not;
-//! the difference between the two workers is recorded in `docs/rust-native-rollback-backends.md`.
+//! Durability is `F_FULLFSYNC`, which asks the drive to flush its cache. `fsync` does not.
 
 use std::ffi::CStr;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
@@ -76,7 +75,7 @@ enum Lookup {
 
 /// Walks `relative` from `start`, one component at a time, each opened `O_NOFOLLOW` from the one before. A crossing
 /// into another device is refused unless `crossing` is set. Only the final component may be absent, which is a value
-/// and not a failure. Port of the `constrained` helper of the C++ worker.
+/// and not a failure.
 fn lookup(start: RawFd, relative: &[u8], directory: bool, crossing: bool) -> Outcome<Lookup> {
     if relative == b"." {
         return Ok(Lookup::Found(duplicate(start)?));
@@ -306,8 +305,8 @@ pub fn validate_retention(name: &[u8]) -> Outcome<()> {
     )
 }
 
-/// Creates the staged object under a name of this worker's own. Only the descriptor selects it afterwards: the name
-/// is never unlinked, renamed or reopened, and it stays in the directory, as the C++ worker leaves it.
+/// Creates the staged object under a name of this worker's own. Only the descriptor selects it afterwards: the name is
+/// never unlinked, renamed or reopened, and it stays in the directory.
 pub fn stage(parent: &Object, bytes: &[u8], mode: u32) -> Outcome<(Object, Vec<u8>)> {
     static SERIAL: AtomicU32 = AtomicU32::new(0);
     let serial = SERIAL.fetch_add(1, Ordering::Relaxed) + 1;
@@ -374,12 +373,12 @@ pub fn displace(
     Ok(())
 }
 
-/// The refusal of a failed filesystem call, as the C++ worker's `checked` reports it.
+/// The refusal of a failed filesystem call.
 pub fn refused() -> Failure {
     Failure::new("CONFLICT", "Filesystem operation refused")
 }
 
-/// The absence of `leaf`. Any entry is a conflict, and a failed lookup is an unavailable absence, as in C++.
+/// The absence of `leaf`. Any entry is a conflict, and a failed lookup is an unavailable absence.
 pub fn absence(parent: &Object, leaf: &[u8]) -> Outcome<()> {
     match child(parent, leaf, false) {
         Ok(None) => Ok(()),
@@ -388,7 +387,7 @@ pub fn absence(parent: &Object, leaf: &[u8]) -> Outcome<()> {
     }
 }
 
-/// Staging accepts no special permission bits. The C++ worker refuses them as a conflict.
+/// Staging accepts no special permission bits. They are a conflict.
 pub fn check_stage_mode(mode: u32) -> Outcome<()> {
     require(mode & 0o7000 == 0, "Special permission bits unsupported")
 }

@@ -1,7 +1,6 @@
-//! The application log file. Port of the file half of `electron/logging/Logger.ts`: one JSON object per
-//! line with the fields `timestamp`, `sessionId`, `level`, `category`, `message` and `data`, written to
-//! `lume.log` in the data directory. The file is created with mode 0600 on Unix. When it reaches
-//! [`ROTATE_BYTES`] it moves to `lume.log.1`, and the next rotation replaces that backup.
+//! The application log file. One JSON object per line with the fields `timestamp`, `sessionId`, `level`, `category`,
+//! `message` and `data`, written to `lume.log` in the data directory. The file is created with mode 0600 on Unix. When
+//! it reaches [`ROTATE_BYTES`] it moves to `lume.log.1`, and the next rotation replaces that backup.
 //!
 //! Recording never waits for the disk. A record is redacted, then queued for a background writer. A
 //! record that finds the queue full, or a writer that is gone, is dropped and counted. Dropping the
@@ -26,7 +25,7 @@ use crate::diagnostics::{Diagnostic, DiagnosticSink, Level};
 
 /// The file the records go to, in the data directory next to `lume.db`.
 pub const LOG_FILE_NAME: &str = "lume.log";
-/// The size at which the file moves to its backup. The TypeScript logger uses the same limit.
+/// The size at which the file moves to its backup.
 pub const ROTATE_BYTES: u64 = 2_000_000;
 /// The records waiting for the writer. A record beyond this is dropped, never waited for.
 pub const QUEUE_CAPACITY: usize = 1_024;
@@ -41,7 +40,7 @@ pub struct FileLogSink {
     failures: Arc<AtomicU64>,
 }
 
-/// One line of the file, in the field order of the TypeScript logger.
+/// One line of the file, in field order.
 #[derive(Serialize)]
 struct Entry<'a> {
     timestamp: String,

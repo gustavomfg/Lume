@@ -100,7 +100,7 @@ fn identity_of(path: &Path) -> String {
     )
 }
 
-/// A wire field: the hex of the text, as the Electron client sends paths and contents.
+/// A wire field: the hex of a path or of contents.
 fn field(text: &str) -> Vec<u8> {
     hex(text.as_bytes()).into_bytes()
 }
@@ -326,7 +326,7 @@ fn special_permission_bits_are_refused_before_anything_is_staged() {
         .expect("OPEN reads an absent leaf");
 
     // 0o4755 is 2541 in decimal, the setuid form of the requested mode. Windows answers with its own refusal of
-    // special bits, which is UNSUPPORTED there, as the C++ worker does.
+    // special bits, which is UNSUPPORTED there.
     #[cfg(windows)]
     let expected = "UNSUPPORTED";
     #[cfg(not(windows))]
@@ -455,8 +455,8 @@ fn a_command_before_init_is_revoked_and_an_unknown_one_is_refused_after_it() {
     assert_eq!(code(fixture.command(&[b"BOGUS".as_slice()])), "CONFLICT");
 }
 
-/// APFS commonly resolves ASCII case aliases of a protected name to the same entry, so the C++ worker refuses them on
-/// Apple systems, and the port does the same. Linux keeps the exact comparison.
+/// APFS commonly resolves ASCII case aliases of a protected name to the same entry, so they are refused on Apple
+/// systems. Linux keeps the exact comparison.
 #[cfg(target_os = "macos")]
 #[test]
 fn case_aliases_of_protected_names_are_refused_on_apfs() {

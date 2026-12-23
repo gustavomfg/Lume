@@ -1,6 +1,4 @@
-//! The log redaction, checked against the TypeScript logger. `fixtures/log-redaction.json` holds the
-//! outputs of `redactLogText` and `redactLogValue` for fixed inputs, written from the
-//! TypeScript logger at the tag `electron-final`; the port must reproduce every one of them.
+//! The log redaction. `fixtures/log-redaction.json` holds fixed inputs with the output each one must give.
 
 use lume_core::log_redaction::{MAX_TEXT_UNITS, redact_text, redact_value};
 use serde_json::{Value, json};
@@ -12,48 +10,19 @@ fn fixture() -> Value {
 }
 
 #[test]
-fn the_text_redaction_reproduces_the_typescript_outputs() {
+fn the_text_redaction_gives_the_recorded_outputs() {
     let fixture = fixture();
     let cases = fixture["text"].as_array().expect("text cases");
     assert!(!cases.is_empty());
     for case in cases {
         let input = case["input"].as_str().expect("input");
-        // A recorded divergence states what the port must give. Every other case is TypeScript's output.
-        let expected = case
-            .get("rustOutput")
-            .unwrap_or(&case["output"])
-            .as_str()
-            .expect("output");
+        let expected = case["output"].as_str().expect("output");
         assert_eq!(redact_text(input), expected, "input {input:?}");
     }
 }
 
-/// A divergence differs from TypeScript and says why. A case without one has neither field.
 #[test]
-fn every_intentional_divergence_is_recorded_with_its_reason() {
-    let fixture = fixture();
-    let mut recorded = 0;
-    for case in fixture["text"].as_array().expect("text cases") {
-        match case.get("rustOutput") {
-            None => assert!(case.get("divergence").is_none(), "{}", case["input"]),
-            Some(rust_output) => {
-                recorded += 1;
-                assert_ne!(rust_output, &case["output"], "{}", case["input"]);
-                assert!(
-                    case["divergence"]
-                        .as_str()
-                        .is_some_and(|reason| !reason.is_empty()),
-                    "{}",
-                    case["input"]
-                );
-            }
-        }
-    }
-    assert_eq!(recorded, 5, "the private key divergences");
-}
-
-#[test]
-fn the_value_redaction_reproduces_the_typescript_outputs() {
+fn the_value_redaction_gives_the_recorded_outputs() {
     let fixture = fixture();
     let cases = fixture["value"].as_array().expect("value cases");
     assert!(!cases.is_empty());
@@ -69,7 +38,6 @@ fn the_value_redaction_reproduces_the_typescript_outputs() {
 
 #[test]
 fn the_fixture_keeps_the_vectors_of_the_security_tests() {
-    // tests/security.test.ts: the text vectors and the structured value.
     let fixture = fixture();
     let inputs: Vec<&str> = fixture["text"]
         .as_array()
@@ -103,9 +71,8 @@ fn the_text_limit_counts_utf16_units() {
     assert_eq!(redacted.chars().count(), MAX_TEXT_UNITS / 2);
 }
 
-/// Known difference. TypeScript cuts `"a" + 5000 emoji` at 8000 units and keeps the lone high
-/// surrogate of the pair that straddles the limit. A Rust string cannot hold that, so the port cuts
-/// before the pair and keeps 7999 units. This test pins the port's behavior, not the TypeScript one.
+/// A Rust string cannot hold a lone surrogate, so the cut comes before a pair that straddles the limit and keeps 7999
+/// units.
 #[test]
 fn a_pair_straddling_the_limit_is_dropped_whole() {
     let text = format!("a{}", "😀".repeat(5_000));
@@ -118,9 +85,7 @@ fn a_pair_straddling_the_limit_is_dropped_whole() {
     );
 }
 
-/// TypeScript redacts a private key header only when `KEY` follows the algorithm directly, so
-/// `BEGIN RSA PRIVATE KEY` is not redacted there. The port redacts every algorithm. The divergence is
-/// recorded in the fixture (`rustOutput`); this test pins the port's values.
+/// The private key header of every algorithm is redacted, with or without `PRIVATE` or `ENCRYPTED`.
 #[test]
 fn every_private_key_algorithm_header_is_redacted() {
     for header in [

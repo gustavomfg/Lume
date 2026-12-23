@@ -31,24 +31,18 @@ function jobs(text) {
     return blocks;
 }
 const job = jobs(workflow);
-/** The tag patterns of the Electron workflows. Those workflows are removed from this branch, so the patterns are read from
- *  the fixture frozen at electron-final, where they were written. */
-function electronTagPatterns() {
-    const frozen = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'scripts/fixtures/electron-tag-patterns.json'), 'utf8'));
-    return frozen.patterns;
-}
+/** The tag pattern of the 1.0 releases. Their installed copies read the release marked latest, so no tag of this line may
+ *  look like one of them. */
+const OLD_TAG_PATTERN = 'v*';
 /** Whether a tag pattern of a workflow, a glob with `*`, matches a tag name. */
 function matchesGlob(pattern, name) {
     return new RegExp(`^${pattern.replace(/\*/g, '.*')}$`).test(name);
 }
 describe('shell release workflow', () => {
-    it('starts only on a rust-v* tag push, and no Electron workflow runs on that tag', () => {
+    it('starts only on a rust-v* tag push, and that tag is not one of the 1.0 line', () => {
         const triggers = workflow.slice(workflow.indexOf('\non:\n') + 1, workflow.indexOf('\npermissions:'));
         expect(triggers).toBe("on:\n  push:\n    tags:\n      - 'rust-v*'\n");
-        // A shell tag must match no Electron tag pattern, or both workflows would run and two releases could claim one tag.
-        for (const pattern of electronTagPatterns()) {
-            expect(matchesGlob(pattern, 'rust-v0.1.0'), `Electron tag pattern ${pattern}`).toBe(false);
-        }
+        expect(matchesGlob(OLD_TAG_PATTERN, 'rust-v0.1.0')).toBe(false);
     });
     it('reads only contents at the top, and grants writes per job', () => {
         expect(workflow).toMatch(/\npermissions:\n {2}contents: read\n/);
@@ -132,16 +126,14 @@ describe('shell release workflow', () => {
                 expect(block, `${name} must not publish`).not.toContain('gh release create');
         }
     });
-    it('serves the updater from the updater-feed channel that the configuration names, and no Electron tag matches it', () => {
+    it('serves the updater from the updater-feed channel that the configuration names, and no 1.0 tag matches it', () => {
         const config = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'crates/lume-app/tauri.conf.json'), 'utf8'));
         const feed = 'updater-feed';
         expect(config.plugins.updater.endpoints).toEqual([
             `https://github.com/gustavomfg/Lume/releases/download/${feed}/latest.json`,
         ]);
         expect(workflow).toContain(`FEED_TAG: ${feed}`);
-        for (const pattern of electronTagPatterns()) {
-            expect(matchesGlob(pattern, feed), `Electron tag pattern ${pattern}`).toBe(false);
-        }
+        expect(matchesGlob(OLD_TAG_PATTERN, feed)).toBe(false);
         expect(matchesGlob('rust-v*', feed)).toBe(false);
     });
     it('publishes every shell release as a pre-release that is never the latest, and never with a latest mark', () => {

@@ -60,8 +60,7 @@ fn opening_creates_the_database_and_the_log_in_the_directory() {
     assert!(!persistence.diagnostics.is_enabled());
 }
 
-/// The diagnostic mode saved by an earlier run is in force from the start of the next one, as the
-/// TypeScript logger reads it at startup.
+/// The diagnostic mode saved by an earlier run is in force from the start of the next one.
 #[test]
 fn the_saved_diagnostic_mode_is_in_force_when_the_shell_opens_again() {
     let scratch = Scratch::new("diagnostic");

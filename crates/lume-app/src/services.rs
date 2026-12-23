@@ -259,10 +259,9 @@ pub fn conversation_create(
     })
 }
 
-/// Creates a candidate brain memory in the project of a conversation, as the TypeScript shell stores a manual memory. The
-/// conversation must exist, and its project must pass the same check as a conversation write. A conversation-scoped
-/// memory keeps its conversation; a workspace-scoped one keeps none. The repository writes the memory and its history
-/// entry in one transaction.
+/// Creates a candidate brain memory in the project of a conversation. The conversation must exist, and its project
+/// must pass the same check as a conversation write. A conversation-scoped memory keeps its conversation; a
+/// workspace-scoped one keeps none. The repository writes the memory and its history entry in one transaction.
 pub fn brain_create(
     store: &Store,
     blocked: &[PathBuf],
@@ -339,13 +338,13 @@ pub fn brain_update(
         .map_err(|_| CommandError::Persistence)
 }
 
-/// The warning of a reply whose memories could not be stored. It is the TypeScript text. The reply itself is kept.
+/// The warning of a reply whose memories could not be stored. The reply itself is kept.
 const CANDIDATES_NOT_SAVED: &str =
     "A resposta foi preservada, mas não foi possível salvar as candidatas do Segundo Cérebro.";
 
 /// Reads the memory blocks of an assistant reply and stores its candidates in the project of the conversation. The
 /// conversation and its project are checked as in a conversation write. A failure to store is not an error: the reply
-/// comes back without memories, with the warning, as the TypeScript shell does. The candidates are stored as one unit.
+/// comes back without memories, with the warning. The candidates are stored as one unit.
 pub fn brain_extract(
     store: &Store,
     blocked: &[PathBuf],
@@ -376,16 +375,16 @@ pub fn brain_extract(
     }
 }
 
-/// The warnings of a reply without a usable review snapshot. They are the TypeScript texts, and the earlier suggestions
-/// are kept.
+/// The warnings of a reply without a usable review snapshot. The earlier suggestions are kept.
 const SNAPSHOT_INVALID: &str =
     "O snapshot de sugestões é inválido ou incompleto; sugestões anteriores foram preservadas.";
 const SNAPSHOT_ABSENT: &str =
     "A resposta não trouxe um snapshot estruturado; sugestões anteriores foram preservadas.";
 
-/// Reads the review snapshot of a reply and reconciles its suggestions with the conversation's history. The conversation
-/// and its project are checked as in a conversation write. A reply without a usable snapshot stores nothing: it comes
-/// back with the warning and its text. The comparison with the previous review is appended to the text, as in TypeScript.
+/// Reads the review snapshot of a reply and reconciles its suggestions with the conversation's history. The
+/// conversation and its project are checked as in a conversation write. A reply without a usable snapshot stores
+/// nothing: it comes back with the warning and its text. The comparison with the previous review is appended to the
+/// text.
 pub fn suggestions_create(
     store: &Store,
     blocked: &[PathBuf],
@@ -467,9 +466,9 @@ pub fn suggestions_status(
         .map_err(|_| CommandError::Persistence)
 }
 
-/// Stores the model bindings of a project and returns them. The bindings are validated first, as the TypeScript handler
-/// does, and then the project is checked as in a conversation write: it must be saved, authorized and available. A write
-/// replaces the bindings the project had.
+/// Stores the model bindings of a project and returns them. The bindings are validated first, and then the project is
+/// checked as in a conversation write: it must be saved, authorized and available. A write replaces the bindings the
+/// project had.
 pub fn models_set_bindings(
     store: &Store,
     blocked: &[PathBuf],
@@ -518,8 +517,7 @@ pub fn models_set_default(
         .map_err(|_| CommandError::Persistence)
 }
 
-/// The title of an assistant reply's Markdown artifact: `Resposta · ` and the UTC time of the write. The TypeScript shell
-/// writes the local time of the system instead, which this shell does not read yet.
+/// The title of an assistant reply's Markdown artifact: `Resposta · ` and the UTC time of the write.
 fn reply_title() -> String {
     let format =
         time::macros::format_description!("[year]-[month]-[day] [hour]:[minute]:[second] UTC");
@@ -597,11 +595,11 @@ pub fn conversation_delete(
         .map_err(|_| CommandError::Persistence)
 }
 
-/// Removes a project's record. The store's foreign keys remove what is tied to the project's path: its model bindings,
-/// index, executions, checkpoints, brain memories and evidence. The conversations, their messages and their artifacts are
-/// not tied to the path, so they stay in the store, as in the TypeScript shell. The path must not be empty, as
-/// `z.string().min(1)` requires. Like the TypeScript shell, this does not check that the project is saved or authorized,
-/// and removing a path that is not saved is not an error. Nothing is removed from the folder itself.
+/// Removes a project's record. The store's foreign keys remove what is tied to the project's path: its model
+/// bindings, index, executions, checkpoints, brain memories and evidence. The conversations, their messages and their
+/// artifacts are not tied to the path, so they stay in the store. The path must not be empty. This does not check
+/// that the project is saved or authorized, and removing a path that is not saved is not an error. Nothing is removed
+/// from the folder itself.
 pub fn workspace_remove(store: &Store, workspace: &str) -> Result<(), CommandError> {
     if workspace.is_empty() {
         return Err(CommandError::InvalidInput);
@@ -612,8 +610,8 @@ pub fn workspace_remove(store: &Store, workspace: &str) -> Result<(), CommandErr
         .map_err(|_| CommandError::Persistence)
 }
 
-/// Deletes a memory of the conversation's project. The conversation and its project are checked as in a memory write. A
-/// memory that is not in that project, or was already removed, is `unknown-memory`, as the TypeScript shell refuses it.
+/// Deletes a memory of the conversation's project. The conversation and its project are checked as in a memory write.
+/// A memory that is not in that project, or was already removed, is `unknown-memory`.
 pub fn brain_delete(
     store: &Store,
     blocked: &[PathBuf],
@@ -636,9 +634,9 @@ pub fn brain_delete(
     }
 }
 
-/// Deletes an artifact of a conversation. The conversation and its project are checked first. The row is removed; a file the
-/// artifact names is left in the project folder, as in the TypeScript shell. An artifact that is not in the conversation, or
-/// was already removed, is `unknown-artifact`.
+/// Deletes an artifact of a conversation. The conversation and its project are checked first. The row is removed; a
+/// file the artifact names is left in the project folder. An artifact that is not in the conversation, or was already
+/// removed, is `unknown-artifact`.
 pub fn artifact_delete(
     store: &Store,
     blocked: &[PathBuf],
