@@ -8,7 +8,7 @@
 //      `build.devUrl`. The Trunk server stops when the shell exits.
 // release: `trunk build --release` writes the interface, and a release build compiled with the
 //      `custom-protocol` feature embeds it and loads it. No dev server is needed.
-// --data-dir sets NOCT_DATA_DIR for the shell. Without it the shell uses its default data folder.
+// --data-dir sets LUME_DATA_DIR for the shell. Without it the shell uses its default data folder.
 // --check prints the plan, verifies the tools and the dev port configuration, and starts nothing.
 import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -16,8 +16,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(import.meta.dirname, '..')
-const shellDirectory = path.join(root, 'crates', 'noct-app')
-const uiDirectory = path.join(root, 'crates', 'noct-ui')
+const shellDirectory = path.join(root, 'crates', 'lume-app')
+const uiDirectory = path.join(root, 'crates', 'lume-ui')
 const DEV_PORT = 1420
 // Must match `rust-toolchain.toml` and the trunk version of the workflow (`cargo install --locked trunk@`).
 const TRUNK_VERSION = '0.22.1'
@@ -112,7 +112,7 @@ async function runDev(env) {
   process.once('exit', stopTrunk)
   try {
     await waitForDevServer(trunk)
-    return await run('cargo', ['run', '-p', 'noct-app'], { cwd: root, env })
+    return await run('cargo', ['run', '-p', 'lume-app'], { cwd: root, env })
   } finally {
     stopTrunk()
   }
@@ -121,7 +121,7 @@ async function runDev(env) {
 async function runRelease(env) {
   const build = await run('trunk', ['build', '--release'], { cwd: uiDirectory, env })
   if (build !== 0) return build
-  return run('cargo', ['run', '-p', 'noct-app', '--release', '--features', 'custom-protocol'], { cwd: root, env })
+  return run('cargo', ['run', '-p', 'lume-app', '--release', '--features', 'custom-protocol'], { cwd: root, env })
 }
 
 function plan(mode, dataDirectory) {
@@ -129,15 +129,15 @@ function plan(mode, dataDirectory) {
   if (mode === 'dev') {
     return [
       `mode: dev`,
-      `1. trunk serve --port ${DEV_PORT}   (in crates/noct-ui; stopped when the shell exits)`,
-      `2. cargo run -p noct-app            (debug build; loads http://localhost:${DEV_PORT})`,
+      `1. trunk serve --port ${DEV_PORT}   (in crates/lume-ui; stopped when the shell exits)`,
+      `2. cargo run -p lume-app            (debug build; loads http://localhost:${DEV_PORT})`,
       `data folder: ${data}`,
     ]
   }
   return [
     `mode: release`,
-    `1. trunk build --release            (in crates/noct-ui; writes crates/noct-ui/dist)`,
-    `2. cargo run -p noct-app --release --features custom-protocol   (embeds dist; no dev server)`,
+    `1. trunk build --release            (in crates/lume-ui; writes crates/lume-ui/dist)`,
+    `2. cargo run -p lume-app --release --features custom-protocol   (embeds dist; no dev server)`,
     `data folder: ${data}`,
   ]
 }
@@ -187,7 +187,7 @@ async function main(argv) {
   }
 
   const env = { ...process.env }
-  if (dataDirectory) env.NOCT_DATA_DIR = dataDirectory
+  if (dataDirectory) env.LUME_DATA_DIR = dataDirectory
   const code = mode === 'dev' ? await runDev(env) : await runRelease(env)
   process.exitCode = code
 }

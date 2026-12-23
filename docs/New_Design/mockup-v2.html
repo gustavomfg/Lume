@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  NOCT, referência visual v2. Não é código de produção.
+  Lume, referência visual v2. Não é código de produção.
   JS e <style> inline só para abrir com duplo clique. No app real
   (CSP style-src 'self'): CSS em arquivo, classes e data-*, sem style=.
   Estados: ?screen=chat|stream|consent|nokey|empty|settings|build  &theme=light|dark
@@ -9,7 +9,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NOCT, referência visual v2</title>
+<title>Lume, referência visual v2</title>
 <style>
 :root,[data-theme="light"]{
   --text:#1D1D1F;--muted:#5F6068;--faint:#8A8B93;--line:rgba(0,0,0,0.09);
@@ -193,7 +193,7 @@ select.field{padding-right:28px}
 <div class="app">
   <aside class="sidebar">
     <div class="side-top">
-      <span class="brand">NOCT</span>
+      <span class="brand">Lume</span>
       <button class="icon-btn" id="theme" aria-label="Alternar tema"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
     </div>
 
@@ -202,7 +202,7 @@ select.field{padding-right:28px}
         <button class="icon-btn" aria-label="Adicionar projeto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
       </div>
       <ul class="projects" id="projects">
-        <li><button class="proj" aria-current="true"><span class="proj__name">noct</span><span class="proj__path mono">~/Documentos/projetos/noct</span></button></li>
+        <li><button class="proj" aria-current="true"><span class="proj__name">lume</span><span class="proj__path mono">~/Documentos/projetos/lume</span></button></li>
         <li><button class="proj"><span class="proj__name">frx</span><span class="proj__path mono">~/Documentos/projetos/frx</span></button></li>
         <li><button class="proj"><span class="proj__name">ovra</span><span class="proj__path mono">~/Documentos/projetos/ovra</span></button></li>
         <li><button class="proj"><span class="proj__name">portfolio</span><span class="proj__path mono">~/Documentos/projetos/portfolio</span></button></li>
@@ -228,7 +228,7 @@ select.field{padding-right:28px}
 
   <div class="content">
     <header class="topbar">
-      <div class="crumb" id="crumb"><b>noct</b> · Revisar</div>
+      <div class="crumb" id="crumb"><b>lume</b> · Revisar</div>
       <div class="segmented" role="group" aria-label="Modo" id="modes">
         <button class="seg" data-mode="review" aria-pressed="true">Revisar</button>
         <button class="seg" data-mode="build" aria-pressed="false">Construir</button>
@@ -245,8 +245,8 @@ select.field{padding-right:28px}
       <section data-screen="empty">
         <div class="empty">
           <div class="empty__icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
-          <h1 class="empty__title">O que você quer entender em <span class="mono">noct</span>?</h1>
-          <p class="empty__lead">Somente leitura. O NOCT lê os arquivos permitidos do projeto e responde. Nada é executado nem alterado.</p>
+          <h1 class="empty__title">O que você quer entender em <span class="mono">lume</span>?</h1>
+          <p class="empty__lead">Somente leitura. O Lume lê os arquivos permitidos do projeto e responde. Nada é executado nem alterado.</p>
           <div class="suggest">
             <button>Resumo do projeto<small>O que é, como está organizado</small></button>
             <button>Onde está a lógica de X<small>Encontrar arquivos e funções</small></button>
@@ -275,7 +275,7 @@ select.field{padding-right:28px}
             <p>A chave é cifrada com <code>XChaCha20-Poly1305</code> e a chave mestra fica no cofre do sistema operacional, não no banco.</p>
             <p>Sobre logs: o tipo <code>SecretString</code> tem <code>Debug</code> e <code>Display</code> redigidos, então ela aparece como <code>[redigido]</code> se cair num erro.</p>
           </div>
-          <div class="sources"><span class="chip mono">crates/noct-secrets/src/vault.rs</span><span class="chip mono">crates/noct-core/src/redact.rs</span></div>
+          <div class="sources"><span class="chip mono">crates/lume-secrets/src/vault.rs</span><span class="chip mono">crates/lume-core/src/redact.rs</span></div>
           <div class="msg-tools">
             <button class="tool"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copiar</button>
             <button class="tool"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>Salvar</button>
@@ -289,8 +289,8 @@ select.field{padding-right:28px}
         <div class="card consent" data-screen="consent">
           <div class="consent__icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/></svg></div>
           <div>
-            <h3>Enviar arquivos de <span class="mono">noct</span> ao OpenRouter?</h3>
-            <p>É a primeira pergunta neste projeto. Para responder, o NOCT envia:</p>
+            <h3>Enviar arquivos de <span class="mono">lume</span> ao OpenRouter?</h3>
+            <p>É a primeira pergunta neste projeto. Para responder, o Lume envia:</p>
             <ul>
               <li><b>Sua pergunta</b> e o histórico desta conversa</li>
               <li><b>Até 128 KiB de texto</b> do projeto, sem <span class="mono">.env</span>, chaves e certificados</li>
@@ -305,7 +305,7 @@ select.field{padding-right:28px}
         <div><h1 class="h1">Construir</h1><p class="lead">A IA propõe alterações. Você aprova cada uma, e tudo pode ser desfeito.</p></div>
         <div class="card soon">
           <div class="step"><span class="step__n">1</span><p><b>Você descreve</b> o que quer mudar.</p></div>
-          <div class="step"><span class="step__n">2</span><p><b>O NOCT mostra o diff</b> de cada arquivo antes de tocar em qualquer coisa.</p></div>
+          <div class="step"><span class="step__n">2</span><p><b>O Lume mostra o diff</b> de cada arquivo antes de tocar em qualquer coisa.</p></div>
           <div class="step"><span class="step__n">3</span><p><b>Você aprova ou recusa</b> por arquivo. Um ponto de restauração é criado antes.</p></div>
         </div>
         <p class="lead">Chega na próxima versão.</p>
@@ -338,7 +338,7 @@ select.field{padding-right:28px}
         <div class="group">
           <div class="group__title">Projetos com permissão de envio</div>
           <div class="list">
-            <div class="item"><div class="item__txt"><div class="item__name">noct</div><div class="item__desc">Permitido em 18 nov</div></div><button class="btn btn--ghost">Revogar</button></div>
+            <div class="item"><div class="item__txt"><div class="item__name">lume</div><div class="item__desc">Permitido em 18 nov</div></div><button class="btn btn--ghost">Revogar</button></div>
             <div class="item"><div class="item__txt"><div class="item__name">frx</div><div class="item__desc">Ainda não pediu</div></div></div>
           </div>
           <div class="foot-note">A permissão é pedida na primeira pergunta de cada projeto.</div>
@@ -359,7 +359,7 @@ select.field{padding-right:28px}
 
     <div class="composer-wrap" id="composerWrap"><div class="composer">
       <label for="ask" class="sr-only">Pergunte sobre o projeto</label>
-      <textarea id="ask" rows="1" placeholder="Pergunte sobre noct…"></textarea>
+      <textarea id="ask" rows="1" placeholder="Pergunte sobre lume…"></textarea>
       <div class="composer__bar">
         <button class="pill" data-go="settings"><span class="dot"></span><span class="mono">deepseek-chat-v3:free</span></button>
         <span class="composer__hint">Enter envia · Shift+Enter quebra linha</span>
@@ -379,7 +379,7 @@ function show(screen){
   $('#modes').style.visibility=settings?'hidden':'visible';
   $('#topEnd').style.visibility=settings||build?'hidden':'visible';
   $('#settingsLink').setAttribute('aria-current',String(settings));
-  $('#crumb').innerHTML=settings?'<b>Ajustes</b>':'<b>noct</b> · '+(build?'Construir':'Revisar');
+  $('#crumb').innerHTML=settings?'<b>Ajustes</b>':'<b>lume</b> · '+(build?'Construir':'Revisar');
   $$('.seg').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===(build?'build':'review'))));
   const nokey=screen==='nokey';
   $('#modelDot').className='dot'+(nokey?' dot--off':'');

@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  REFERÊNCIA VISUAL do NOCT. Não é código de produção.
+  REFERÊNCIA VISUAL do Lume. Não é código de produção.
   Aqui o JS e o <style> estão inline só para abrir com duplo clique.
   No app real (CSP style-src 'self', script-src 'self'): CSS em arquivo
   externo, classes e data-theme, nenhum atributo style=.
@@ -9,7 +9,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NOCT, referência visual (vidro no painel)</title>
+<title>Lume, referência visual (vidro no painel)</title>
 <style>
 :root, [data-theme="light"] {
   --bg:#FBFBFC; --side:#F3F3F5; --surface:#FFFFFF; --text:#1D1D1F; --muted:#5F6068;
@@ -154,14 +154,14 @@ body{background:var(--bg-a)}
 <span class="blob-extra" style="left:78%;top:55%;width:300px;height:300px;background:var(--blob2)"></span>
   <aside class="sidebar">
     <div class="sidebar__top">
-      <span class="brand">NOCT</span>
+      <span class="brand">Lume</span>
       <button type="button" class="icon-btn row" id="theme" aria-label="Alternar tema claro e escuro">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
       </button>
     </div>
     <nav class="nav" aria-label="Projetos">
       <div class="nav__label">Projetos</div>
-      <button type="button" class="nav__item row" aria-current="true">noct</button>
+      <button type="button" class="nav__item row" aria-current="true">lume</button>
       <button type="button" class="nav__item row">frx</button>
       <button type="button" class="nav__item row">ovra</button>
     </nav>
@@ -190,7 +190,7 @@ body{background:var(--bg-a)}
       <section data-panel="review" class="stack">
         <div><h1 class="h1">Revisão</h1><p class="lead">Análise somente leitura, com as evidências ao lado de cada achado.</p></div>
         <article class="card"><div class="finding__head"><span class="sev sev--high">Alta</span><h2 class="h2">O round trip do keyring falha no Linux</h2></div><code class="path">.github/workflows/keyring-round-trip.yml</code><p class="body">O daemon não chega a desbloquear antes do primeiro acesso, e o teste devolve SecureStorageUnavailable.</p></article>
-        <article class="card"><div class="finding__head"><span class="sev sev--mid">Média</span><h2 class="h2">Listar embeddings reordena o workspace a cada página</h2></div><code class="path">crates/noct-db</code><p class="body">Sem estatísticas do SQLite, a travessia de 200 mil linhas levou cerca de 24 s. Com ANALYZE, caiu para menos de 1 s.</p></article>
+        <article class="card"><div class="finding__head"><span class="sev sev--mid">Média</span><h2 class="h2">Listar embeddings reordena o workspace a cada página</h2></div><code class="path">crates/lume-db</code><p class="body">Sem estatísticas do SQLite, a travessia de 200 mil linhas levou cerca de 24 s. Com ANALYZE, caiu para menos de 1 s.</p></article>
         <article class="card"><div class="finding__head"><span class="sev sev--low">Baixa</span><h2 class="h2">Workflows herdados ainda usam tags</h2></div><code class="path">.github/workflows</code><p class="body">As Actions do Electron seguem fixadas por tag. Fixe cada uma pelo SHA do commit.</p></article>
       </section>
 
@@ -198,12 +198,12 @@ body{background:var(--bg-a)}
         <div><h1 class="h1">Construir</h1><p class="lead">Cada comando espera a sua aprovação. Toda alteração pode ser revertida.</p></div>
         <section class="card">
           <div class="eyebrow">AGUARDANDO APROVAÇÃO</div>
-          <code class="cmd">cargo test -p noct-secrets</code>
+          <code class="cmd">cargo test -p lume-secrets</code>
           <div class="actions" id="approval"><button type="button" class="btn">Negar</button><button type="button" class="btn btn--primary" id="approve">Aprovar</button></div>
           <p class="lead" id="approved" hidden>Aprovado. O comando está rodando.</p>
         </section>
         <section class="card card--flush">
-          <div class="card__head"><code class="path">crates/noct-secrets/src/vault.rs</code><button type="button" class="btn btn--ghost row">Reverter</button></div>
+          <div class="card__head"><code class="path">crates/lume-secrets/src/vault.rs</code><button type="button" class="btn btn--ghost row">Reverter</button></div>
           <div class="diff">
             <div class="diff__line diff__line--del"><span aria-hidden="true">−</span><span>keyring.set_password(&amp;reference, &amp;secret)?;</span></div>
             <div class="diff__line diff__line--add"><span aria-hidden="true">+</span><span>let key = master_key()?;</span></div>

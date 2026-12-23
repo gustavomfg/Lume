@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Switches the glass layer of the shell's window for a comparison: `on` paints the panes with blur over the
 // gradient, `off` keeps the solid colours. It changes one attribute, data-glass, on the <html> element of
-// crates/noct-ui/index.html, and nothing else. The committed default is `on`.
+// crates/lume-ui/index.html, and nothing else. The committed default is `on`.
 //
 // Usage:
 //   node scripts/set-glass.mjs status
@@ -18,14 +18,14 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const page = path.join(root, 'crates', 'noct-ui', 'index.html')
+const page = path.join(root, 'crates', 'lume-ui', 'index.html')
 const VALUES = ['on', 'off']
 const ATTRIBUTE = /(<html\b[^>]*\sdata-glass=")(on|off)(")/
 
 function current(text) {
   const match = text.match(ATTRIBUTE)
   if (!match) {
-    throw new Error('crates/noct-ui/index.html has no data-glass attribute on its <html> element')
+    throw new Error('crates/lume-ui/index.html has no data-glass attribute on its <html> element')
   }
   return match[2]
 }
@@ -40,7 +40,7 @@ const text = fs.readFileSync(page, 'utf8')
 const before = current(text)
 
 if (command === 'status') {
-  console.log(`data-glass="${before}" in crates/noct-ui/index.html`)
+  console.log(`data-glass="${before}" in crates/lume-ui/index.html`)
   process.exit(0)
 }
 
@@ -50,5 +50,5 @@ if (before === command) {
 }
 
 fs.writeFileSync(page, text.replace(ATTRIBUTE, `$1${command}$3`))
-console.log(`data-glass changed from "${before}" to "${command}" in crates/noct-ui/index.html`)
+console.log(`data-glass changed from "${before}" to "${command}" in crates/lume-ui/index.html`)
 console.log('Restart the shell to see it. Run `node scripts/set-glass.mjs on` to restore the default.')

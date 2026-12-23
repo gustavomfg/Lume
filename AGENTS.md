@@ -24,9 +24,8 @@ implicit step when the existing product flow keeps them separate.
 
 ## Current release line
 
-Current release line: `0.1.0` (the Rust product; the Electron line ended at `1.0.5`). The historical `v1.0.1` tag and release assets
-must not be moved or modified. The previous TypeScript and Electron product is
-kept at the tag `electron-final`; nothing in this branch depends on it.
+Current release line: `0.2.0`. Existing tags and release assets must not be
+moved or modified.
 
 Current priorities:
 
@@ -44,17 +43,17 @@ keep provider credentials in the main process and support local endpoints.
 
 - Rust workspace (toolchain pinned in `rust-toolchain.toml`, with the
   `wasm32-unknown-unknown` target)
-- Tauri 2 shell (`crates/noct-app`), with its plugins pinned in `Cargo.toml`
+- Tauri 2 shell (`crates/lume-app`), with its plugins pinned in `Cargo.toml`
 - Leptos 0.8 interface, client-side rendered and compiled to WebAssembly with
-  trunk (`crates/noct-ui`)
-- SQLite through the Rust persistence crate (`crates/noct-db`)
-- Operating-system credential stores (`crates/noct-secrets`)
+  trunk (`crates/lume-ui`)
+- SQLite through the Rust persistence crate (`crates/lume-db`)
+- Operating-system credential stores (`crates/lume-secrets`)
 - serde / serde_json for every boundary contract
 - Node.js 24 and npm 11 only for the launcher (`scripts/run-rust-shell.mjs`),
   the Node tests of the scripts and the Playwright (Chromium) checks
 
-There is no Electron, React, TypeScript or Vite code in this branch. Do not
-reintroduce them without an explicit architectural decision.
+Do not add a second interface or shell stack (Electron, React, TypeScript, Vite)
+without an explicit architectural decision.
 
 Required development environment:
 
@@ -90,7 +89,7 @@ changes them:
 
 - The interface reaches native capabilities only through Tauri commands that
   are listed in the capability files and covered by the ACL test
-  (`crates/noct-app/tests/capabilities.rs`). Never grant a broad or generic
+  (`crates/lume-app/tests/capabilities.rs`). Never grant a broad or generic
   permission to the window.
 - Every command validates its input against its contract and returns a
   `CommandError` with a code and a fixed message; causes, paths and stacks stay
@@ -132,7 +131,7 @@ not modify the workspace.
 
 Build Mode may modify files only within the configured workspace, one approved
 change at a time, according to the path rules of
-`noct_core::file_change::check_relative_path`. Preserve visibility of the
+`lume_core::file_change::check_relative_path`. Preserve visibility of the
 changed files, the diffs, the approvals and undo.
 
 ### Docs Mode (Documentar)
@@ -153,6 +152,7 @@ When changing persistence:
 - reject duplicate or inconsistent identifiers;
 - avoid partial writes; use atomic writes for files in the data folder;
 - preserve restrictive permissions;
+- never edit a released schema file; add a new one (`docs/database.md`);
 - test migration from the previous supported schema;
 - preserve existing user data unless deletion is explicitly required.
 
@@ -186,8 +186,8 @@ budget, or clearly observable reduction in work.
 
 ## UI, accessibility, and design system
 
-Respect the existing Nocturne design language (`DESIGN.md`,
-`docs/New_Design/`) and the tokens of `crates/noct-ui/shell.css`.
+Respect the existing Lume design language (`DESIGN.md`,
+`docs/New_Design/`) and the tokens of `crates/lume-ui/shell.css`.
 
 Preserve:
 
@@ -209,20 +209,20 @@ and, when possible, in the real window.
 
 Respect existing boundaries:
 
-- `crates/noct-core/` — pure rules, contracts and limits (no I/O);
-- `crates/noct-app/` — the Tauri shell: commands, capabilities, services,
+- `crates/lume-core/` — pure rules, contracts and limits (no I/O);
+- `crates/lume-app/` — the Tauri shell: commands, capabilities, services,
   provider transport;
-- `crates/noct-ui/` — the interface (Leptos, WebAssembly);
-- `crates/noct-db/` — persistence and migrations;
-- `crates/noct-secrets/` — credential stores;
-- `crates/noct-native/` — native helpers;
+- `crates/lume-ui/` — the interface (Leptos, WebAssembly);
+- `crates/lume-db/` — persistence and migrations;
+- `crates/lume-secrets/` — credential stores;
+- `crates/lume-native/` — native helpers;
 - `scripts/` — launcher, Chromium checks and release tooling;
 - `docs/` — architecture, protocols, security, and workflows.
 
 Before creating a module:
 
 1. Search for an existing responsibility.
-2. Reuse shared contracts and canonical limits (`noct_core::limits`).
+2. Reuse shared contracts and canonical limits (`lume_core::limits`).
 3. Avoid duplicate utilities and competing abstractions.
 4. Keep interface, shell and core responsibilities separate.
 
@@ -264,9 +264,9 @@ Minimum source validation:
 ```bash
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo clippy -p noct-ui --target wasm32-unknown-unknown -- -D warnings
+cargo clippy -p lume-ui --target wasm32-unknown-unknown -- -D warnings
 cargo test --workspace
-(cd crates/noct-ui && trunk build --release)
+(cd crates/lume-ui && trunk build --release)
 npm test
 npm run check:csp
 npm run check:ui
@@ -274,7 +274,7 @@ npm run check:ui
 
 CI runs the same steps in `.github/workflows/rust-shell-validation.yml`.
 
-# Nocturne Philosophy
+## Engineering philosophy
 
 When faced with multiple valid implementations, prefer the solution that:
 

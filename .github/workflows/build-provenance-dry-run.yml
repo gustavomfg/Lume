@@ -3,8 +3,7 @@ name: Build provenance dry run
 # A dry run of build provenance attestation, approved for this branch only. It writes a small subject file from the commit
 # and the run, and attests that file with actions/attest-build-provenance. It publishes nothing: no release, no asset, no
 # package, and no change to any branch. It uses no repository secret. The attestation is signed with the OpenID Connect
-# token that GitHub issues to the job, which needs the `id-token` permission and no stored credential. The Electron release
-# workflows are not changed by it.
+# token that GitHub issues to the job, which needs the `id-token` permission and no stored credential.
 
 on:
   push:

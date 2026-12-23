@@ -1,5 +1,4 @@
-// The few matchers of the release-workflow checks, on node:assert. The checks keep their assertions and messages;
-// only the test runner changed from vitest to node:test. Each matcher fails with the message the caller gave.
+// The few matchers of the release-workflow checks, on node:assert. Each matcher fails with the message the caller gave.
 import assert from 'node:assert/strict'
 
 function fail(message, fallback) {
