@@ -2,12 +2,12 @@
 
 This note records the measurements behind the query-plan section of
 [ADR 0002](../adr/0002-envelope-provider-credentials.md). It covers the keyset listings of
-`semantic_units` in the Rust migration (`crates/noct-db`): the embeddings listing and the file-unit listing.
+`semantic_units` in the Rust migration (`crates/lume-db`): the embeddings listing and the file-unit listing.
 The decision it supports is in the ADR.
 
 ## Method
 
-- Engine: SQLite 3.54.1, the version the `noct-db` build reports (`BENCH sqlite` line of the benchmark).
+- Engine: SQLite 3.54.1, the version the `lume-db` build reports (`BENCH sqlite` line of the benchmark).
 - Databases are in memory. Release build, one run per configuration, on a Linux development workstation.
 - Synthetic rows: 8-dimensional embeddings, random identifiers, 200 units per file.
 - Page size 500, the listing's maximum. A **page walk** is one full walk of the selected workspace, page by page.
@@ -18,13 +18,13 @@ The decision it supports is in the ADR.
 Reproduce, from the repository root:
 
 ```bash
-cargo test --release -p noct-db --lib embedding_listings_at_fifty_and_two_hundred_thousand_rows -- --ignored --nocapture
-cargo test --release -p noct-db --lib a_workspace_listing_alone_and_among_ten_workspaces -- --ignored --nocapture
-cargo test --release -p noct-db --lib pragma_optimize -- --ignored --nocapture --test-threads=1
-cargo test --release -p noct-db --test semantic_statistics measure_statistics_by_size -- --ignored --nocapture
+cargo test --release -p lume-db --lib embedding_listings_at_fifty_and_two_hundred_thousand_rows -- --ignored --nocapture
+cargo test --release -p lume-db --lib a_workspace_listing_alone_and_among_ten_workspaces -- --ignored --nocapture
+cargo test --release -p lume-db --lib pragma_optimize -- --ignored --nocapture --test-threads=1
+cargo test --release -p lume-db --test semantic_statistics measure_statistics_by_size -- --ignored --nocapture
 ```
 
-Each line of output is prefixed with `BENCH`. The tests are in `crates/noct-db/src/repositories/semantic_index.rs`
+Each line of output is prefixed with `BENCH`. The tests are in `crates/lume-db/src/repositories/semantic_index.rs`
 (`benchmark_tests`).
 
 ## Query plans
@@ -91,7 +91,7 @@ analyzed, it stores the estimates that keep the slow plan for one large workspac
 
 ### Checking the statistics, and refreshing them
 
-The rule in `crates/noct-db/src/statistics.rs` runs at open and at close. It refreshes the statistics only when the
+The rule in `crates/lume-db/src/statistics.rs` runs at open and at close. It refreshes the statistics only when the
 table is large and the stored figures do not describe it. Measured with one workspace, release build, one run (the
 `BENCH` lines below):
 
@@ -107,7 +107,7 @@ BENCH rows=50000 count=50000 workspaces=1 optimize_ms=8 sampled=[50000 1409 1409
 BENCH rows=200000 count=200000 workspaces=1 optimize_ms=20 sampled=[200000 1409 1409 1409] count_us=1563 distinct_us=27 analyze_us=169431 exact=[200000 200000 200000 200000]
 ```
 
-Reproduce: `cargo test --release -p noct-db --test semantic_statistics measure_statistics_by_size -- --ignored --nocapture`.
+Reproduce: `cargo test --release -p lume-db --test semantic_statistics measure_statistics_by_size -- --ignored --nocapture`.
 The `sampled` and `exact` columns are the four figures of `sqlite_stat1` for `idx_semantic_units_workspace_status`,
 which is on `(workspace, status, updated_at DESC)`: the table's rows, then the rows per prefix of one, two and three
 columns. The rule reads the first two, the table's rows and the rows per workspace. The `optimize_ms` figure
@@ -119,7 +119,7 @@ total alone would accept these estimates, so the rule compares both figures with
 analysis at every open would cost 12 to 170 ms and write to the database each time. The check reads only, and it
 costs 17 µs to 1.6 ms. That is why it is a check and not an analysis.
 
-Detection, one test per state (`crates/noct-db/tests/semantic_statistics.rs`):
+Detection, one test per state (`crates/lume-db/tests/semantic_statistics.rs`):
 
 | State of the database | Result | Test |
 |---|---|---|
@@ -164,8 +164,7 @@ These numbers are from that run and were not measured again after the removal:
   index it took 298 ms with statistics and 435 ms without.
 - One workspace, 200,000 rows: the page walk took 483 ms, against about 24 s without the index and without statistics.
 
-The index is deferred. It needs a versioned migration, and that migration must wait until the Electron build no
-longer reads the database. See the ADR.
+The index is deferred: no production routine walks the embeddings yet.
 
 ## Limits
 
@@ -175,8 +174,6 @@ longer reads the database. See the ADR.
 - No real user database was measured.
 - The `ANALYZE` cost is measured on this machine only.
 - The 10,000-unit threshold for a large round is a judgement. It was not measured, and it is not a budget.
-- A database closed by the TypeScript build should hold the sampled estimates of `PRAGMA optimize`, as the Rust
-  tests reproduce on a Rust-written database. That was not measured on a database the TypeScript build closed.
 - The check reads the workspace figure only. The figure of the (workspace, status) prefix is not checked.
 - The 10% tolerance is a judgement. The check costs were measured once, on this machine.
 - The failure tests inject the failure with an authorizer hook that denies `ANALYZE` checks. A lock held by another

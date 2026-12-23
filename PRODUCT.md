@@ -35,4 +35,4 @@ Visible keyboard focus, dialog focus containment and restoration, reduced-motion
 
 ## Evidence on Hand
 
-Existing product implementation in crates/noct-ui/, the interface check in Chromium (scripts/check-shell-ui.mjs), and the README captures in docs/images/. These captures use demonstration data, not customer claims.
+Existing product implementation in crates/lume-ui/ and the interface check in Chromium (scripts/check-shell-ui.mjs). The check uses demonstration data, not customer claims.

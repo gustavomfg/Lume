@@ -1,9 +1,9 @@
 [workspace]
 resolver = "3"
-members = ["crates/noct-app", "crates/noct-core", "crates/noct-db", "crates/noct-native", "crates/noct-secrets", "crates/noct-ui"]
+members = ["crates/lume-app", "crates/lume-core", "crates/lume-db", "crates/lume-native", "crates/lume-secrets", "crates/lume-ui"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 publish = false

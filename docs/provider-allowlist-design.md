@@ -1,9 +1,9 @@
 # Provider endpoint allowlist: design
 
-- **Status:** Proposed. Nothing is implemented. Waiting for maintainer review.
-- **Date:** 2026-11-17, reviewed against `migration/rust` at `0ae0fb8`.
-- **Scope:** the endpoints of the Chat Completions adapter (built-in presets and "Other"), in the TypeScript implementation that ships today and in the Rust port that replaces it.
-- **Related:** [security.md](security.md), [providers.md](providers.md), [ADR 0001](adr/0001-rust-migration.md), [ADR 0002](adr/0002-envelope-provider-credentials.md).
+- **Status:** Partly implemented: OpenRouter only (section 13). The rest is a proposal.
+- **Date:** 2026-11-17.
+- **Scope:** the endpoints of the Chat Completions adapter (built-in presets and "Other").
+- **Related:** [architecture](architecture.md), [the chat](provider-chat.md), [ADR 0002](adr/0002-envelope-provider-credentials.md).
 
 ## 1. Policy being designed
 
@@ -14,7 +14,7 @@ From the maintainer's brief:
 - every resolved address and every redirect is checked, so no request reaches an internal network or a loopback service the user did not authorize;
 - provider keys stay in the main process, and the renderer sees only "configured: yes or no".
 
-The last point already holds. The first three hold only in part (section 3).
+For OpenRouter all four hold. Hosts approved by the person are not implemented.
 
 ## 2. Threat model
 
@@ -35,26 +35,16 @@ Threats:
 
 Out of scope: a malicious host the user approved; a compromised operating system or user account; certificate pinning to vendors; a process already running as the user that impersonates a local preset.
 
-## 3. Current behavior (TypeScript, the reference)
+## 3. Current behavior
 
-| Concern | Where | Behavior today |
-| --- | --- | --- |
-| Built-in endpoints | `shared/ai/providerCatalog.ts`, `providerCatalog` | Eight presets with a fixed `baseUrl`: six remote, two loopback (Ollama, LM Studio). |
-| URL syntax | `electron/ai/providers/chat-completions/config.ts`, `validateBaseUrl` | Rejects credentials, query, fragment and schemes other than HTTP and HTTPS. |
-| Plain HTTP | same, `validateBaseUrl` | Allowed only when `source` is `local` and the host is loopback. |
-| Name and literal address checks | same, `isUnsafeRemoteHost` | For `remote` only: refuses `localhost`, `metadata.google.internal` and literal IP addresses outside the public ranges. |
-| Transport choice | `electron/ai/providers/chat-completions/adapter.ts`, constructor | `remote` uses `createRemoteProviderTransport()`. `local` uses the global `fetch` with no address check. |
-| Remote DNS and connection | `adapter.ts`, `createRemoteProviderTransport`, `resolveProviderHost`, `requestPinnedAddress` | Requires HTTPS, resolves every address, refuses if any address is not public, and connects through a pinned lookup over that same snapshot. The socket never resolves the name again. |
-| Redirects | `adapter.ts`, `redirect: 'error'` on the fetch calls; `requestPinnedAddress` does not follow redirects | Refused for both transports. |
-| Consent | `ProviderConfigurationService` create and update | Saving the connection is the only consent. No record names the approved host. |
-| Tests | `tests/chatCompletionsProviderAdapter.test.ts` | Cover the HTTP loopback rule, the refusal of mixed or private DNS answers, and the IPv4 fallback when DNS lists IPv6 first. No test title names redirects; the word appears in the file, but the refusal is not confirmed by a named test. |
+OpenRouter is the only approved endpoint. Section 13 says how each open question is answered in the code
+(`crates/lume-core/src/ai/network.rs`, `crates/lume-app/src/provider_transport.rs`). There is no local endpoint, no
+endpoint typed by the person and no screen for approvals.
 
 ## 4. Gaps against the policy
 
-- **G1. Local endpoints skip the address check.** `source: 'local'` accepts `https://` to any host, including `https://10.0.0.5`, or to a name that resolves to a private address. The request uses the global `fetch` with no DNS check. No approval is involved. This is the main gap.
-- **G2. No built-in list and no per-host approval.** "Other" accepts any public HTTPS host, and saving the form is the only consent.
-- **G3. No port rule.** Remote sources accept `https://host:8443` or any other port.
-- **G4. Documentation wording.** [security.md](security.md) says remote providers "validate all resolved addresses". That is true for remote sources only. Until G1 is closed, the sentence should say "remote sources".
+- **G1. Local endpoints.** When they are added, they must pass the address check like the remote ones.
+- **G2. Per-host approval.** Hosts approved by the person are designed here and not implemented.
 
 ## 5. Built-in host list (proposal)
 
@@ -122,61 +112,49 @@ The renderer keeps its rule: it sees `credentialConfigured` and never the key. T
 - **Shared contracts** (`shared/ai/providerConfiguration.ts`, `shared/ai/providerConfigurationSchemas.ts`):
   - a new error code `host-not-approved` in `ProviderConfigurationErrorCode`; the message must not reveal internal addresses;
   - a `ProviderHostApproval` type with `id`, `host`, `port`, `scope` and `approvedAt`;
-  - Zod schemas for the approval input: host length, port from 1 to 65535, and scope from an enum.
+  - Contracts for the approval input: host length, port from 1 to 65535, and scope from an enum.
 - **Main process:** `ProviderConfigurationService` create, update and diagnose check the approval before the adapter is built. A new approval store supports list, approve and revoke.
-- **Preload:** named methods only, following the existing rule: `providerHostApprovals.list()`, `.approve(input)`, `.revoke(id)`.
-- **IPC handler:** checks the origin (main window only), validates the payload with Zod, and applies the same rate limit as the other provider calls. Approval input from any other origin is refused.
+- **Commands:** list, approve and revoke, granted to the main window only, with the payload validated like every other command.
 - **Error behaviour:** `host-not-approved` is returned without an address, and diagnostics do not record resolved addresses.
-- **Rust port:** the same error code and schemas in `noct-core`, the handler in `noct-app`, and the DNS and pinned connection in the Rust adapter when phase 5 starts. The choice of a crate for the pinned connection needs the dependency review AGENTS.md requires; this document does not make that choice.
-- **Database:** an approval table is a schema change. It would make the first migration after 32 and would raise the version that the Electron runtime refuses (`electron/database/DatabaseRuntime.ts`). See question Q4 before choosing.
+- **Database:** an approval table is a schema change. It would be a new migration ([database](database.md)). See question Q4 before choosing.
 
 ## 10. Test cases
 
-Existing, to keep:
-
-- plain HTTP outside loopback is refused for both sources (`tests/chatCompletionsProviderAdapter.test.ts`, the loopback test);
-- a mixed or private DNS answer is refused before connecting (the remote transport test);
-- an IPv6-first DNS answer falls back to IPv4 through the socket (the same file).
-
-New, written with the implementation:
+To write with the implementation:
 
 1. `local` with `https://10.0.0.5` and no approval: `host-not-approved`, and no connection attempt.
 2. `local` with an approved `private-network` host: connects. The same host answering `169.254.169.254` is refused even with the approval.
 3. `remote` on port 8443 without an approval: refused. With an approval: connects.
 4. An approved host answers 302 to `http://127.0.0.1` or to a private address: the redirect is not followed and the request fails.
 5. Rebinding: the resolver returns a public address at the check and a private one on a second lookup. The socket uses only the snapshot, and the private address is never contacted.
-6. Mixed answer for a `local` source: refused. Today such an answer goes through `fetch` unchecked.
+6. Mixed answer for a `local` source: refused.
 7. A revoked approval: the next request is refused, and the connection is shown as disabled.
 8. IPC: an approval from a non-main origin, or with an unknown field, is refused. The list response contains no credential.
 9. A saved connection whose host is changed needs its key again.
 10. A loopback port that is not a preset, without a `loopback` approval: refused.
-11. Rust side, when the approval table lands: a schema-32 database upgrades inside one transaction, and the rollback path follows the rules of ADR 0002.
+11. When the approval table lands: a database of the previous version upgrades inside one transaction.
 
 ## 11. Questions for review
 
 - **Q1.** Should a loopback port that is not a preset need an approval (proposed: yes), or stay open as it is today?
 - **Q2.** Should `private-network` exist in the first version? The alternative is to refuse every non-loopback address for local sources, which closes G1 without a new scope.
 - **Q3.** Is the approval granularity host and port (proposed), or host only?
-- **Q4.** Where do approvals live? A new table needs a migration, which the Electron runtime refuses above version 32. Storing them in the existing settings store needs no migration, but first confirm that the settings store can hold a list.
+- **Q4.** Where do approvals live? A new table needs a migration. The settings store needs none, and already holds a list (`agentProfiles`).
 - **Q5.** The Mistral and xAI base URLs must be confirmed (section 5) before the built-in list is final.
 - **Q6.** Should "Other" keep a single form, or add a separate confirmation step that writes the host out in full?
 
-## 12. What this document does not change
+## 13. Answers in the code
 
-No code, no schema, no workflow and no existing document changes with this proposal. The embedding consent flow in [providers.md](providers.md) is outside its scope.
-
-## 13. Beta 1 answers in the Rust port
-
-The owner's review of this proposal is pending. Until it is recorded, the Rust port of beta 1 takes the most restrictive answer to each question, and the code enforces it. Each answer can be widened later by a new decision; none is widened silently.
+The owner's review of this proposal is pending. Until it is recorded, the code takes the most restrictive answer to each question, and the code enforces it. Each answer can be widened later by a new decision; none is widened silently.
 
 - **Q1.** Not applicable in beta 1: no loopback endpoint is in the list. The policy refuses any host or port that is not approved, so a loopback port that is not approved is refused.
-- **Q2.** Restrictive: a local source reaches loopback only. The `private-network` scope is not implemented. This closes G1 in the Rust port (`check_addresses`, `allowed_class`, tests in `crates/noct-core/tests/provider_network.rs`). The TypeScript product still has G1 open, because it is outside this change.
+- **Q2.** Restrictive: a local source reaches loopback only. The `private-network` scope is not implemented. See `check_addresses`, `allowed_class` and the tests in `crates/lume-core/tests/provider_network.rs`.
 - **Q3.** Restrictive: the approval is per host and port. A host approved on 443 does not reach 8443.
-- **Q4.** Restrictive: beta 1 adds no approval table and no migration. The approvals are the built-in list in `crates/noct-core/src/ai/network.rs`. The per-project consent of beta 1 is kept in the settings store under the `maintenance.consent.openrouter.` prefix, which both readers hide. `provider_consent_grant` and `provider_consent_revoke` write it (`crates/noct-app/src/consent.rs`), and the version string is `openrouter-v1`.
+- **Q4.** Restrictive: beta 1 adds no approval table and no migration. The approvals are the built-in list in `crates/lume-core/src/ai/network.rs`. The per-project consent of beta 1 is kept in the settings store under the `maintenance.consent.openrouter.` prefix, which both readers hide. `provider_consent_grant` and `provider_consent_revoke` write it (`crates/lume-app/src/consent.rs`), and the version string is `openrouter-v3`.
 - **Q5.** Restrictive: the built-in list holds OpenRouter alone. Mistral and xAI are not added until their base URLs are confirmed.
 - **Q6.** Restrictive: beta 1 has no "Other" endpoints. The form that would accept one does not exist yet.
 
-Redirects are refused for every source (`check_status`). The connection timeout, the request timeout and the reply size limit are in `crates/noct-core/src/limits.rs`, module `provider_network`. No HTTP client exists in beta 1, so no code applies these values yet. The pinned connection of section 8, step 4, is not implemented in beta 1: the reqwest dependency that would carry it is waiting for the owner's decision on its native build (see `docs/status.md`).
+Redirects are refused for every source (`check_status`). The connection timeout, the request timeout and the reply size limit are in `crates/lume-core/src/limits.rs`, module `provider_network`. `provider_transport.rs` applies them, and connects only to the addresses that were checked.
 
 ### 13.1 The model list (`GET /api/v1/models`, 2026-11-19)
 
@@ -184,10 +162,10 @@ The owner asked to choose the model from OpenRouter's list instead of typing its
 as the chat, under the same built-in approval (`openrouter.ai`, port 443, remote source). Nothing in the approvals, the
 address scope, the redirect rule or the time caps changed. What is new:
 
-- **Path.** `https://openrouter.ai/api/v1/models` (`OPENROUTER_MODELS_PATH` in `crates/noct-core/src/ai/catalog.rs`). The
+- **Path.** `https://openrouter.ai/api/v1/models` (`OPENROUTER_MODELS_PATH` in `crates/lume-core/src/ai/catalog.rs`). The
   approval is per host and port, so no new approval was needed.
 - **No credential.** The endpoint is public. The request is a `GET` with `Accept: application/json` and no `Authorization`
-  header, no key and no cookie (`fetch_json` in `crates/noct-app/src/provider_transport.rs`; a test reads the request the
+  header, no key and no cookie (`fetch_json` in `crates/lume-app/src/provider_transport.rs`; a test reads the request the
   fake server received).
 - **Own size cap.** The list is larger than a chat reply, so it has its own cap of 4 MiB
   (`limits::model_catalog::MAXIMUM_RESPONSE_BYTES`). A `Content-Length` over the cap is refused before the body is read; a
@@ -196,7 +174,7 @@ address scope, the redirect rule or the time caps changed. What is new:
   `id` fails `validated_model_id` is dropped; a name loses control characters and is cut to 120 characters; every other
   field is ignored. The window receives these four values and shows them as text.
 - **Cache and cancel.** A list that was read is kept in memory for one hour (`ModelCatalog` in
-  `crates/noct-app/src/model_catalog.rs`). One read runs at a time; `models_list_cancel` stops it. A failed or cancelled read
+  `crates/lume-app/src/model_catalog.rs`). One read runs at a time; `models_list_cancel` stops it. A failed or cancelled read
   is not kept.
 - **Typed failures.** `models-network` (policy, DNS, connection, timeout, redirect or error status), `models-invalid` (not a
   list, or cut), `models-too-large`, `models-cancelled`, `models-busy`. No part of the reply is put in a message.

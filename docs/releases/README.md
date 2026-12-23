@@ -1,7 +1,9 @@
-# Release notes of the Rust line
+# Release notes
 
-`shell-release.yml` publishes a `rust-vX.Y.Z` tag only when `docs/releases/<tag>.md` exists for that tag, and it fails
-without it. Write the notes of a version here before tagging it.
+`shell-release.yml` publishes a `rust-vX.Y.Z` tag only when `docs/releases/<tag>.md` exists for that tag. Write the notes
+of a version here before tagging it.
 
-The notes of the Electron line (up to `1.0.5`) are not kept on this branch. They are in the tag `electron-final`, for
-example `git show electron-final:docs/releases/v1.0.5.md`.
+A `lume-vX.Y.Z` tag starts no workflow. It marks a pre-release published by hand with the unsigned installers and the
+`SHA256SUMS` of a `build-installers` run on the tagged commit. The updater feed is not touched.
+
+- [lume-v0.2.0](lume-v0.2.0.md)

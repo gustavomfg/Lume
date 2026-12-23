@@ -23,8 +23,8 @@ Before opening a Pull Request, please:
 
 ## Architecture
 
-Lume is written in Rust. It is a Tauri shell (`crates/noct-app`), a Leptos interface compiled to
-WebAssembly (`crates/noct-ui`) and a SQLite layer (`crates/noct-db`).
+Lume is written in Rust. It is a Tauri shell (`crates/lume-app`), a Leptos interface compiled to
+WebAssembly (`crates/lume-ui`) and a SQLite layer (`crates/lume-db`).
 
 Please preserve the separation between:
 
@@ -59,15 +59,15 @@ Before submitting a Pull Request, run:
 ```bash
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo clippy -p noct-ui --target wasm32-unknown-unknown -- -D warnings
+cargo clippy -p lume-ui --target wasm32-unknown-unknown -- -D warnings
 cargo test --workspace
-(cd crates/noct-ui && trunk build --release)
+(cd crates/lume-ui && trunk build --release)
 npm ci                              # once: installs Playwright for the two checks below
 node scripts/check-shell-ui.mjs     # the interface in Chromium, with a mocked shell
 node scripts/check-shell-csp.mjs    # the Content-Security-Policy in Chromium
 ```
 
-The two Chromium checks read the build from `crates/noct-ui/dist`, so run them after `trunk build --release`. CI runs the
+The two Chromium checks read the build from `crates/lume-ui/dist`, so run them after `trunk build --release`. CI runs the
 same steps (`.github/workflows/rust-shell-validation.yml`) and, on Linux, also the Node tests of the scripts. To try the
 app in a window, use `node scripts/run-rust-shell.mjs dev --data-dir <empty temporary folder>`; never point it at a data
 folder that holds real data.
@@ -122,7 +122,7 @@ Recommended environment:
 - Rust 1.97.1, which `rust-toolchain.toml` pins, with the `wasm32-unknown-unknown` target
 - trunk 0.22.1 (`cargo install --locked trunk@0.22.1`)
 - Node.js 24 LTS and npm 11+, for the Playwright checks and the Node tests of the scripts
-- On Linux, the Tauri system packages listed in the README (section 5)
+- On Linux, the Tauri system packages listed in the README
 
 Any editor works: WebStorm (the maintainer's), or any editor with `rust-analyzer`.
 

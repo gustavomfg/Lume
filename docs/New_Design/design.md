@@ -1,4 +1,4 @@
-# Design do NOCT
+# Design do Lume
 
 Referência visual: `docs/New_Design/mockup.html` (abre com duplo clique). O mockup NÃO é código de produção.
 
@@ -13,9 +13,9 @@ Referência visual: `docs/New_Design/mockup.html` (abre com duplo clique). O moc
 
 A CSP é `script-src 'self' 'wasm-unsafe-eval'; style-src 'self'`.
 
-- PROIBIDO `style=`, `<style>`, `attr:style`, `style:` e `.style(` no `noct-ui` (a guarda
+- PROIBIDO `style=`, `<style>`, `attr:style`, `style:` e `.style(` no `lume-ui` (a guarda
   `the_interface_sets_no_inline_style` falha o teste).
-- Todo o CSS vai em arquivo externo servido pelo Trunk (por exemplo `crates/noct-ui/styles/app.css`).
+- Todo o CSS vai em arquivo externo servido pelo Trunk (por exemplo `crates/lume-ui/styles/app.css`).
 - Tema por atributo: `<html data-theme="light|dark">`. As cores são variáveis CSS declaradas
   em `[data-theme="..."]`; os componentes só usam `var(--...)`.
 - Estados por atributos ARIA (`aria-pressed`, `aria-current`) estilizados por seletor de atributo.
@@ -60,7 +60,7 @@ Os valores exatos estão no `mockup.html`, que é a fonte da verdade.
 
 ## Estrutura da janela
 
-1. Barra lateral: marca NOCT + botão de tema; lista de projetos (item atual com `aria-current`);
+1. Barra lateral: marca Lume + botão de tema; lista de projetos (item atual com `aria-current`);
    no rodapé, cartão com o modelo ativo e o estado do cofre de chaves, e o botão Ajustes.
 2. Topo do conteúdo: controle segmentado centralizado com os três modos.
 3. Área principal: título e uma linha de explicação, depois cartões.

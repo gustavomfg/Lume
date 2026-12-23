@@ -1,20 +1,20 @@
 name: Keyring round trip
 
 # The vault's real operating system store, on the three platforms. The ignored test in
-# crates/noct-secrets/tests/os_store.rs writes a 3 KB secret through the vault and removes what it
+# crates/lume-secrets/tests/os_store.rs writes a 3 KB secret through the vault and removes what it
 # created. It runs under its own service name, so it never touches an installed application's key.
 
 on:
   pull_request:
     paths:
-      - "crates/noct-secrets/**"
+      - "crates/lume-secrets/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - ".github/workflows/keyring-round-trip.yml"
   push:
     branches: [migration/rust]
     paths:
-      - "crates/noct-secrets/**"
+      - "crates/lume-secrets/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - ".github/workflows/keyring-round-trip.yml"
@@ -46,7 +46,7 @@ jobs:
 
       - name: Unit tests
         shell: bash
-        run: cargo test -p noct-secrets
+        run: cargo test -p lume-secrets
 
       - name: Round trip in a private session (Linux)
         if: runner.os == 'Linux'
@@ -62,10 +62,10 @@ jobs:
           dbus-run-session -- bash -c '
             set -euo pipefail
             eval "$(printf '\''\n'\'' | gnome-keyring-daemon --daemonize --login --components=secrets)"
-            cargo test -p noct-secrets --test os_store -- --ignored --nocapture
+            cargo test -p lume-secrets --test os_store -- --ignored --nocapture
           '
 
       - name: Round trip in the operating system store (Windows and macOS)
         if: runner.os != 'Linux'
         shell: bash
-        run: cargo test -p noct-secrets --test os_store -- --ignored --nocapture
+        run: cargo test -p lume-secrets --test os_store -- --ignored --nocapture

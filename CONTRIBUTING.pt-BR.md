@@ -10,16 +10,16 @@ Antes de abrir um Pull Request:
 - abra uma issue para mudanças significativas de comportamento ou novas
   funcionalidades;
 - mantenha o Pull Request focado em um único objetivo;
-- respeite a fronteira entre a interface (`crates/noct-ui`), os comandos do shell
-  (`crates/noct-app`) e a persistência (`crates/noct-db`).
+- respeite a fronteira entre a interface (`crates/lume-ui`), os comandos do shell
+  (`crates/lume-app`) e a persistência (`crates/lume-db`).
 
 # Diretrizes de desenvolvimento
 
 ## Arquitetura
 
-O Lume é escrito em Rust: um shell Tauri (`crates/noct-app`), uma
-interface Leptos compilada para WebAssembly (`crates/noct-ui`) e uma camada SQLite
-(`crates/noct-db`). Preserve a separação: a interface chama só os comandos que o
+O Lume é escrito em Rust: um shell Tauri (`crates/lume-app`), uma
+interface Leptos compilada para WebAssembly (`crates/lume-ui`) e uma camada SQLite
+(`crates/lume-db`). Preserve a separação: a interface chama só os comandos que o
 shell declara, os comandos conferem seus argumentos e a janela que os chama, e a
 persistência é usada só pelos comandos. Não crie uma ponte genérica nem acople
 capacidades nativas à interface.
@@ -41,15 +41,15 @@ Antes de abrir um Pull Request, execute:
 ```bash
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo clippy -p noct-ui --target wasm32-unknown-unknown -- -D warnings
+cargo clippy -p lume-ui --target wasm32-unknown-unknown -- -D warnings
 cargo test --workspace
-(cd crates/noct-ui && trunk build --release)
+(cd crates/lume-ui && trunk build --release)
 npm ci                              # uma vez: instala o Playwright para as duas checagens abaixo
 node scripts/check-shell-ui.mjs     # a interface no Chromium, com um shell simulado
 node scripts/check-shell-csp.mjs    # a Content-Security-Policy no Chromium
 ```
 
-As duas checagens do Chromium leem a build de `crates/noct-ui/dist`, então rode-as depois do `trunk build --release`. O
+As duas checagens do Chromium leem a build de `crates/lume-ui/dist`, então rode-as depois do `trunk build --release`. O
 CI roda os mesmos passos (`.github/workflows/rust-shell-validation.yml`) e, no Linux, também os testes Node dos scripts.
 Para usar o app numa janela, rode `node scripts/run-rust-shell.mjs dev --data-dir <pasta temporária vazia>`; nunca aponte
 para uma pasta de dados com dados reais.
@@ -84,7 +84,7 @@ alterações pequenas e revisáveis.
 O ambiente usa Rust 1.97.1 (fixado em `rust-toolchain.toml`, com o alvo
 `wasm32-unknown-unknown`), trunk 0.22.1, Node.js 24 com npm 11 para as checagens do
 Playwright e os testes Node dos scripts, e, no Linux, os pacotes de sistema do Tauri
-listados no README (seção 5). Qualquer editor serve: WebStorm (o do mantenedor) ou qualquer um com `rust-analyzer`.
+listados no README. Qualquer editor serve: WebStorm (o do mantenedor) ou qualquer um com `rust-analyzer`.
 
 # Filosofia do projeto
 
