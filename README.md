@@ -32,7 +32,7 @@ recorded there too; the previous product is kept at the tag `electron-final`.
 > Developer ID, and it is not notarized. Windows and macOS warn before the first start; the steps below get past the
 > warning. Check the SHA256 of the file first: it is the only proof that the file is the one the project built.
 
-Download the installer for your system, and the `SHA256SUMS` file, from the release page (or from the `noct-installers`
+Download the installer for your system, and the `SHA256SUMS` file, from the release page (or from the `lume-installers`
 artifact of a run of the `build-installers` workflow). The file names carry the version, for example
 `NOCT_<version>_amd64.deb`.
 
@@ -98,12 +98,12 @@ plans, approvals and validation results (`AGENTS.md`, "Product identity").
 
 | Path | Responsibility |
 | --- | --- |
-| `crates/noct-app` | The Tauri 2 shell. It opens the data folder and the log, registers its 41 commands, sets the window policy, and checks workspace access. |
-| `crates/noct-core` | The contracts, limits and types of the product, and the log redaction. |
-| `crates/noct-db` | SQLite persistence: the runtime, migrations 1 to 32, the repositories, backups and recovery snapshots, atomic writes, the file log and the operation observer. |
-| `crates/noct-native` | A separate rollback worker binary for filesystem operations. It has a Linux backend only. |
-| `crates/noct-secrets` | The provider credential vault: an encrypted document, a non-secret index, and a master key in the operating system credential store. The shell opens it to keep the OpenRouter key. |
-| `crates/noct-ui` | The Leptos interface, compiled to WebAssembly by Trunk. |
+| `crates/lume-app` | The Tauri 2 shell. It opens the data folder and the log, registers its 41 commands, sets the window policy, and checks workspace access. |
+| `crates/lume-core` | The contracts, limits and types of the product, and the log redaction. |
+| `crates/lume-db` | SQLite persistence: the runtime, migrations 1 to 32, the repositories, backups and recovery snapshots, atomic writes, the file log and the operation observer. |
+| `crates/lume-native` | A separate rollback worker binary for filesystem operations. It has a Linux backend only. |
+| `crates/lume-secrets` | The provider credential vault: an encrypted document, a non-secret index, and a master key in the operating system credential store. The shell opens it to keep the OpenRouter key. |
+| `crates/lume-ui` | The Leptos interface, compiled to WebAssembly by Trunk. |
 | `native/` | The source of the C++ rollback worker. CI does not compile it. |
 | `scripts/` | The launcher, the UI and CSP checks in Chromium, the shell release helper, and the Node tests of those scripts. |
 | `docs/` | Architecture decisions, the status of the branch, and the runbooks. |
@@ -154,7 +154,7 @@ Their evidence and their runnable form are at `electron-final`. Nothing in this 
 
 The ADR's criterion for phase 8 is "signed packages validated on three platforms". In the repository:
 
-- **Packaging is configured, not signed.** `crates/noct-app/tauri.conf.json` names the targets (deb, AppImage, NSIS,
+- **Packaging is configured, not signed.** `crates/lume-app/tauri.conf.json` names the targets (deb, AppImage, NSIS,
   dmg) and the icons; `build-installers.yml` builds them by hand, unsigned, and adds the portable Linux `tar.gz`
   (`scripts/package-linux-portable.sh`). No run of it is recorded yet.
 - **No updater.** No updater crate is in `Cargo.lock`.
@@ -185,11 +185,11 @@ What the code does on this branch:
   the `providerChatEnabled` setting. While it is off, a question is refused before any file is read and before any
   connection is made.
 - **What is tested.** The chain from the question to the saved answer runs in the test suite against a local fake server
-  (`crates/noct-app/tests/provider_chat_flow.rs` and `provider_transport.rs`). No test calls OpenRouter, and no run used a
+  (`crates/lume-app/tests/provider_chat_flow.rs` and `provider_transport.rs`). No test calls OpenRouter, and no run used a
   real key. The interface checks run in Chromium with a mocked shell.
 - **Proposed changes.** An answer can propose file changes. They wait, pending, in Construir (or in Documentar for Markdown
   files) until the person approves each one; the path rules refuse Git, CI and self-running files, device names and encoded
-  paths (`noct_core::file_change`).
+  paths (`lume_core::file_change`).
 
 Not done: other providers, and the tool loop.
 The status of each item is in [docs/status.md](docs/status.md), "Beta 1 OpenRouter: report of this round" and the sections after it.
@@ -202,7 +202,7 @@ The status of each item is in [docs/status.md](docs/status.md), "Beta 1 OpenRout
 | --- | --- | --- |
 | `rust-shell-validation.yml` | On a push to `migration/rust`, on a `rust-v*` tag, on a pull request to `main`, nightly at 03:17 UTC, and on manual dispatch | Three systems (Linux, Windows, macOS) on tags, pull requests, the nightly run and dispatch; Linux only on a push to the branch. Each builds the workspace, runs `cargo test --workspace --no-fail-fast`, and builds the release shell with the interface embedded. On Linux it also checks the permissions drift, the Content-Security-Policy and the settings area in Chromium, and runs the launcher and workflow tests. |
 | `shell-release.yml` | On a `rust-v*` tag | The release. Its gate passes only when the tag's own run of `rust-shell-validation.yml` succeeded on all three systems. No `rust-v*` tag exists yet, so it has not run. |
-| `keyring-round-trip.yml` | When `crates/noct-secrets/**`, `Cargo.toml`, `Cargo.lock` or the workflow change | The unit tests and the `os_store` round trip with the real operating system store, on three systems. |
+| `keyring-round-trip.yml` | When `crates/lume-secrets/**`, `Cargo.toml`, `Cargo.lock` or the workflow change | The unit tests and the `os_store` round trip with the real operating system store, on three systems. |
 | `rust-audit.yml` | When `Cargo.toml`, `Cargo.lock`, `deny.toml` or the workflow change, weekly, and on dispatch | `cargo deny check` and `cargo audit`. |
 | `dependency-security.yml` | On pushes to `main` and on pull requests that change `package.json`, the lock or the workflow, weekly, and on dispatch | `npm audit` of the production and the development tree, and a CycloneDX SBOM of the Playwright tree. |
 | `build-provenance-dry-run.yml` | On a push to `migration/rust` that changes it, and on dispatch | A dry run of build provenance attestation. It attests a small subject file made from the commit and the run, and publishes nothing: no release, no asset and no package. |
@@ -245,9 +245,9 @@ Six tests are ignored. None of them runs in `cargo test --workspace`, and none i
 
 | Test | Count | How it runs | Why it is ignored |
 | --- | --- | --- | --- |
-| `crates/noct-secrets/tests/os_store.rs` | 1 | `cargo test -p noct-secrets --test os_store -- --ignored --nocapture` | It needs the operating system credential store. It uses its own service name and does not touch the master key of an installed application (ADR 0002). `keyring-round-trip.yml` runs it on each system. |
-| Benchmarks in `crates/noct-db/src/repositories/semantic_index.rs` | 4 | Release mode, `--ignored --nocapture` | They are measurements, with no budget set. |
-| `crates/noct-db/tests/semantic_statistics.rs` | 1 | Release mode, `--ignored --nocapture` | It is a measurement. |
+| `crates/lume-secrets/tests/os_store.rs` | 1 | `cargo test -p lume-secrets --test os_store -- --ignored --nocapture` | It needs the operating system credential store. It uses its own service name and does not touch the master key of an installed application (ADR 0002). `keyring-round-trip.yml` runs it on each system. |
+| Benchmarks in `crates/lume-db/src/repositories/semantic_index.rs` | 4 | Release mode, `--ignored --nocapture` | They are measurements, with no budget set. |
+| `crates/lume-db/tests/semantic_statistics.rs` | 1 | Release mode, `--ignored --nocapture` | It is a measurement. |
 
 ## 5. How to run
 
@@ -269,9 +269,9 @@ The launcher is `scripts/run-rust-shell.mjs`. Its options are `--data-dir <absol
 | `node scripts/run-rust-shell.mjs dev --check` | Prints the plan of the development mode and checks the tools. Starts nothing. |
 | `node scripts/run-rust-shell.mjs release --check` | The same plan for the release mode. |
 | `node scripts/run-rust-shell.mjs dev --data-dir <empty temporary folder> --check` | The same plan with the data folder given. |
-| `node scripts/run-rust-shell.mjs dev` | Starts `trunk serve` on port 1420 and runs `cargo run -p noct-app`. This opens a window. |
+| `node scripts/run-rust-shell.mjs dev` | Starts `trunk serve` on port 1420 and runs `cargo run -p lume-app`. This opens a window. |
 | `node scripts/run-rust-shell.mjs release` | Runs `trunk build --release` and the release build, then opens a window. |
-| `cargo build -p noct-app --release --features custom-protocol` | Builds the release shell with the interface embedded. |
+| `cargo build -p lume-app --release --features custom-protocol` | Builds the release shell with the interface embedded. |
 | `npm test` | Runs the Node tests of the scripts (`scripts/*.test.mjs`). |
 | `npm run check:csp` | Checks the Content-Security-Policy in Chromium. |
 | `npm run check:ui` | Checks the interface (conversation, Markdown answers, model picker, Construir, Documentar, Ajustes) with a mocked shell in Chromium. |
@@ -288,11 +288,11 @@ The launcher is `scripts/run-rust-shell.mjs`. Its options are `--data-dir <absol
 - **Webview policy.** `withGlobalTauri` is `false`. The Content-Security-Policy is
   `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost`.
   Chromium checks it (`scripts/check-shell-csp.mjs`). No webview has enforced it yet.
-- **Commands.** 41 commands are declared in `crates/noct-app/src/command_names.rs`, and `build.rs` turns them into the
-  application manifest. `crates/noct-app/capabilities/default.json` grants them to the `main` window only. Tests with Tauri's
+- **Commands.** 41 commands are declared in `crates/lume-app/src/command_names.rs`, and `build.rs` turns them into the
+  application manifest. `crates/lume-app/capabilities/default.json` grants them to the `main` window only. Tests with Tauri's
   mock runtime refuse a command that is not granted and a request from a second window.
 - **Navigation.** The main window accepts navigation only to the packaged interface, and to the development server in
-  debug builds (`crates/noct-app/src/navigation.rs`, with its tests). This is not verified in a running webview.
+  debug builds (`crates/lume-app/src/navigation.rs`, with its tests). This is not verified in a running webview.
 - **Browser permissions.** The webview grants nothing beyond `core:default` (ADR 0001, security table). Not verified in a
   running webview.
 - **Credentials.** The database holds only a UUID reference for each provider configuration. The vault encrypts the
@@ -300,16 +300,16 @@ The launcher is `scripts/run-rust-shell.mjs`. Its options are `--data-dir <absol
   shell opens the vault for the OpenRouter key; the key never reaches the interface or the logs.
 - **The webview is not a browser in a release build.** No page menu on a right click (except in text fields and over a
   selection), no reload, navigation or print shortcut, no navigation to a dropped file, and no inspector
-  (`crates/noct-ui/src/browser_guard.rs`, `crates/noct-app/src/window.rs`).
-- **Logs.** Lines are redacted before they are queued for the file log (`crates/noct-core/src/log_redaction.rs`).
+  (`crates/lume-ui/src/browser_guard.rs`, `crates/lume-app/src/window.rs`).
+- **Logs.** Lines are redacted before they are queued for the file log (`crates/lume-core/src/log_redaction.rs`).
 - **Local files.** On Unix, the database, its backups, the logs and the atomic writes are created with mode `0600`, and
   the folders with `0700`. On Windows, no ACL is applied (see the list below).
 - **Restored workspaces.** A restored backup sets `authorized` to `0`. The workspace must be selected again before the
-  shell trusts it (`crates/noct-db/src/repositories/backup.rs`).
+  shell trusts it (`crates/lume-db/src/repositories/backup.rs`).
 
 ### Still missing
 
-- **Provider allowlist beyond OpenRouter.** The network policy (`crates/noct-core/src/ai/network.rs`) holds OpenRouter
+- **Provider allowlist beyond OpenRouter.** The network policy (`crates/lume-core/src/ai/network.rs`) holds OpenRouter
   alone, with the restrictive answers to the design's questions (`docs/provider-allowlist-design.md`, section 13). Hosts
   that the user approves, and local endpoints, are not implemented.
 - **Windows ACL.** The data folder gets no DACL. Setting one needs `windows-sys` as a direct dependency, which the owner
@@ -325,8 +325,8 @@ The launcher is `scripts/run-rust-shell.mjs`. Its options are `--data-dir <absol
 
 ## 7. Compatibility and rollback
 
-- **Schema.** The schema version is 32, and the Rust migrations 1 to 32 are in `crates/noct-db/src/migrations/generated.rs`.
-  `crates/noct-db/tests/migration_parity.rs` checks them against `crates/noct-db/tests/fixtures/schema-hashes.json`, which
+- **Schema.** The schema version is 32, and the Rust migrations 1 to 32 are in `crates/lume-db/src/migrations/generated.rs`.
+  `crates/lume-db/tests/migration_parity.rs` checks them against `crates/lume-db/tests/fixtures/schema-hashes.json`, which
   was produced from the previous product's migrations and is kept as data. This branch adds no migration after 32.
 - **Databases already at 32.** They open with no schema change.
 - **Older databases.** The Rust runtime writes a backup before it runs the migrations of an older database, keeps up to
@@ -340,7 +340,7 @@ The launcher is `scripts/run-rust-shell.mjs`. Its options are `--data-dir <absol
   [the backends document](docs/rust-native-rollback-backends.md).
 - **Provider credentials are not migrated.** ADR 0001, decision 6, proposes that users enter their provider keys again
   once, after the migration. That is pending confirmation.
-- **Not the same rollback.** `noct-native` rolls back filesystem operations. It does not roll back the database.
+- **Not the same rollback.** `lume-native` rolls back filesystem operations. It does not roll back the database.
 
 ## 8. Tests
 
@@ -354,7 +354,7 @@ The commands below are the ones the branch's workflow and this README use. Their
 | `cargo fmt --all -- --check` | Formatting. |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Lints, as errors. |
 | `cargo test --workspace --no-fail-fast` | All the Rust tests that are not ignored. |
-| `cd crates/noct-ui && trunk build --release` | The interface compiles to WebAssembly. |
+| `cd crates/lume-ui && trunk build --release` | The interface compiles to WebAssembly. |
 | `npm test` | The Node tests of the scripts. |
 | `npm run check:ui`, `npm run check:csp` | The interface and the policy in Chromium. |
 

@@ -33,19 +33,19 @@ GitHub. Only finished runs are reported. **Not verified** lists what no run cove
 
 ### Local validation (round 1 tree, P5 first cut)
 
-- `cargo fmt --check`; `cargo clippy --workspace --all-targets -D warnings`; `cargo clippy -p noct-ui --target wasm32-unknown-unknown -D warnings`.
+- `cargo fmt --check`; `cargo clippy --workspace --all-targets -D warnings`; `cargo clippy -p lume-ui --target wasm32-unknown-unknown -D warnings`.
 - `cargo test --workspace --no-fail-fast`: 456 passed, 0 failed, 19 ignored.
 - `node scripts/verify-row-gate.mjs`: exit 0, including the reverse check.
 - `npm run typecheck`, `npm run lint`, `npm test` (95 files, 602 tests), `node --test scripts/*.test.mjs` (7 of 7).
-- `node scripts/check-shell-csp.mjs`; `node scripts/check-shell-ui.mjs` (17 scenarios, after `trunk build --release` of `crates/noct-ui`).
+- `node scripts/check-shell-csp.mjs`; `node scripts/check-shell-ui.mjs` (17 scenarios, after `trunk build --release` of `crates/lume-ui`).
 - Output differential: `node scripts/generate-output-differential.mjs`, then
-  `cargo test -p noct-app --test output_differential -- --ignored`: passes for the nine release lines and the current line.
+  `cargo test -p lume-app --test output_differential -- --ignored`: passes for the nine release lines and the current line.
 
 The TypeScript, Vitest, CSP and browser checks were last run on the theme-save commit. The later commits change none of their files.
 
 ### P1 detail
 
-- Rust writes, TypeScript reads and writes, Rust reads back: `a1c048d` adds `crates/noct-db/tests/rust_written_gate.rs`,
+- Rust writes, TypeScript reads and writes, Rust reads back: `a1c048d` adds `crates/lume-db/tests/rust_written_gate.rs`,
   `scripts/verify-rust-written-gate.mjs` and `scripts/row-gate-typescript.mjs`. `verify-row-gate.mjs` runs it.
 - Vitest excludes `scripts/**/*.test.mjs` (`cba4544`). Those files use `node:test` and run with `node --test`, as CI does.
 - Documents: `a508a37` and `0dafe7c` describe the reverse gate and the platform floors in the READMEs.
@@ -92,8 +92,8 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
   `memory.md`, `rules.md`, with project detection). The Rust command writes the database only. This is a gap against the
   TypeScript behaviour, and it belongs with the context commands (`memory:get`, `memory:set`, later). The inventory says so.
 - The command is granted to the main window only. The interface does not call it yet.
-- Checks: `crates/noct-app/tests/services.rs` (two tests), `crates/noct-app/tests/commands_acl.rs` (one test),
-  `crates/noct-db/tests/store.rs` (the failed write). The command is not measured and has no fixture in `noct-core`: its
+- Checks: `crates/lume-app/tests/services.rs` (two tests), `crates/lume-app/tests/commands_acl.rs` (one test),
+  `crates/lume-db/tests/store.rs` (the failed write). The command is not measured and has no fixture in `lume-core`: its
   argument is a bare string, and its output is the existing `Conversation` contract.
 - Local validation: `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo test --workspace`
   (480 passed, 0 failed, 19 ignored; this change adds four tests), `node scripts/generate-ipc-samples.mjs --check`.
@@ -112,8 +112,8 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
   The repository writes the memory and its history entry in one transaction. A failed history write removes the memory too
   (`a_failed_brain_history_write_leaves_no_memory_behind`).
 - Not ported: the log line the TypeScript shell writes for each memory. The interface does not call the command yet.
-- Checks: `crates/noct-core/tests/ipc_brain_create.rs` (eight tests of the request), `crates/noct-app/tests/services.rs` (two
-  tests), `crates/noct-app/tests/commands_acl.rs` (one test), `crates/noct-db/tests/store.rs` (the failed history write).
+- Checks: `crates/lume-core/tests/ipc_brain_create.rs` (eight tests of the request), `crates/lume-app/tests/services.rs` (two
+  tests), `crates/lume-app/tests/commands_acl.rs` (one test), `crates/lume-db/tests/store.rs` (the failed history write).
 - Tests after this change: 492 passed, 0 failed, 19 ignored in the workspace.
 
 ### P4 detail: `brain_update`
@@ -125,7 +125,7 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
   `status` are the enumerated values. An unknown field, or a wrong type, is `invalid-input`.
 - The conversation and the project are checked as in `brain_create`: `unknown-conversation`, then `unknown-workspace`.
 - The memory must exist in that project: `unknown-memory`, with the TypeScript message `Memória não encontrada.`.
-- A status change must follow the lifecycle. The transition table moved from the repository into `noct-core`
+- A status change must follow the lifecycle. The transition table moved from the repository into `lume-core`
   (`allowed_transition`), so the service and the repository share one definition. A refusal is `invalid-transition`, with
   the message `Transição de memória inválida.`. **Deviation:** the TypeScript message also names the two statuses
   (`candidate → archived.`); the Rust message does not. A status that stays the same is not a change, as in TypeScript.
@@ -134,8 +134,8 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
 - The repository writes the change and its history entry in one transaction. A test refuses the history entry and checks the
   memory keeps its content, and that the refusal is the trigger's (not a foreign-key error).
 - Not ported: the log line the TypeScript shell writes per update. The interface does not call the command yet.
-- Checks: `crates/noct-core/tests/ipc_brain_update.rs` (six tests), `crates/noct-app/tests/services.rs` (three tests),
-  `crates/noct-app/tests/commands_acl.rs` (one test), `crates/noct-db/tests/store.rs` (the failed history write).
+- Checks: `crates/lume-core/tests/ipc_brain_update.rs` (six tests), `crates/lume-app/tests/services.rs` (three tests),
+  `crates/lume-app/tests/commands_acl.rs` (one test), `crates/lume-db/tests/store.rs` (the failed history write).
 - Tests after this change: 503 passed, 0 failed, 19 ignored in the workspace.
 - A correction found while writing this: the two earlier failed-write tests (`conversations_create` and `brain_create`) passed
   without reaching their trigger when the workspace row was missing (a foreign-key error). They now create the workspace first
@@ -145,7 +145,7 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
 
 - The request is `{ conversationId, content }`. The reply is kept as it is: the request does not trim it. `content` has at most
   2,000,000 UTF-16 units (`ASSISTANT_CHARACTERS`), as `brainMemoryExtractSchema` allows.
-- The reply is read by `extract_candidates` in `noct-core`, which follows `extractBrainMemoryCandidates`:
+- The reply is read by `extract_candidates` in `lume-core`, which follows `extractBrainMemoryCandidates`:
   - the block marker is ASCII-folded, as the `/i` flag of JavaScript is (a long `ſ` does not match the `s`);
   - a block that is not JSON is skipped; inside a block, an item that does not match the candidate schema is skipped and the
     others are kept; a single object counts as a one-item list;
@@ -161,8 +161,8 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
 - Known difference, not covered by a test: the request is read as a Rust string. A lone surrogate escape in the reply is
   refused by the request parser, where `JSON.parse` in the TypeScript shell accepts it.
 - Not ported: the log lines of the TypeScript shell. The interface does not call the command yet.
-- Checks: `crates/noct-core/tests/brain_candidates.rs` (nine tests), `crates/noct-app/tests/services.rs` (three tests),
-  `crates/noct-app/tests/commands_acl.rs` (one test), `crates/noct-db/tests/store.rs` (the batch that is refused as a whole).
+- Checks: `crates/lume-core/tests/brain_candidates.rs` (nine tests), `crates/lume-app/tests/services.rs` (three tests),
+  `crates/lume-app/tests/commands_acl.rs` (one test), `crates/lume-db/tests/store.rs` (the batch that is refused as a whole).
 - Tests after this change: 517 passed, 0 failed, 19 ignored in the workspace; `cargo fmt --check`, clippy with `-D warnings`
   and `node scripts/generate-ipc-samples.mjs --check` pass.
 
@@ -170,7 +170,7 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
 
 - The request is `{ conversationId, content }`, the shared `ReplyRequest` of `brain_extract`, with the same
   `ASSISTANT_CHARACTERS` bound on `content`. The reply is kept as it is.
-- The reply is read by `extract_suggestions` in `noct-core`, which follows `extractSuggestions` in `shared/suggestions.ts`:
+- The reply is read by `extract_suggestions` in `lume-core`, which follows `extractSuggestions` in `shared/suggestions.ts`:
   - one marker and one block, read strictly: every item must match `suggestionInputSchema`, or the whole block is refused.
     Two markers, or a block that is not an array, is invalid;
   - without a marker, a JSON fence at the very end of the reply is read the same way;
@@ -192,12 +192,12 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
   and the whole reconciliation is one transaction.
 - Known difference, not covered by a test: the same lone-surrogate difference as `brain_extract`.
 - Not ported: the `logger.info` line of the TypeScript handler. The interface does not call the command yet.
-- Shared types moved for this change, with no change of behavior: `ReplyRequest` now lives at `noct_core::ipc` (it was
-  under `ipc::brain`), and `ascii_insensitive` now lives in `noct_core::text`, used by the memory and suggestion parsers.
-- Checks: `crates/noct-core/tests/suggestion_extraction.rs` (eleven tests: the strict block, the fallback, the markers, the
-  schema bounds and defaults, the edge values, and the comparison text), `crates/noct-app/tests/services.rs` (three tests,
-  one of them a second review that keeps the same finding as persistent), `crates/noct-app/tests/commands_acl.rs` (one
-  test), `crates/noct-db/tests/store.rs` (a refused decision entry rolls back the suggestion written by the same call).
+- Shared types moved for this change, with no change of behavior: `ReplyRequest` now lives at `lume_core::ipc` (it was
+  under `ipc::brain`), and `ascii_insensitive` now lives in `lume_core::text`, used by the memory and suggestion parsers.
+- Checks: `crates/lume-core/tests/suggestion_extraction.rs` (eleven tests: the strict block, the fallback, the markers, the
+  schema bounds and defaults, the edge values, and the comparison text), `crates/lume-app/tests/services.rs` (three tests,
+  one of them a second review that keeps the same finding as persistent), `crates/lume-app/tests/commands_acl.rs` (one
+  test), `crates/lume-db/tests/store.rs` (a refused decision entry rolls back the suggestion written by the same call).
 - Tests after this change: 533 passed, 0 failed, 19 ignored in the workspace; `cargo fmt --check`, clippy with `-D warnings`
   and `node scripts/generate-ipc-samples.mjs --check` pass.
 
@@ -210,9 +210,9 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
   (`unknown-conversation`), its project must be saved, authorized and available (`unknown-workspace`), the suggestion must
   belong to the conversation (`unknown-suggestion`, with the TypeScript message), and the move must be allowed
   (`invalid-suggestion-transition`).
-- The transition table is `allowed_suggestion_transition` in `noct-core`, moved from the store so the service checks it
+- The transition table is `allowed_suggestion_transition` in `lume-core`, moved from the store so the service checks it
   before it writes. It was checked pair by pair against the table of `SuggestionRepository.setStatus`
-  (`crates/noct-core/tests/suggestion_transitions.rs`). Setting the status a suggestion already has changes nothing and
+  (`crates/lume-core/tests/suggestion_transitions.rs`). Setting the status a suggestion already has changes nothing and
   writes no decision, as in TypeScript.
 - The store writes the status, the result and the decision entry in one transaction, as the TypeScript repository does.
   The returned suggestion carries the new status and the decision in its history; the result is in that history entry,
@@ -225,11 +225,11 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
   same gap as `conversations_create` for the project context. The interface needs this decided before users rely on the
   history file. Recorded as an open item.
 - Known difference, not covered by a test: the same lone-surrogate difference as `brain_extract` for the request.
-- Checks: `crates/noct-core/tests/suggestion_transitions.rs` (two tests: all 49 pairs against the table, and the final
-  states), `crates/noct-core/tests/ipc_suggestion_status.rs` (six tests: the spelling, the list, the null and unknown and
-  missing fields, the 20,000-unit edge with astral characters, the uuids), `crates/noct-app/tests/services.rs` (two
-  tests: a full lifecycle with a decision count per move, and the order of the checks), `crates/noct-app/tests/commands_acl.rs`
-  (one test), `crates/noct-db/tests/store.rs` (a refused decision entry leaves the status and the result unchanged).
+- Checks: `crates/lume-core/tests/suggestion_transitions.rs` (two tests: all 49 pairs against the table, and the final
+  states), `crates/lume-core/tests/ipc_suggestion_status.rs` (six tests: the spelling, the list, the null and unknown and
+  missing fields, the 20,000-unit edge with astral characters, the uuids), `crates/lume-app/tests/services.rs` (two
+  tests: a full lifecycle with a decision count per move, and the order of the checks), `crates/lume-app/tests/commands_acl.rs`
+  (one test), `crates/lume-db/tests/store.rs` (a refused decision entry leaves the status and the result unchanged).
 - A mutation check: with the service's transition check disabled, the lifecycle test fails at the refusal, so the test
   depends on the check. The file was restored and checked after the run.
 - Tests after this change: 545 passed, 0 failed, 19 ignored in the workspace; `cargo fmt --check`, clippy with `-D warnings`
@@ -239,7 +239,7 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
 
 - The argument is the bindings object itself, as `models.setBindings` takes it. The shape is the one the core contract
   already had (`WorkspaceModelBindings`, with `deny_unknown_fields`, the explicit-null refusal of `.optional()`, and the
-  zod field order); the contract tests in `crates/noct-core/tests/ai_contracts.rs` cover it, so this change does not add
+  zod field order); the contract tests in `crates/lume-core/tests/ai_contracts.rs` cover it, so this change does not add
   parser tests.
 - Order, as in the TypeScript handler: the bindings are validated (the identifier is trimmed and bounded, and each model
   reference is checked), then the project is checked. The check is the one of a conversation write: saved, authorized and
@@ -252,10 +252,10 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
   refusal, and the Rust shell gives one for all of them (see `conversations_create`).
 - Not ported: nothing of the TypeScript handler is left out. The reading side, `models.bindings`, is a P3 read and is not
   part of this change.
-- Checks: `crates/noct-app/tests/services.rs` (two tests: a store with a trimmed identifier and a replacement with one record
-  per project; the refusals of an unsaved, a blocked and an empty project, with nothing stored), `crates/noct-app/tests/commands_acl.rs`
+- Checks: `crates/lume-app/tests/services.rs` (two tests: a store with a trimmed identifier and a replacement with one record
+  per project; the refusals of an unsaved, a blocked and an empty project, with nothing stored), `crates/lume-app/tests/commands_acl.rs`
   (one test: the grant, an unknown field, an explicit null, an unknown key in a model reference, and an unsaved project),
-  `crates/noct-db/tests/store.rs` (a refused row leaves no bindings behind).
+  `crates/lume-db/tests/store.rs` (a refused row leaves no bindings behind).
 - A mutation check: with the project check removed from the service, the refusal test fails. The file was restored and checked.
 - Tests after this change: 549 passed, 0 failed, 19 ignored in the workspace; `cargo fmt --check`, clippy with `-D warnings`
   and `node scripts/generate-ipc-samples.mjs --check` pass.
@@ -268,7 +268,7 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
 - `content` is kept as it is and is bounded by `ASSISTANT_CHARACTERS`. `metadata` is any JSON value within the metadata
   limit (`serialize_within_limit`: nesting and size, as `isJsonValueWithinLimit`). An explicit `null` is no metadata, which is
   how the TypeScript record stores it (`NULL`).
-- The artifacts come from the metadata, as the TypeScript handler reads them. `turn_artifacts` in `noct-core::ai::turn`: each
+- The artifacts come from the metadata, as the TypeScript handler reads them. `turn_artifacts` in `lume-core::ai::turn`: each
   object in `files` with a non-empty string `path` is a file artifact, with its kind from the extension (`artifact_kind`,
   the same groups as `artifactType`, compared without case) and its title from the basename. A non-empty `diff` is a
   report titled `Alterações do turno`. A metadata that is not an object gives none.
@@ -281,13 +281,13 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
   zone. The shell has no local-time formatter yet. The interface shows this title, so the choice needs a decision before the
   interface uses the command.
 - Not ported: nothing else. The TypeScript handler has no log line of its own.
-- Checks: `crates/noct-core/tests/ipc_ai_save.rs` (four tests: the content and the optional metadata, the ignored unknown
-  field, the depth and size limits of the metadata, the content bound and the required fields), `crates/noct-core/tests/turn_artifacts.rs`
-  (six tests: the kinds, the basename, the files, the diff, the shapes that give none, and the order), `crates/noct-app/tests/services.rs`
+- Checks: `crates/lume-core/tests/ipc_ai_save.rs` (four tests: the content and the optional metadata, the ignored unknown
+  field, the depth and size limits of the metadata, the content bound and the required fields), `crates/lume-core/tests/turn_artifacts.rs`
+  (six tests: the kinds, the basename, the files, the diff, the shapes that give none, and the order), `crates/lume-app/tests/services.rs`
   (two tests: the stored reply, its metadata and its four artifacts; the refusals of an unknown conversation and a blocked
-  project, with nothing stored), `crates/noct-app/tests/commands_acl.rs` (one test).
-- Dependency: `time` is now a direct dependency of `noct-app` (`time.workspace = true`), for the title. It is the version
-  `noct-db` already uses; the lockfile records the new edge only.
+  project, with nothing stored), `crates/lume-app/tests/commands_acl.rs` (one test).
+- Dependency: `time` is now a direct dependency of `lume-app` (`time.workspace = true`), for the title. It is the version
+  `lume-db` already uses; the lockfile records the new edge only.
 - Tests after this change: 562 passed, 0 failed, 19 ignored in the workspace; `cargo fmt --check`, clippy with `-D warnings`
   and `node scripts/generate-ipc-samples.mjs --check` pass.
 
@@ -303,10 +303,10 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
 - Known difference, not covered by a test: brain memories are not linked to a conversation by a foreign key in the schema,
   so a memory of a deleted conversation keeps its `conversation_id`. TypeScript has the same schema and does the same; the
   behavior is the schema's, and the test does not pin it.
-- Checks: `crates/noct-app/tests/services.rs` (two tests: the cascade removes the messages and artifacts of one conversation
+- Checks: `crates/lume-app/tests/services.rs` (two tests: the cascade removes the messages and artifacts of one conversation
   and leaves the other intact; the refusals of a malformed id, a missing conversation and a blocked project, with nothing
-  removed), `crates/noct-app/tests/commands_acl.rs` (one test: the grant, the argument shape, the missing conversation, and
-  the listing after the delete), `crates/noct-db/tests/store.rs` (a refused delete leaves the conversation in place).
+  removed), `crates/lume-app/tests/commands_acl.rs` (one test: the grant, the argument shape, the missing conversation, and
+  the listing after the delete), `crates/lume-db/tests/store.rs` (a refused delete leaves the conversation in place).
 - Tests after this change: 566 passed, 0 failed, 19 ignored in the workspace; `cargo fmt --check`, clippy with
   `-D warnings` and `node scripts/generate-ipc-samples.mjs --check` pass.
 
@@ -324,7 +324,7 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
   The `full` scenario no longer clicks Aprovar or Confirmar alteração.
 - A mutation check: a hidden Aprovar button put back into the unavailable panel makes the new scenario fail on both modes.
   The source was restored, and the Trunk build was run again.
-- Checks: `trunk build --release` in `crates/noct-ui` passed; `node scripts/check-shell-ui.mjs` 17 of 17; clippy with
+- Checks: `trunk build --release` in `crates/lume-ui` passed; `node scripts/check-shell-ui.mjs` 17 of 17; clippy with
   `-D warnings` for `wasm32-unknown-unknown` passed; the workspace has fmt, clippy `-D warnings`, and 578 tests passed, 0
   failed, 19 ignored.
 - Not verified: a real window. Chromium is an approximation of the webview.
@@ -349,7 +349,7 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
 
 ### P8 detail: updater (prepared, not configured)
 
-- Dependency: `tauri-plugin-updater` `=2.14.1` in `Cargo.toml` (`[workspace.dependencies]`), used by `noct-app` only. It is the
+- Dependency: `tauri-plugin-updater` `=2.14.1` in `Cargo.toml` (`[workspace.dependencies]`), used by `lume-app` only. It is the
   latest stable 2.x; the 3.0.0 line is an alpha and was not used. It requires `tauri ^2.12`, which the workspace has at 2.12.5.
 - Lock file: 576 packages before, 623 after (47 added). The new entries are the plugin and its TLS stack: `tauri-plugin` 2.7.2,
   `minisign-verify` 0.3.0, `ring` 0.17.14, `rustls` 0.23.46, `rustls-webpki` 0.103.17, `hyper-rustls` 0.27.10, `untrusted` 0.9.0,
@@ -358,13 +358,13 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
 - Licences: `cargo deny` refused `ISC` (`ring`, `rustls-webpki`, `untrusted`) and `CDLA-Permissive-2.0` (`webpki-root-certs`).
   Both are permissive and are now allowed in `deny.toml`, with the reason in a comment. This is a policy change, so the owner
   should confirm it.
-- Configuration: `plugins.updater` in `crates/noct-app/tauri.conf.json` is `pubkey: ""`, `endpoints: []`,
+- Configuration: `plugins.updater` in `crates/lume-app/tauri.conf.json` is `pubkey: ""`, `endpoints: []`,
   `requireSignedVersion: true`. `requireSignedVersion` is required once the updater is configured; that default is a decision
   of this change, for the owner to confirm.
-- Registration: `crates/noct-app/src/updater.rs` decides from the section. The absent section and the placeholder register
+- Registration: `crates/lume-app/src/updater.rs` decides from the section. The absent section and the placeholder register
   nothing. A complete and safe section registers the plugin. A partial, insecure, unsafe-flagged, unsigned or malformed section
   is refused, and `run()` stops at start with that refusal. The window is granted no updater permission.
-- Checks: `cargo test -p noct-app --lib updater` 10 passed (the shipped section, the absent section, a complete one, the
+- Checks: `cargo test -p lume-app --lib updater` 10 passed (the shipped section, the absent section, a complete one, the
   partial ones, http and mixed endpoints, uppercase https, each unsafe flag, the signed-version check, malformed values);
   `the_window_is_granted_no_updater_permission` passed. The workspace has 592 passed, 0 failed, 19 ignored. `cargo deny check`: advisories, bans, licences and sources ok.
   `cargo audit` exit 0 with the seven allowed warnings already in the tree (Linux GTK and zbus crates).
@@ -378,7 +378,7 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
   the area shows the settings the shell replies with.
 - Each select carries the value the contract uses (`pt-BR` and `en`; `untrusted` and `on-request`; `on` and `off` for the
   boolean). A choice is read back from that value, never from its words. Tests: `the_choices_carry_the_values_the_contract_uses`
-  and `a_choice_is_read_back_from_the_value_the_select_carries` in `crates/noct-ui/src/settings.rs`.
+  and `a_choice_is_read_back_from_the_value_the_select_carries` in `crates/lume-ui/src/settings.rs`.
 - While a save runs, the area says `Salvando…`. A refused save shows the shell's message in an alert, and the select goes back
   to the saved value: the reactive state is notified again, so the controls read the settings the shell holds.
 - Tema is not a select here. It keeps its one control, the sidebar button, which changes the theme on screen, saves it, and
@@ -392,7 +392,7 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
   theme saves (2 in `full`, 1 refused) and Ajustes saves (3 in `full`, 1 refused).
 - A mutation check: without the revert of a refused save, `theme-not-saved-says-so` fails on `the language goes back to the
   saved value`. The source was restored and the Trunk build was run again.
-- Checks: `cargo test -p noct-ui` 30 passed; clippy with `-D warnings` for `wasm32-unknown-unknown`; `trunk build --release`;
+- Checks: `cargo test -p lume-ui` 30 passed; clippy with `-D warnings` for `wasm32-unknown-unknown`; `trunk build --release`;
   `node scripts/check-shell-ui.mjs` 17 of 17; the workspace has fmt, clippy with `-D warnings`, and 581 tests passed, 0
   failed, 19 ignored.
 - Not verified: a real window, and how a native select looks in the webview of each system. Chromium only.
@@ -410,10 +410,10 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
   TypeScript message `Artefato não encontrado ou já removido.`. The message is the same as TypeScript's.
 - A reply stores its Markdown copy as an artifact too, so a reply with one file has two artifacts. The tests find the file
   artifact by its path.
-- Checks: `crates/noct-core/tests/ipc_artifact_delete.rs` (the two ids, the strict object, the missing keys),
-  `crates/noct-app/tests/services.rs` (one test: a delete once, the other conversation's artifact kept, the file left on
-  disk, a second delete and a missing conversation refused), `crates/noct-app/tests/commands_acl.rs` (one test, with the
-  message of the refusal), `crates/noct-db/tests/store.rs` (a refused delete leaves the artifact in place).
+- Checks: `crates/lume-core/tests/ipc_artifact_delete.rs` (the two ids, the strict object, the missing keys),
+  `crates/lume-app/tests/services.rs` (one test: a delete once, the other conversation's artifact kept, the file left on
+  disk, a second delete and a missing conversation refused), `crates/lume-app/tests/commands_acl.rs` (one test, with the
+  message of the refusal), `crates/lume-db/tests/store.rs` (a refused delete leaves the artifact in place).
 - A mutation check: with the conversation scope removed from the repository's delete, the service test fails. The file was
   restored and checked.
 - Tests after this change: 578 passed, 0 failed, 19 ignored in the workspace; `cargo fmt --check`, clippy with
@@ -431,9 +431,9 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
 - Known deviation: a memory that is not there is `unknown-memory`, with the message `Memória não encontrada.`. TypeScript says
   `Memória não encontrada ou já removida.`. The code is the same, and the interface does not show the message yet.
 - Not ported: the `logger.info` line of the TypeScript handler, as for the other commands.
-- Checks: `crates/noct-core/tests/ipc_brain_delete.rs` (the two ids, the strict object, the missing keys),
-  `crates/noct-app/tests/services.rs` (one test: a delete once, another project's memory kept, the second delete and the
-  missing conversation), `crates/noct-app/tests/commands_acl.rs` (one test), `crates/noct-db/tests/store.rs` (a refused delete
+- Checks: `crates/lume-core/tests/ipc_brain_delete.rs` (the two ids, the strict object, the missing keys),
+  `crates/lume-app/tests/services.rs` (one test: a delete once, another project's memory kept, the second delete and the
+  missing conversation), `crates/lume-app/tests/commands_acl.rs` (one test), `crates/lume-db/tests/store.rs` (a refused delete
   leaves the memory in place).
 - A mutation check: with the project filter removed from the repository's delete, the service test fails. The file was
   restored and checked.
@@ -458,10 +458,10 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
   owner; the Rust port does not add the check, so that it does not change the behavior silently.
 - Not verified: a project that has change sets. The checkpoints of a change set are referenced with `ON DELETE RESTRICT`, so the
   removal may fail for such a project, in Rust and in TypeScript alike. No test covers it yet.
-- Checks: `crates/noct-app/tests/services.rs` (two tests: the cascade for the path's own rows, with the conversation and its
+- Checks: `crates/lume-app/tests/services.rs` (two tests: the cascade for the path's own rows, with the conversation and its
   messages kept and the other project's bindings intact; the empty path refused and the unsaved path accepted),
-  `crates/noct-app/tests/commands_acl.rs` (one test: the grant, the argument shapes, and the listing after the removal),
-  `crates/noct-db/tests/store.rs` (a refused removal leaves the project saved).
+  `crates/lume-app/tests/commands_acl.rs` (one test: the grant, the argument shapes, and the listing after the removal),
+  `crates/lume-db/tests/store.rs` (a refused removal leaves the project saved).
 - Tests after this change: 570 passed, 0 failed, 19 ignored in the workspace; `cargo fmt --check`, clippy with
   `-D warnings` and `node scripts/generate-ipc-samples.mjs --check` pass.
 
@@ -484,19 +484,19 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
 
 ### P5 detail (first cut)
 
-- `ShellObserver` (in `crates/noct-app/src/logging.rs`) applies the database's warning policy to each measured operation:
+- `ShellObserver` (in `crates/lume-app/src/logging.rs`) applies the database's warning policy to each measured operation:
   a failed one, or one that takes at least 50 ms, is written as a warning through the diagnostic gate. The policy function,
-  `warn_on_attention`, is public in `noct_db::observer`.
+  `warn_on_attention`, is public in `lume_db::observer`.
 - `measured` times a command and reports it once. A panic counts as a failure.
-- Measured under the TypeScript names from `noct_db::observer::CATALOG`: `settings.get`, `settings.set`, `workspaces.list`,
+- Measured under the TypeScript names from `lume_db::observer::CATALOG`: `settings.get`, `settings.set`, `workspaces.list`,
   `conversations.page`.
 - `workspace_set_favorite` is not measured: its TypeScript path has no name in the catalog, and none was invented.
 - A warning names the operation and its duration. It has no path, no value and no error text.
-- Checks: `crates/noct-app/tests/observation.rs` (six tests).
+- Checks: `crates/lume-app/tests/observation.rs` (six tests).
 
 ### P6 detail (round 1)
 
-- The worker's comment in `crates/noct-native/src/main.rs` said the `UNSUPPORTED` answer on macOS and Windows was the C++
+- The worker's comment in `crates/lume-native/src/main.rs` said the `UNSUPPORTED` answer on macOS and Windows was the C++
   `#else` behaviour. It is not: the C++ worker has backends there (`__APPLE__` and `_WIN32`). The comment now says the port
   is missing. A comment change only.
 
@@ -525,7 +525,7 @@ The TypeScript, Vitest, CSP and browser checks were last run on the theme-save c
   the list only. No product TypeScript changed.
 - P4 adds one error code, `unknown-workspace`, to the shell's own codes.
 - The favorite write is not measured in P5: its TypeScript path has no name in the catalog.
-- P5 makes `warn_on_attention` public in `noct_db::observer`, so the shell applies the database's policy and does not copy it.
+- P5 makes `warn_on_attention` public in `lume_db::observer`, so the shell applies the database's policy and does not copy it.
 - P6 changed a comment only in round 1.
 
 ### New dependencies (round 1)
@@ -550,7 +550,7 @@ Decisions from the owner, recorded as given:
    published. The owner keeps custody of the keys.
 2. **Build provenance attestation: only `actions/attest-build-provenance`, pinned by SHA, in a NEW workflow in dry run,
    with no secrets.** The Electron release workflows are not changed. No other third-party Action is approved.
-3. **macOS durability: `F_FULLFSYNC`, definitive.** **Windows: `windows-sys` in `crates/noct-native`, as approved.**
+3. **macOS durability: `F_FULLFSYNC`, definitive.** **Windows: `windows-sys` in `crates/lume-native`, as approved.**
 4. **P7 is in the queue.** The rest of P4 follows the order of `docs/ipc-inventory.md`. Operations that delete come last,
    each in its own commit with `[review]` in the subject.
 5. **`workspaces_list`: the offset becomes a key cursor.** `id` is added as the final tie-break of the order. It only
@@ -590,7 +590,7 @@ no TypeScript product change; nothing on `main`; no PR; no force push; fast-forw
   as an absent file by C++.
 - macOS: APFS only; `F_FULLFSYNC` (decision 3); protected names compared without ASCII case, as in C++ on Apple.
 - Windows: fixed NTFS only; `NtCreateFile` relative to retained handles; reparse points refused; `BIND` for the holder process;
-  publication renames the staged handle. Dependency: `windows-sys` 0.61.2, pinned, in `noct-native` only, with the Win32
+  publication renames the staged handle. Dependency: `windows-sys` 0.61.2, pinned, in `lume-native` only, with the Win32
   features it needs (decision 3). The NT structures are declared in the backend, so the `Wdk` feature set stays off.
 - CI on `7b4826a` (run `44124578455`, `rust-shell-validation.yml`): `Shell on ubuntu-latest`, `Shell on windows-latest` and
   `Shell on macos-latest` succeeded, and so did the workspace test step on each. The native tests ran on each system:
@@ -599,7 +599,7 @@ no TypeScript product change; nothing on `main`; no PR; no force push; fast-forw
   same commit.
 - Local validation on the final tree: `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo test
   --workspace` (472 passed, 0 failed, 19 ignored), clippy for `x86_64-pc-windows-msvc` and `aarch64-apple-darwin` for
-  `noct-native`. `cargo deny` (advisories, bans, licenses, sources) passed; `cargo audit` exited 0 with the seven allowed
+  `lume-native`. `cargo deny` (advisories, bans, licenses, sources) passed; `cargo audit` exited 0 with the seven allowed
   transitive warnings that were already in the tree.
 - **Not verified:** the differential against the C++ worker on macOS and Windows (the C++ worker was not built there); a real
   user's APFS or NTFS volume; the cost of `F_FULLFSYNC` (not measured, so no performance claim is made).
@@ -647,7 +647,7 @@ because this section was written before those runs finished.
    executions, checkpoints, brain memories and evidence. What stays: conversations, messages and artifacts. The UI is not
    written. Its text must not promise removal for a project that has change sets until decision 2 is settled.
 2. **Project removal with change sets: first task of the next session.** `change_sets.before_checkpoint_id` and
-   `after_checkpoint_id` reference `checkpoints` with `ON DELETE RESTRICT` (`crates/noct-db/src/migrations/generated.rs`, lines 523
+   `after_checkpoint_id` reference `checkpoints` with `ON DELETE RESTRICT` (`crates/lume-db/src/migrations/generated.rs`, lines 523
    and 524). Removing a project whose checkpoints a change set references may fail. This is untested, and the TypeScript behaviour
    is not compared. The task: a test with such a project, the same data through the TypeScript removal
    (`electron/ipc/registerWorkspaceIpc.ts`, `electron/database/Database.ts`), and a decision on the outcome.
@@ -676,13 +676,13 @@ open. Round-1 open item (f), `workspace.remove` without an authorization check, 
 
 ### Dependencies added in this review
 
-- `tauri-plugin-updater` 2.14.1, pinned in the workspace and used by `noct-app` only. The lock file went from 576 to 623 packages.
+- `tauri-plugin-updater` 2.14.1, pinned in the workspace and used by `lume-app` only. The lock file went from 576 to 623 packages.
   The new entries are listed in the P8 detail. Certificate data, `webpki-root-certs` 1.0.12, is licensed `CDLA-Permissive-2.0`.
   No existing package changed version.
 - Licences allowed in `deny.toml`: `ISC` and `CDLA-Permissive-2.0`, with the reason in the file. The owner should confirm this.
 - GitHub Action: `actions/attest-build-provenance` v4.2.2, pinned to `4d101475d8b20a2381f78447822ac1eab6504dd8`. No other
   action was added.
-- Earlier in round 2: `windows-sys` 0.61.2 in `noct-native` (owner-approved) and `time` in `noct-app`.
+- Earlier in round 2: `windows-sys` 0.61.2 in `lume-native` (owner-approved) and `time` in `lume-app`.
 
 ### Stops
 
@@ -729,13 +729,13 @@ The round 2 report describes the updater as prepared, with an empty key and no e
 `[security-review]`:
 
 - `9426e68`: `plugins.updater` gets the release public key (key id `40503B624D87D646`) and the one HTTPS endpoint of the
-  latest release. The configuration is complete, so `crates/noct-app/src/updater.rs` registers `tauri-plugin-updater`
+  latest release. The configuration is complete, so `crates/lume-app/src/updater.rs` registers `tauri-plugin-updater`
   2.14.1 at start. Registering it makes no request. No code calls the plugin's check, download or install commands, and
   the main window has no updater permission.
 - `47eb3f7`: the release workflow, `.github/workflows/shell-release.yml`, is triggered by `rust-v*` tags, which no Electron
   workflow matches. Its gate checks the shell CI of the tagged commit, not `main`. The attestation action is at the pin the
   build provenance dry run verified. Nothing has run it.
-- `6fd041e`: `docs/noct-updater.key.pub`, the public key file, is committed. `updater_config.rs` fails if it differs from
+- `6fd041e`: `docs/lume-updater.key.pub`, the public key file, is committed. `updater_config.rs` fails if it differs from
   the configuration.
 
 Not verified after these commits: no window was opened, so the plugin's registration has not been seen in a running
@@ -777,7 +777,7 @@ beta 1.
   it only until the save call is sent. The vault design is unchanged (ADR 0002).
 - **3B, network policy:** done as a pure policy: URL checks, approvals per host and port, address verification through an
   injected resolver, refusal of redirects, and a status check. Not done: the pinned HTTP client, the connection itself, and
-  cancellation. The timeouts and the size limit are constants in `crates/noct-core/src/limits.rs`, and no code applies them yet.
+  cancellation. The timeouts and the size limit are constants in `crates/lume-core/src/limits.rs`, and no code applies them yet.
 - **3C, OpenAI-compatible SSE adapter and streaming:** not started. Blocked by Stop 1.
 - **3D, context and consent:** done. The context rules are ported from `SemanticPrivacyPolicy.ts` and `WorkspacePathPolicy.ts`.
   Consent is per project and per provider, and it is asked before any send. No send exists yet for it to gate.
@@ -795,8 +795,8 @@ These are the choices not covered by the mission, each taken in the most conserv
 - **D1.** The key reference is stored at `maintenance.secret.openrouter.reference`. Both settings readers hide the `maintenance.`
   prefix (`electron/database/SettingsRepository.ts` and `Settings::get`), so the reference never reaches the settings the page
   reads. The name `providers.openrouter.reference` was rejected because the TypeScript reader would list it.
-- **D2.** `noct-app` depends on `noct-secrets` by path. No external crate was added.
-- **D3.** `noct-secrets` re-exports `SecretString` and `ExposeSecret`, so `noct-app` needs no `secrecy` dependency of its own.
+- **D2.** `lume-app` depends on `lume-secrets` by path. No external crate was added.
+- **D3.** `lume-secrets` re-exports `SecretString` and `ExposeSecret`, so `lume-app` needs no `secrecy` dependency of its own.
 - **D4.** A status read with no saved reference does not open the vault, so it never asks the operating system for the master key.
 - **D5.** Save writes the secret before the reference. Remove deletes the secret before it clears the reference. If clearing the
   reference fails, the reference stays, so a retry finishes the removal.
@@ -821,7 +821,7 @@ These are the choices not covered by the mission, each taken in the most conserv
 
 ### New dependencies
 
-- No external crate was added. `Cargo.lock` gained two internal edges, `noct-app` to `noct-secrets` and `noct-ui` to `serde`.
+- No external crate was added. `Cargo.lock` gained two internal edges, `lume-app` to `lume-secrets` and `lume-ui` to `serde`.
   The diff from `2fd8bb2` adds no `[[package]]` block.
 - `cargo deny` and `cargo audit` were not run for this round, because no external package changed.
 - Not added: `reqwest` (Stop 1).
@@ -874,9 +874,9 @@ Run on the tree of `0df77cb`, which the later commits do not change in code.
 
 - `cargo fmt --all -- --check`: pass.
 - `cargo clippy --workspace --all-targets -- -D warnings`: pass.
-- `cargo clippy -p noct-ui --target wasm32-unknown-unknown -- -D warnings`: pass.
+- `cargo clippy -p lume-ui --target wasm32-unknown-unknown -- -D warnings`: pass.
 - `cargo test --workspace --no-fail-fast`: 672 passed, 0 failed.
-- `trunk build --release` in `crates/noct-ui`: pass.
+- `trunk build --release` in `crates/lume-ui`: pass.
 - `node scripts/check-shell-ui.mjs`: 21 of 21 scenarios pass, including the four provider scenarios.
 - `node scripts/check-shell-csp.mjs`: pass.
 - `node --test scripts/run-rust-shell.test.mjs`: 7 of 7 pass.
@@ -1052,7 +1052,7 @@ claimed. The push-side saving is that Windows and macOS no longer run on each pu
 - The decision on `GET /models`.
 - Manual verification on Windows and macOS.
 - Whether Windows and macOS should run on every pull request, or only on tags and nightly (D19).
-- The composer stub was replaced by the chat section (`crates/noct-ui/src/chat_panel.rs`). The design owner should check it.
+- The composer stub was replaced by the chat section (`crates/lume-ui/src/chat_panel.rs`). The design owner should check it.
 - The commit message of `0a34a65` ("five" for six commands) is left as it is.
 
 ## Removal of the TypeScript and Electron side from `migration/rust`
@@ -1078,10 +1078,10 @@ The owner asked for two or three commits. The work was split into seven because 
 ### What was kept, and why
 
 - **Rust test data:** the four TypeScript reference files (`constants`, `providerConfiguration`, `model`, `channels`) are copied
-  byte for byte to `crates/noct-core/tests/fixtures/ts-reference/`. The observer names are in
-  `crates/noct-db/tests/fixtures/typescript-observer-names.json`. The three Rust tests that read them now read the copies.
+  byte for byte to `crates/lume-core/tests/fixtures/ts-reference/`. The observer names are in
+  `crates/lume-db/tests/fixtures/typescript-observer-names.json`. The three Rust tests that read them now read the copies.
 - **Rust-side files:** `crates/*`, `native/` (the C++ worker source, not compiled by CI), `docs/`, `assets/`, the UI sources
-  and `crates/noct-ui/assets` (the vendored Geist fonts).
+  and `crates/lume-ui/assets` (the vendored Geist fonts).
 - **Node scripts of the Rust flow:** `run-rust-shell.mjs` (its `--from-fixture` option is removed, because it compiled a
   release tag's TypeScript), `set-glass.mjs`, `check-shell-ui.mjs`, `check-shell-csp.mjs`, `shell-latest-json.mjs`, and
   their tests. They run on Node, as the owner allowed.
@@ -1100,7 +1100,7 @@ The checks at each step found no such case: `cargo test --workspace` passed each
 | `cargo fmt --all -- --check` | passed |
 | `cargo clippy --workspace --all-targets -- -D warnings` | passed |
 | `cargo test --workspace --no-fail-fast` | 759 passed, 0 failed, 6 ignored (13 ignored tests were the TypeScript gates and are gone) |
-| `trunk build --release` in `crates/noct-ui` | passed |
+| `trunk build --release` in `crates/lume-ui` | passed |
 | `node scripts/check-shell-ui.mjs` | passed, 27 scenarios |
 | `npm test` (`node --test scripts/*.test.mjs`) | 37 passed, 0 failed |
 | `npm ci --ignore-scripts` | installs `playwright` and `playwright-core` only |
@@ -1211,13 +1211,13 @@ beta 2; see `docs/rust-edit-hunk-design.md`).
 
 Built: the approval path of a change to a project file, without interface and without the assistant's proposals.
 
-- `noct-core::file_change`: the path rules (relative, no `..`, no link-like names, no sensitive names), the states of a change
+- `lume-core::file_change`: the path rules (relative, no `..`, no link-like names, no sensitive names), the states of a change
   (pending, applied, rejected, undone), and the journal's limits.
-- `noct-app::file_changes`: the disk checks and the write. Every write goes through `write_atomic_file`.
+- `lume-app::file_changes`: the disk checks and the write. Every write goes through `write_atomic_file`.
 - Commands `file_changes_list`, `file_change_propose`, `file_change_approve`, `file_change_reject` and `file_change_undo`,
   granted to the `main` window only.
 
-Tests: 14 rule tests in `crates/noct-core/tests/file_change.rs` and 18 disk tests in `crates/noct-app/tests/file_changes.rs`.
+Tests: 14 rule tests in `crates/lume-core/tests/file_change.rs` and 18 disk tests in `crates/lume-app/tests/file_changes.rs`.
 They cover: nothing is written before approval; traversal and absolute paths refused; sensitive names refused; a folder or file
 that is a symbolic link is refused, also when it is swapped in after the proposal; a conflict on approve and on undo keeps the
 other edit; reject writes nothing; undo restores the text or removes the created file; the journal survives a restart; a damaged
@@ -1253,7 +1253,7 @@ Known limits, stated:
 Validation at this commit: `cargo fmt --all -- --check` clean, `cargo clippy --workspace --all-targets -- -D warnings` clean,
 `cargo test --workspace --no-fail-fast` exit 0, `trunk build --release` exit 0, `scripts/check-shell-ui.mjs` exit 0. A
 formatting-only change to the disk test file came after the workspace run; that file was then rerun (18 passed) and clippy of
-`noct-app` was rerun clean.
+`lume-app` was rerun clean.
 
 ## Real window: three blockers reported by the owner (2026-11-18)
 
@@ -1284,7 +1284,7 @@ model from it; the typed id remains when the list cannot be read.
 
 **Proposals from the assistant (C).** The prompt asks the model to put the whole new text of a file in a block that opens
 with a line of four backticks and `noct-change path=<relative path>`, and closes with the same four backticks. When an answer ends complete, the shell reads the blocks of
-the text it received itself (never text from the window) with `noct_core::proposal_block::read_blocks` and records each
+the text it received itself (never text from the window) with `lume_core::proposal_block::read_blocks` and records each
 accepted block as a **pending** change through the same `file_changes::propose` as a proposal from the window. Nothing is
 written to the project; the window is told the recorded changes with a `proposed` event before `done`.
 
@@ -1304,8 +1304,8 @@ Security review of C:
 - The window shows a block as one line ("[alteração proposta: path]"), so the file text does not fill the conversation; all
   text is drawn as text.
 
-Tests: `crates/noct-core/src/proposal_block.rs` (shape, traversal, sensitive names, size, repeats, cap, open blocks, line
-ends) and `crates/noct-app/tests/provider_chat_flow.rs` (pending changes recorded and no file written; refusals; a symbolic
+Tests: `crates/lume-core/src/proposal_block.rs` (shape, traversal, sensitive names, size, repeats, cap, open blocks, line
+ends) and `crates/lume-app/tests/provider_chat_flow.rs` (pending changes recorded and no file written; refusals; a symbolic
 link out of the project; an answer without blocks; an unsaved project; the prompt).
 
 **Construir (B).** The panel lists the project's changes: waiting for approval (one card per file with a line diff, the
@@ -1341,8 +1341,8 @@ check runs again when a change is approved.
 Not on the list: build files that run only when the person runs a build or an install (`build.rs`, `package.json`
 scripts, `Makefile`). They are shown as a diff and wait for approval like any other file.
 
-Tests: `crates/noct-core/tests/file_change.rs` (each rule, and names close to them that stay allowed) and
-`crates/noct-app/tests/provider_chat_flow.rs`
+Tests: `crates/lume-core/tests/file_change.rs` (each rule, and names close to them that stay allowed) and
+`crates/lume-app/tests/provider_chat_flow.rs`
 (`blocks_for_git_ci_self_running_files_device_names_and_encoded_paths_are_refused`: one answer per path, each counted as
 refused, the journal stays empty, `.git/config` is unchanged and no hook or workflow file is created).
 
@@ -1353,7 +1353,7 @@ and a line saying that approving replaces the whole content of the file; a new f
 A file that runs code when the project is built or installed (`build.rs`, Makefile, justfile, `package.json`, Dockerfile,
 `*.sh`, `*.ps1`, and a `Cargo.toml` with a build script or build dependencies before or after the change) is allowed and
 carries a visible warning: "Este arquivo roda código quando você compila ou instala. Leia o diff com atenção."
-(`noct_core::file_change::runs_on_build`).
+(`lume_core::file_change::runs_on_build`).
 
 ### Known limitation
 
@@ -1363,7 +1363,7 @@ of lines) is not supported yet.
 ### Answers drawn as Markdown, without HTML
 
 The answer is read in the window with `pulldown-cmark` 0.13 (no default features, so no HTML writer) into a small tree
-(`crates/noct-ui/src/markdown.rs`) whose leaves are only text, and drawn with Leptos elements whose text is set as text.
+(`crates/lume-ui/src/markdown.rs`) whose leaves are only text, and drawn with Leptos elements whose text is set as text.
 Supported: headings, paragraphs, bold, italic, strikethrough, inline code, code blocks (mono font, own background, a Copiar
 button), lists, task markers, quotes, rules and tables (in a box that scrolls sideways). Elements carry classes only.
 
@@ -1403,7 +1403,7 @@ The split is a view of the same journal: the shell's path rules and the approval
 
 ### The app's select
 
-Ajustes no longer uses `<select>`, whose open list GTK draws. `crates/noct-ui/src/select.rs` is a select-only combobox:
+Ajustes no longer uses `<select>`, whose open list GTK draws. `crates/lume-ui/src/select.rs` is a select-only combobox:
 a button with the value, and a `listbox` popup in the app's style (glass, light and dark, the selected option marked).
 Keyboard: arrows, Home/End, Enter and Space choose, Esc closes and keeps the focus, a letter jumps to the next option that
 starts with it; a click outside closes. The list is mounted in `<body>` (a pane with `overflow: hidden` or a backdrop
@@ -1429,14 +1429,14 @@ both themes, position under the button and upward at a short window.
 
 ### The webview does not act as a browser in a release build
 
-`crates/noct-ui/src/browser_guard.rs`, from WebAssembly, in a release build only (`debug_assertions` off): the right
+`crates/lume-ui/src/browser_guard.rs`, from WebAssembly, in a release build only (`debug_assertions` off): the right
 click shows no page menu, except in a text box, an editable element or over a selection (copy and paste stay); F5,
 Ctrl/Cmd+R, Ctrl/Cmd+Shift+R, Alt+Left/Right, Cmd+[ and ], Ctrl/Cmd+P and the browser keys are cancelled; `dragover` and
 `drop` are cancelled. The window keeps Tauri's drag and drop handler (a dropped file is a shell event, not a navigation),
 and the navigation policy refuses `file:` pages. The window sets `.devtools(DEVTOOLS)`, true only in a debug build, and
 Tauri's `devtools` feature is not enabled (`cargo tree -e features -i tauri` shows none). Tests: unit test of the
 shortcut list, Chromium checks of the menu, the shortcuts, the allowed copy and paste and the drop, and
-`crates/noct-app/tests/window.rs` for the inspector and the drop handler. A real reload or navigation is not exercised.
+`crates/lume-app/tests/window.rs` for the inspector and the drop handler. A real reload or navigation is not exercised.
 
 ## Pending: merge of `migration/rust` into `main`
 
@@ -1475,14 +1475,14 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
 
 - `.github/workflows/build-installers.yml`, started by hand only (`workflow_dispatch`). Jobs: Linux on Ubuntu 22.04 (.deb,
   AppImage), Windows (NSIS .exe), macOS aarch64 and x86_64 (.dmg, both on the Apple silicon runner). A last job writes
-  `SHA256SUMS` and keeps everything as the `noct-installers` artifact for 14 days.
+  `SHA256SUMS` and keeps everything as the `lume-installers` artifact for 14 days.
 - **Review of the trust boundary.** Token: `contents: read` at the top and in each job; no `write` permission, no
   `environment`, no `secrets.` reference, `persist-credentials: false`, every action pinned by commit, `--no-sign` (no
-  updater key, no code signing). It pushes nothing and publishes nothing. `crates/noct-app/tests/installers.rs` locks
+  updater key, no code signing). It pushes nothing and publishes nothing. `crates/lume-app/tests/installers.rs` locks
   these properties, the bundle targets and icons, the release interface build and the identifier.
 - **Defect found and fixed.** The Tauri CLI runs `beforeBuildCommand` and `beforeDevCommand` from `crates/` (the folder
-  above `crates/noct-app`), so `cd ../noct-ui` failed: `cargo tauri build` had never worked, and `shell-release.yml`
-  would have failed at its build step. Both commands are now `cd noct-ui && ...`; a local `cargo tauri build --bundles
+  above `crates/lume-app`), so `cd ../lume-ui` failed: `cargo tauri build` had never worked, and `shell-release.yml`
+  would have failed at its build step. Both commands are now `cd lume-ui && ...`; a local `cargo tauri build --bundles
   deb,appimage` was run to confirm (result in the commit message).
 - **Config.** `bundle.active` stays `false`; the workflow turns it on for its build. `bundle.targets` is deb, appimage,
   nsis, dmg; `bundle.icon` is `icons/icon.png` (512 px, used for Linux and for the macOS .icns the bundler makes) and
@@ -1504,7 +1504,7 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
    open decision 1.
 3. **The tag rule.** The tag is `rust-vX.Y.Z` and must equal `rust-v` + the `version` of `tauri.conf.json`, which must
    equal the workspace `Cargo.toml` version; the tag must point at the commit that runs; for `rust-v0.1.0` the version
-   must first be set to `0.1.0` in `Cargo.toml`, `crates/noct-app/tauri.conf.json` (and `package.json`, for consistency).
+   must first be set to `0.1.0` in `Cargo.toml`, `crates/lume-app/tauri.conf.json` (and `package.json`, for consistency).
 4. **Release notes at `docs/releases/<tag>.md`** (for example `docs/releases/rust-v0.1.0.md`); the gate fails without
    it. `docs/release-notes-0.1.0.md` can be copied there.
 5. **The shell CI of the tag** must pass on Linux, Windows and macOS (the tag starts it; the gate waits up to 110 min).
@@ -1531,7 +1531,7 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
 - **Removed as dead:** `build/icon.png` (a copy of the app icon for electron-builder), `.impeccable/surfaces/src-app-tsx.md`
   (the React surface), the Electron/Vite/TS lines of `.gitignore` and `.editorconfig`. Updated: `assets/README.md`,
   `PRODUCT.md`, `IDENTITY-MIGRATION.md`, `CONTRIBUTING*`, `SECURITY*`, `CHANGELOG.md`.
-- **Removed in the cleanup of 2026-11-26:** the Electron-line release notes in `docs/releases/` (eleven files, up to `v1.0.5`; the folder keeps a `README.md`, because `shell-release.yml` requires `docs/releases/<tag>.md` for each `rust-v*` tag), `docs/Docs-roadmap/` (two PDFs of the product named Studio), `docs/New_Design/mockup-vidro.html`, `docs/release-readiness-1.0.md`, `docs/security-review-beta1.md`, `docs/rust-merge-plan.md`, `docs/rust-row-gate-workflow.md` and `docs/ts-removal-plan.md` (this last one is not in `electron-final`; its last change is `d76762a`). The Electron product up to `1.0.5` stays in the tag `electron-final`. Also removed: the Geist fonts under `crates/noct-ui/assets` (no build copied them; the interface names Inter), `.impeccable/` (design-tool state, now ignored), and the `.gitignore` entries of tools the project does not use (`.npm`, `dist-native`, `release`, `coverage`, `.nyc_output`, `*.ntvs*`, `*.njsproj`, `*.sln`). Comments that cited removed generator scripts now name the tag `electron-final` as the source of the fixtures. Kept: `docs/npm-audit-triage.md`, because the npm tree still has `playwright`. Open: `DESIGN.md` still specifies Geist as the interface font.
+- **Removed in the cleanup of 2026-11-26:** the Electron-line release notes in `docs/releases/` (eleven files, up to `v1.0.5`; the folder keeps a `README.md`, because `shell-release.yml` requires `docs/releases/<tag>.md` for each `rust-v*` tag), `docs/Docs-roadmap/` (two PDFs of the product named Studio), `docs/New_Design/mockup-vidro.html`, `docs/release-readiness-1.0.md`, `docs/security-review-beta1.md`, `docs/rust-merge-plan.md`, `docs/rust-row-gate-workflow.md` and `docs/ts-removal-plan.md` (this last one is not in `electron-final`; its last change is `d76762a`). The Electron product up to `1.0.5` stays in the tag `electron-final`. Also removed: the Geist fonts under `crates/lume-ui/assets` (no build copied them; the interface names Inter), `.impeccable/` (design-tool state, now ignored), and the `.gitignore` entries of tools the project does not use (`.npm`, `dist-native`, `release`, `coverage`, `.nyc_output`, `*.ntvs*`, `*.njsproj`, `*.sln`). Comments that cited removed generator scripts now name the tag `electron-final` as the source of the fixtures. Kept: `docs/npm-audit-triage.md`, because the npm tree still has `playwright`. Open: `DESIGN.md` still specifies Geist as the interface font.
 
 ### Leftovers of the previous product that stay (not clearly dead)
 
@@ -1546,7 +1546,7 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
   `stable-release.yml`, which no longer exists (the rule they explain, never marking a shell release "latest", still
   holds for Electron installs that read it).
 - **Fixtures kept on purpose:** `scripts/fixtures/electron-tag-patterns.json` (the release test reads it),
-  `crates/noct-db/tests/fixtures/typescript-observer-names.json` and the schema hashes (parity data).
+  `crates/lume-db/tests/fixtures/typescript-observer-names.json` and the schema hashes (parity data).
 - **Code comments:** about 100 files under `crates/` name the TypeScript module they were ported from. They are
   provenance, not dead code.
 - **Owner:** private vulnerability reporting is off on the repository (`SECURITY.md` points to it).
@@ -1556,7 +1556,7 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
 - `suggestions_analyze` passes the chat's checks (switch, authorized project, consent, OpenRouter model, key), sends the
   chat's context (sensitive and ignored files excluded, caps kept) and runs on the chat's `ChatControl`
   (`provider_chat_cancel` stops it). The reply never reaches the window; only a character count does.
-- The reply is untrusted: `noct_core::suggestion_analysis::read_reply` refuses a missing, invalid or truncated snapshot (nothing
+- The reply is untrusted: `lume_core::suggestion_analysis::read_reply` refuses a missing, invalid or truncated snapshot (nothing
   stored), keeps at most 10 suggestions, discards one over a bound or with a repeated identity, and drops any affected file
   that fails `check_relative_path`, is sensitive or is ignored. Storage is the existing reconciliation (schema 32 unchanged).
 - `suggestions_status` only changes the status. `suggestion_generate_change` requires an accepted suggestion, reads its
@@ -1591,7 +1591,7 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
 ## Portable Linux package (2026-11-25)
 
 - `build-installers.yml` (Linux job) also writes `NOCT_<version>_linux-x86_64.tar.gz` with `scripts/package-linux-portable.sh`:
-  the release binary as `noct`, `icon.png`, an example `noct.desktop` and a `LEIA-ME.txt` with the system packages (Arch:
+  the release binary as `noct`, `icon.png`, an example `lume.desktop` and a `LEIA-ME.txt` with the system packages (Arch:
   `webkit2gtk-4.1 gtk3`; Debian and Ubuntu: `libwebkit2gtk-4.1-0 libgtk-3-0`). It is in the run's artifacts and in
   `SHA256SUMS`. Nothing is signed, and no updater artifact changes. It is the Linux build for systems where the AppImage's
   embedded WebKit runs without hardware acceleration.
@@ -1614,8 +1614,8 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
   were saved, and only then the list and the lamp are read again (`suggestions_version`).
 - The instruction asks for the block whenever the answer names a concrete problem, even when the text already describes it,
   and shows a minimal finding. A test reads that example with the validator of a reply, so the example is a stored finding.
-- Checked here: `noct-core` tests (the example reads), `noct-app/tests/findings_report.rs` (each status, and a project that is
-  not saved fails), `noct-ui` tests (the frame, the words of each status, the run's lifecycle) and the Chromium check (two
+- Checked here: `lume-core` tests (the example reads), `lume-app/tests/findings_report.rs` (each status, and a project that is
+  not saved fails), `lume-ui` tests (the frame, the words of each status, the run's lifecycle) and the Chromium check (two
   scenarios: no block, and saved with one refused; 34 of 34 passed). Not checked: a real provider reply, and how often models
   follow the stronger instruction; that needs a call with a real key.
 - Not marked `[security-review]`: no validation, storage or capability changed. The window receives a status and two counts,
@@ -1644,8 +1644,8 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
   - In Documentar only Markdown changes are listed. That is a filter of the interface. The shell does not refuse a
     non-Markdown change for the Docs mode when it is approved.
   - The Build and Docs agents are stored and editable, but nothing calls them yet.
-- Checked: `noct-core/tests/agents.rs` (19 tests), `noct-app/tests/agents_flow.rs` (6), the chat flow tests (the default prompt,
-  an instruction changing only the start, the agent's model), `noct-ui` native tests (the agent frame, the panel's rules),
+- Checked: `lume-core/tests/agents.rs` (19 tests), `lume-app/tests/agents_flow.rs` (6), the chat flow tests (the default prompt,
+  an instruction changing only the start, the agent's model), `lume-ui` native tests (the agent frame, the panel's rules),
   `capabilities.rs` (the contract list), `cargo test --workspace` (906 passed), wasm clippy, `trunk build --release`,
   `npm test` (37/37), `check:csp`, and `check:ui` (34 of 34, with the agents flow on the ready scenarios). Not checked: a real
   OpenRouter call with an agent's instruction or model, and the agent's name in the answer's header in a real window. The
@@ -1653,11 +1653,11 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
 
 ## Mode permissions in the shell, and the agents answer in their modes (2026-11-27) [security-review]
 
-- The shell applies each mode's rule when an answer records its changes. `noct_core::agents::change_rule`: Revisar records
+- The shell applies each mode's rule when an answer records its changes. `lume_core::agents::change_rule`: Revisar records
   nothing (`provider_chat::record_proposals` returns an empty result before it reads the blocks); Construir keeps every path
-  refusal that already existed; Documentar accepts only `noct_core::file_change::is_markdown` paths and refuses the rest with
+  refusal that already existed; Documentar accepts only `lume_core::file_change::is_markdown` paths and refuses the rest with
   `MARKDOWN_ONLY_NOTICE`. The notice reaches the window in `chat` `proposed`, as `notice`. No instruction or model is an input
-  of the rule. Three tests in `crates/noct-app/tests/mode_permissions.rs` cover one rule each.
+  of the rule. Three tests in `crates/lume-app/tests/mode_permissions.rs` cover one rule each.
 - The chat request names its mode (`review`, `build`, `docs`), and the shell picks that mode's agent. The answer's header shows
   the agent's name and model. The default Revisão prompt changed: it no longer asks for `noct-change` blocks, because Revisão
   records none. The Construção and Documentação agents have their own chat defaults, not the change-generation sentence.
@@ -1673,16 +1673,16 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
   mode proposed a change, so `file_change_approve` cannot tell where the approval comes from.
 - Known gap: `file_change_propose`, the command the window could call directly, takes no mode and keeps Construção's rule. The
   interface does not call it.
-- Checked: `noct-app/tests/mode_permissions.rs` (3), `provider_chat_flow.rs` (25, with the mode and the new default prompt),
-  `agents_flow.rs` (6), `noct-ui` native tests (89), and the Chromium check of the proposal flow (now asked in Construir, with the
+- Checked: `lume-app/tests/mode_permissions.rs` (3), `provider_chat_flow.rs` (25, with the mode and the new default prompt),
+  `agents_flow.rs` (6), `lume-ui` native tests (89), and the Chromium check of the proposal flow (now asked in Construir, with the
   agent's name). Not checked: a real OpenRouter call from Construir or Documentar.
 
 ## Several agents answer one question (2026-12-04) [security-review]
 
 - The composer shows a chip for each agent. A click turns an agent on or off; one stays on, three at most
-  (`noct_core::limits::agents::MAXIMUM_AGENTS_PER_QUESTION`). The default is the mode's agent alone. With two or more, the
+  (`lume_core::limits::agents::MAXIMUM_AGENTS_PER_QUESTION`). The default is the mode's agent alone. With two or more, the
   composer says "N agentes · o custo multiplica". The gear beside the chips opens the first agent's editor in Ajustes.
-- `provider_chat_send` takes `agents` (optional, 1 to 3, no repeats; `noct_core::agents::agent_set`). The checks of the
+- `provider_chat_send` takes `agents` (optional, 1 to 3, no repeats; `lume_core::agents::agent_set`). The checks of the
   question (switch, size, project, consent, key) hold for every agent: a project without consent refuses all of them. Each
   agent's model is resolved apart (`provider_chat::prepare_agents`); an agent without a model fails alone in its card, and the
   question is refused only when no agent has one. The project is read once and the key resolved once; each agent makes one call
@@ -1700,15 +1700,15 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
   the answers. The rules themselves are the shell's, per agent; no window value widens them.
 - Known gap: there is no command or screen that reopens a saved conversation in the chat. The metadata keeps each agent's
   answer apart for when it exists; this round does not add the reopening.
-- Checked: `noct-core` tests (the agent limit, the journal with and without `agent`), `provider_chat_flow.rs` (29, with the limit,
+- Checked: `lume-core` tests (the agent limit, the journal with and without `agent`), `provider_chat_flow.rs` (29, with the limit,
   consent for every agent, an agent without a model failing alone, the event shape, and two parallel calls against the fake
   provider where one is refused and the other completes), `mode_permissions.rs` (4, with three agents on one answer and two
-  changes to one file), `noct-ui` native tests (94), and `check:ui` (35, with three agents in tabs and two side by side, in light
+  changes to one file), `lume-ui` native tests (94), and `check:ui` (35, with three agents in tabs and two side by side, in light
   and dark). Not checked: real OpenRouter calls with several agents, and the real window.
 
 ## Fewer false "version does not exist" findings, and incomplete answers (2026-12-04)
 
-- Every agent's prompt carries `noct_core::agents::VERSION_RULE` after its own rules: the model's knowledge may be out of date, a
+- Every agent's prompt carries `lume_core::agents::VERSION_RULE` after its own rules: the model's knowledge may be out of date, a
   version the project uses is assumed to exist, and a doubt is written as "não verificado". It is in the shell's fixed rules, not
   in the default instructions, so an edited instruction keeps it. The analysis and the findings instructions also carry
   `VERSION_FINDINGS_RULE` (no high or critical finding on a version alone).
@@ -1726,7 +1726,7 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
   the transport keeps its policy, with wider time bounds and at most two calls per agent.
 - Checked: core tests (external claims, dependency files, the cut block), `provider_chat_flow.rs` (the version rule for every
   mode and instruction, the automatic retry before text, none after text, only one), `mode_permissions.rs` (a cut answer
-  records nothing), `noct-ui` native tests (95), and `check:ui` (35, with the retry of an incomplete answer). Not checked: a
+  records nothing), `lume-ui` native tests (95), and `check:ui` (35, with the retry of an incomplete answer). Not checked: a
   real slow model on OpenRouter.
 
 
@@ -1738,7 +1738,7 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
   stayed, every status, save and question failed with `master-key-missing`, shown as "Não foi possível acessar o armazenamento
   seguro de credenciais. Cadastre a chave novamente.", and a new save failed the same way: no screen offered the reset. With the
   service working, the key was saved and read.
-- `noct-secrets`: the master key has a source (`keys::KeySource`): the operating system store, or on Unix a private file
+- `lume-secrets`: the master key has a source (`keys::KeySource`): the operating system store, or on Unix a private file
   (`key_file::KeyFile`). `ProviderCredentialVault::select` chooses without asking: an existing key file; else the store when it
   holds the key or passes a write/read/delete probe; else the file. A store that refuses access while secrets exist fails
   instead of switching. The envelope and the documents are unchanged (ADR 0002, amendment of 2026-12-16).
@@ -1755,20 +1755,20 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
 - Trust boundary: provider credentials may now rest under a master key kept in a user file instead of the operating system
   store, on Unix systems where the store does not work. The protection is the file mode and owner, which does not stop a
   program running as the same user; the interface says so. Two new commands reach the vault; neither returns a secret.
-- Checked: `noct-secrets` tests (`key_file.rs`, 7), `noct-app` tests (`vault_reset.rs`, 2; `credentials.rs`, the error
-  mapping; `capabilities.rs`, the inventory), `noct-ui` native tests, and `check:ui` (36, with a lost vault reset on a local
+- Checked: `lume-secrets` tests (`key_file.rs`, 7), `lume-app` tests (`vault_reset.rs`, 2; `credentials.rs`, the error
+  mapping; `capabilities.rs`, the inventory), `lume-ui` native tests, and `check:ui` (36, with a lost vault reset on a local
   file). Not checked: a real Secret Service without a default collection, KWallet, macOS without a usable Keychain, and the
   real window.
 
 ## The context takes every file that fits the model, by default (2026-12-16) [security-review]
 
-- Budget per model (`noct_core::ai::context::budget_bytes`): the files and the tree take at most 60% of the context window of
+- Budget per model (`lume_core::ai::context::budget_bytes`): the files and the tree take at most 60% of the context window of
   the smallest model among the agents, at 4 bytes per token, never more than 2 MiB per request. A model missing from the
   model list counts as 32k tokens. The shell reads the window from the model list it keeps (read when the chat is on). The
   per-file cap goes from 32 KiB to 64 KiB, with its own reader (`context_files::read_context_text`); the evidence checks keep
   the reader and caps of a proposed change.
 - Automatic context (`context_files::plan`): every folder, without entering what the project's `.gitignore` files ignore
-  (`noct_core::ai::gitignore`, no new dependency) or the dependency and build folders (the list gains `vendor`, `venv`,
+  (`lume_core::ai::gitignore`, no new dependency) or the dependency and build folders (the list gains `vendor`, `venv`,
   `__pycache__`, `.gradle`, `Pods` and others). Lock files, minified files, maps, generated files, binaries and images are
   skipped by name; sensitive names never go. The order (`context::prioritize`): README and manifests, entry points, files
   named in the question, the 20 most recently changed, then the rest from the smallest. A file that does not fit no longer
@@ -1786,7 +1786,7 @@ The blockers before a merge, the checks on PR #23, and the rules for both produc
   inclusions.
 - Checked: core tests (budget per model and the 2 MiB cap, priority order, recent files, generated and binary names,
   `.gitignore` matching), `context_files.rs` (sensitive and gitignored files never in the files or the tree, recursion, the
-  question's file raised, budget for a small and a huge model, consent v2 asks again), `noct-ui` native tests (indicator,
+  question's file raised, budget for a small and a huge model, consent v2 asks again), `lume-ui` native tests (indicator,
   multiplication, reasons), and `check:ui` (36, with the indicator, the list and the consent numbers). Not checked: a real
   large project against OpenRouter, the token estimate against a real tokenizer, and the real window.
 

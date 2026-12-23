@@ -44,11 +44,11 @@ keep provider credentials in the main process and support local endpoints.
 
 - Rust workspace (toolchain pinned in `rust-toolchain.toml`, with the
   `wasm32-unknown-unknown` target)
-- Tauri 2 shell (`crates/noct-app`), with its plugins pinned in `Cargo.toml`
+- Tauri 2 shell (`crates/lume-app`), with its plugins pinned in `Cargo.toml`
 - Leptos 0.8 interface, client-side rendered and compiled to WebAssembly with
-  trunk (`crates/noct-ui`)
-- SQLite through the Rust persistence crate (`crates/noct-db`)
-- Operating-system credential stores (`crates/noct-secrets`)
+  trunk (`crates/lume-ui`)
+- SQLite through the Rust persistence crate (`crates/lume-db`)
+- Operating-system credential stores (`crates/lume-secrets`)
 - serde / serde_json for every boundary contract
 - Node.js 24 and npm 11 only for the launcher (`scripts/run-rust-shell.mjs`),
   the Node tests of the scripts and the Playwright (Chromium) checks
@@ -90,7 +90,7 @@ changes them:
 
 - The interface reaches native capabilities only through Tauri commands that
   are listed in the capability files and covered by the ACL test
-  (`crates/noct-app/tests/capabilities.rs`). Never grant a broad or generic
+  (`crates/lume-app/tests/capabilities.rs`). Never grant a broad or generic
   permission to the window.
 - Every command validates its input against its contract and returns a
   `CommandError` with a code and a fixed message; causes, paths and stacks stay
@@ -132,7 +132,7 @@ not modify the workspace.
 
 Build Mode may modify files only within the configured workspace, one approved
 change at a time, according to the path rules of
-`noct_core::file_change::check_relative_path`. Preserve visibility of the
+`lume_core::file_change::check_relative_path`. Preserve visibility of the
 changed files, the diffs, the approvals and undo.
 
 ### Docs Mode (Documentar)
@@ -187,7 +187,7 @@ budget, or clearly observable reduction in work.
 ## UI, accessibility, and design system
 
 Respect the existing Nocturne design language (`DESIGN.md`,
-`docs/New_Design/`) and the tokens of `crates/noct-ui/shell.css`.
+`docs/New_Design/`) and the tokens of `crates/lume-ui/shell.css`.
 
 Preserve:
 
@@ -209,20 +209,20 @@ and, when possible, in the real window.
 
 Respect existing boundaries:
 
-- `crates/noct-core/` — pure rules, contracts and limits (no I/O);
-- `crates/noct-app/` — the Tauri shell: commands, capabilities, services,
+- `crates/lume-core/` — pure rules, contracts and limits (no I/O);
+- `crates/lume-app/` — the Tauri shell: commands, capabilities, services,
   provider transport;
-- `crates/noct-ui/` — the interface (Leptos, WebAssembly);
-- `crates/noct-db/` — persistence and migrations;
-- `crates/noct-secrets/` — credential stores;
-- `crates/noct-native/` — native helpers;
+- `crates/lume-ui/` — the interface (Leptos, WebAssembly);
+- `crates/lume-db/` — persistence and migrations;
+- `crates/lume-secrets/` — credential stores;
+- `crates/lume-native/` — native helpers;
 - `scripts/` — launcher, Chromium checks and release tooling;
 - `docs/` — architecture, protocols, security, and workflows.
 
 Before creating a module:
 
 1. Search for an existing responsibility.
-2. Reuse shared contracts and canonical limits (`noct_core::limits`).
+2. Reuse shared contracts and canonical limits (`lume_core::limits`).
 3. Avoid duplicate utilities and competing abstractions.
 4. Keep interface, shell and core responsibilities separate.
 
@@ -264,9 +264,9 @@ Minimum source validation:
 ```bash
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
-cargo clippy -p noct-ui --target wasm32-unknown-unknown -- -D warnings
+cargo clippy -p lume-ui --target wasm32-unknown-unknown -- -D warnings
 cargo test --workspace
-(cd crates/noct-ui && trunk build --release)
+(cd crates/lume-ui && trunk build --release)
 npm test
 npm run check:csp
 npm run check:ui

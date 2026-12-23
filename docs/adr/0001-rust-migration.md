@@ -40,18 +40,18 @@ Application code moves to Rust:
 
 | Current | Rust target | Notes |
 | --- | --- | --- |
-| Electron main process | Tauri 2 core (`crates/noct-app`) | Privileged operations stay in the Rust core |
+| Electron main process | Tauri 2 core (`crates/lume-app`) | Privileged operations stay in the Rust core |
 | preload + `contextBridge` + IPC | Tauri commands + capabilities | Deny by default, granted per window |
 | React 19 renderer | Leptos 0.8 (CSR, WASM, built with trunk) | Fine-grained signals isolate hot state |
 | Zustand | Leptos signals | Streaming deltas do not update the whole app |
-| Zod schemas | `serde` types + explicit validation in `noct-core` | Wire format must stay identical |
+| Zod schemas | `serde` types + explicit validation in `lume-core` | Wire format must stay identical |
 | better-sqlite3 | `rusqlite` (bundled SQLite) | Same schema, WAL and `synchronous=FULL` |
 | chokidar | `notify` | Single watcher, as today |
 | electron-updater | `tauri-plugin-updater` | Signed artifacts |
 | electron-builder | Tauri bundler | Per-platform packages |
 | Vitest | `cargo test` + ported test suites | Parity gates per phase |
 | Playwright renderer tests | Tauri WebDriver or Playwright against the WASM build | Still to decide |
-| `native/rollback-boundary.cpp` | `crates/noct-native` (`rollback-boundary` binary) | Stays a separate process |
+| `native/rollback-boundary.cpp` | `crates/lume-native` (`rollback-boundary` binary) | Stays a separate process |
 
 Rationale:
 
@@ -80,11 +80,11 @@ is a gap that must be closed before phase 6 (IPC and shell) is accepted.
 | `contextIsolation` on | Not applicable. Commands are the only bridge | Set by design |
 | `nodeIntegration` off | No Node runtime in the webview | Set by design |
 | Renderer never touches privileged APIs | `withGlobalTauri: false`; commands granted by capability | Configured in phase 0 |
-| IPC payloads and origins validated | Command arguments validated with `noct-core` types; capability limits windows. The first slice grants four commands to the `main` window only, and mock-runtime tests refuse an ungranted command and a window without the grant | Phase 6, first slice (not yet checked in a running window) |
+| IPC payloads and origins validated | Command arguments validated with `lume-core` types; capability limits windows. The first slice grants four commands to the `main` window only, and mock-runtime tests refuse an ungranted command and a window without the grant | Phase 6, first slice (not yet checked in a running window) |
 | Browser permissions denied by default | Webview grants nothing beyond `core:default` | Configured in phase 0; verify per platform |
-| External navigation restricted | The main window is created in code (`crates/noct-app/src/window.rs`) with an `on_navigation` handler that allows only the packaged frontend, and the dev server in debug builds (`navigation::is_app_url`); `on_new_window` denies every request. Unit tests in `navigation.rs` | Implemented in phase 6. Not yet checked in a running webview on each platform |
+| External navigation restricted | The main window is created in code (`crates/lume-app/src/window.rs`) with an `on_navigation` handler that allows only the packaged frontend, and the dev server in debug builds (`navigation::is_app_url`); `on_new_window` denies every request. Unit tests in `navigation.rs` | Implemented in phase 6. Not yet checked in a running webview on each platform |
 | Content Security Policy | `app.security.csp` in `tauri.conf.json` | Configured in phase 0 |
-| Credentials never reach renderer | Secrets held in the OS credential store through `keyring-core` (`crates/noct-secrets`); SQLite and the renderer see opaque references only | Phase 5. Vault done; storage choice pending confirmation (see [Open decisions](#open-decisions)). **Superseded in part by [ADR 0002](0002-envelope-provider-credentials.md):** one master key in the store, secrets in an encrypted file |
+| Credentials never reach renderer | Secrets held in the OS credential store through `keyring-core` (`crates/lume-secrets`); SQLite and the renderer see opaque references only | Phase 5. Vault done; storage choice pending confirmation (see [Open decisions](#open-decisions)). **Superseded in part by [ADR 0002](0002-envelope-provider-credentials.md):** one master key in the store, secrets in an encrypted file |
 | Review Mode read-only | Logic port, unchanged | Phase 4 |
 | Restored workspaces unauthorized | Logic port, unchanged | Phase 4 |
 | Electron production fuses and ASAR integrity | **No equivalent.** Replaced by code signing and signed updater artifacts | **Gap**: needs an explicit decision |
@@ -121,14 +121,14 @@ workflow it rests on; a phase marked partly done claims only the items named.
 
 | Phase | Scope (TypeScript lines) | Gate | Status (2026-11-17) |
 | --- | --- | --- | --- |
-| 0. Foundation | Workspace; `noct-native` (Linux); `noct-core` limits and contracts; Tauri shell | **Done on branch**: see [Evidence](#evidence) | Done on branch |
-| 1. Contracts | `shared/` (3,100) to `noct-core` | Contract tests; JSON fixtures produced by the TypeScript code | Not reviewed in this update |
-| 2. Persistence | `electron/database` + `persistence` (about 5,000) to `noct-db` | Database, migration, durability and recovery tests; real schema-32 fixtures | **In progress**: see [Progress](#progress). The CI wiring of the gate is done in `row-gate.yml` |
-| 3. Native rollback | macOS (APFS clone, `renameatx_np`) and Windows (232-line header) backends | `native-rollback-validation.yml` on Linux, macOS and Windows | **Partly done, Linux only.** `crates/noct-native` has `linux.rs`. No macOS or Windows backend exists in the Rust tree. The workflow on this branch comes from `main`: its paths cover the C++ worker and the Electron files, not the Rust worker, so it does not gate this phase |
-| 4. Workspace services | workspaces, change control, project index, semantic index, validation, engineering (about 6,000) | Their Vitest suites, ported | **Partly done.** Repositories for workspaces, change sets, project index, semantic index, validation runs and engineering intelligence exist in `crates/noct-db/src/repositories`, with contracts in `noct-core`. The services that run on them were not checked one by one, so no service is claimed as ported |
-| 5. AI | `electron/ai` and `security` (about 4,100) | Provider adapter, tool loop and vault tests | **Partly done.** The credential vault is in `crates/noct-secrets` ([ADR 0002](0002-envelope-provider-credentials.md)). Not ported: provider adapters, the tool loop and an HTTP transport, since no HTTP client is declared in a workspace manifest. `noct-core/src/ai` holds the contracts for provider configuration, models and bindings |
+| 0. Foundation | Workspace; `lume-native` (Linux); `lume-core` limits and contracts; Tauri shell | **Done on branch**: see [Evidence](#evidence) | Done on branch |
+| 1. Contracts | `shared/` (3,100) to `lume-core` | Contract tests; JSON fixtures produced by the TypeScript code | Not reviewed in this update |
+| 2. Persistence | `electron/database` + `persistence` (about 5,000) to `lume-db` | Database, migration, durability and recovery tests; real schema-32 fixtures | **In progress**: see [Progress](#progress). The CI wiring of the gate is done in `row-gate.yml` |
+| 3. Native rollback | macOS (APFS clone, `renameatx_np`) and Windows (232-line header) backends | `native-rollback-validation.yml` on Linux, macOS and Windows | **Partly done, Linux only.** `crates/lume-native` has `linux.rs`. No macOS or Windows backend exists in the Rust tree. The workflow on this branch comes from `main`: its paths cover the C++ worker and the Electron files, not the Rust worker, so it does not gate this phase |
+| 4. Workspace services | workspaces, change control, project index, semantic index, validation, engineering (about 6,000) | Their Vitest suites, ported | **Partly done.** Repositories for workspaces, change sets, project index, semantic index, validation runs and engineering intelligence exist in `crates/lume-db/src/repositories`, with contracts in `lume-core`. The services that run on them were not checked one by one, so no service is claimed as ported |
+| 5. AI | `electron/ai` and `security` (about 4,100) | Provider adapter, tool loop and vault tests | **Partly done.** The credential vault is in `crates/lume-secrets` ([ADR 0002](0002-envelope-provider-credentials.md)). Not ported: provider adapters, the tool loop and an HTTP transport, since no HTTP client is declared in a workspace manifest. `lume-core/src/ai` holds the contracts for provider configuration, models and bindings |
 | 6. IPC and shell | `electron/ipc`, `main.ts`, `runtime` (about 3,600) to Tauri commands and setup | Boundary tests; navigation and permission checks | **Partly done.** A first slice of four commands (`settings_get`, `settings_set`, `workspaces_list`, `conversations_list`) runs behind the `main` window capability, tested with Tauri's mock runtime. The rest of the command surface is not ported |
-| 7. UI | `src/` (6,622 TSX) to Leptos, reusing the CSS | Renderer tests and canonical screenshots | **Partly done.** `crates/noct-ui` has the window layout, settings, themes and the project list. `scripts/check-shell-ui.mjs` checks them in Chromium with a mock per command. Most of the renderer is not ported |
+| 7. UI | `src/` (6,622 TSX) to Leptos, reusing the CSS | Renderer tests and canonical screenshots | **Partly done.** `crates/lume-ui` has the window layout, settings, themes and the project list. `scripts/check-shell-ui.mjs` checks them in Chromium with a mock per command. Most of the renderer is not ported |
 | 8. Updates and packaging | `electron/updates`, `electron-builder`, release workflows, smoke scripts | Signed packages validated on three platforms | **Not started on the Rust side.** `tauri.conf.json` sets `bundle.active` to `false`, and no workflow on this branch runs `tauri build`. The packaging and release workflows present here are the ones from `main` |
 | 9. Retirement | Remove `electron/`, TypeScript, Vite, npm, Node requirements | All phases green; `AGENTS.md`, `docs/` and `CONTRIBUTING.md` updated | **Not started** |
 
@@ -137,7 +137,7 @@ Phases 1 to 4 can overlap once phase 2 lands. Phase 7 cannot start before phase
 
 The phase 7 UI cannot use inline `style=` attributes. The shipped policy grants
 `style-src 'self'` and no `'unsafe-inline'`, so the webview refuses them. The rule
-is held by `crates/noct-app/tests/shell_policy.rs`, which fails if a
+is held by `crates/lume-app/tests/shell_policy.rs`, which fails if a
 `style-src-attr` or `style-src-elem` directive appears, and by
 `scripts/check-shell-csp.mjs`, which renders the built UI under the policy. The
 split form (`style-src-elem 'self'` with `style-src-attr 'unsafe-inline'`) passed
@@ -148,8 +148,8 @@ its look with CSS classes and the `data-theme` attribute, and sets no inline sty
 any kind: no `style` attribute, no `<style>` element, no Leptos `style:` directive,
 no `attr:style`, and no `.style(...)` call. A value that would need an inline style is
 expressed as a class or a `data-` attribute chosen in advance. The guard
-`the_interface_sets_no_inline_style` in `crates/noct-app/tests/shell_policy.rs` scans
-`crates/noct-ui/src` and `crates/noct-ui/index.html` for those forms.
+`the_interface_sets_no_inline_style` in `crates/lume-app/tests/shell_policy.rs` scans
+`crates/lume-ui/src` and `crates/lume-ui/index.html` for those forms.
 
 ### Progress
 
@@ -164,7 +164,7 @@ Recorded on branch `migration/rust`. Each item names the commit that delivers it
     TypeScript output (`85f538f`).
   - Settings, workspace history without `relocate`, conversations and messages,
     with transaction nesting as savepoints (`abbc412`).
-- **Done, phase 5 (credential vault, `crates/noct-secrets`):** *Partly superseded by
+- **Done, phase 5 (credential vault, `crates/lume-secrets`):** *Partly superseded by
   [ADR 0002](0002-envelope-provider-credentials.md). The storage described here, one store
   entry per secret, is replaced by one master key in the store and an encrypted document.
   The index, the locked-store rules and the symlink refusal carry over; the write order
@@ -174,7 +174,7 @@ Recorded on branch `migration/rust`. Each item names the commit that delivers it
   plaintext or application-encrypted fallback. Tests cover the index contract,
   rollback after a failed index write, a locked store, length rules counted in
   UTF-16 units, and symlink refusal. The OS round-trip is an ignored test
-  (`cargo test -p noct-secrets --test os_store -- --ignored`). On this machine it
+  (`cargo test -p lume-secrets --test os_store -- --ignored`). On this machine it
   reached KWallet's Secret Service in an isolated session and stopped at a locked
   wallet, which the vault reports as unavailable. A full round-trip needs an
   unlocked collection. The macOS and Windows backends are compiled only for their
@@ -188,12 +188,12 @@ Recorded on branch `migration/rust`. Each item names the commit that delivers it
   - Provider configurations. The table holds only a UUID credential reference; the
     secret stays in the operating system store.
   - Startup reconciliation of interrupted operations, with its interrupted-operation
-    contract in `noct-core`.
+    contract in `lume-core`.
   - Workspace state evidence: immutable manifests, stale propagation along references,
-    verification and index references. Its contract is in `noct-core`, and the gate
+    verification and index references. Its contract is in `lume-core`, and the gate
     checks it against manifests the TypeScript repository wrote.
   - Executions and checkpoints, with the agent mode and change-control records in
-    `noct-core`. A terminal execution outcome cannot change; a completed capture stores
+    `lume-core`. A terminal execution outcome cannot change; a completed capture stores
     its files and its evidence as one unit.
   - Change sets, file changes, hunk annotations and review decisions. A decision
     updates the change set, the change and the execution, records its evidence and
@@ -206,7 +206,7 @@ Recorded on branch `migration/rust`. Each item names the commit that delivers it
     unchecked (`12c92d9`).
   - Review suggestions: the stored shape, the identity that matches a suggestion across
     reviews, and the repository (add, status changes with their history, reconciliation).
-    The identity needs Unicode normalization and general categories, so `noct-core` uses
+    The identity needs Unicode normalization and general categories, so `lume-core` uses
     `icu_normalizer` with its compiled tables only, and `icu_properties`. Tauri's URL stack
     already compiles both, and the lockfile gains only the two dependency edges, no new
     package. Node's ICU and these tables may carry different Unicode
@@ -220,7 +220,7 @@ Recorded on branch `migration/rust`. Each item names the commit that delivers it
     retrieval for a conversation, usage counts, and a history entry for every change. The
     credential filter keeps JavaScript's semantics: `\s` is JavaScript whitespace, `\S{n}`
     counts UTF-16 units, and `/i` folds ASCII letters only. `regex` already resolves in the
-    lockfile, so `noct-core` adds one dependency edge and no package (`96e0792`).
+    lockfile, so `lume-core` adds one dependency edge and no package (`96e0792`).
   - Project index: files with their state and hashes, runs, symbols, imports, exports,
     exclusions, stack evidence and the summary. A file's analysis is replaced as one unit.
     A run that ends is recorded as project-index evidence in the same unit. The stack is
@@ -243,7 +243,7 @@ Recorded on branch `migration/rust`. Each item names the commit that delivers it
     sources as engineering evidence in the same unit. A signal keeps its identity and first
     sighting, and an insight keeps the identity and creation time of its fingerprint. Rust
     reads a missing nullable key as null, where zod rejects it. The difference is recorded in
-    `crates/noct-core/src/engineering_intelligence.rs` and matters only for JSON that the
+    `crates/lume-core/src/engineering_intelligence.rs` and matters only for JSON that the
     application did not write.
   - Backup: the export, its metrics and the import, under the rules of `BackupRepository.ts`.
     An import runs in one transaction that ends with the orphan cleanup. A full import replaces
@@ -307,7 +307,7 @@ Recorded on branch `migration/rust`. Each item names the commit that delivers it
   Reconciliation is checked differently: the
   TypeScript repository reconciles a copy of a database that has interrupted rows, and
   Rust must reach the same state from the copy saved before it ran.
-  - Facade: `noct_db::store::Store` is the `LocalDatabase` of the TypeScript application. Opening
+  - Facade: `lume_db::store::Store` is the `LocalDatabase` of the TypeScript application. Opening
     it records the operations that the last run left running, as the constructor does. It
     exposes every repository through an accessor, which is a view over the connection, and it
     runs the two workflows that span repositories: a conversation opens its workspace first, and
@@ -328,7 +328,7 @@ Recorded on branch `migration/rust`. Each item names the commit that delivers it
   folder, which is not the Electron folder `Nocturne Studio`. `build.rs` declares the four
   commands of the slice (`settings_get`, `settings_set`, `workspaces_list`,
   `conversations_list`) in the application manifest, and `capabilities/default.json` grants
-  them to the `main` window and nothing else. Arguments are checked with the `noct-core`
+  them to the `main` window and nothing else. Arguments are checked with the `lume-core`
   types, and the workspace inspection follows `WorkspaceTrust.ts`. Tests run through Tauri's
   mock runtime with the real capability: a granted command runs, an unlisted command and a
   second window are refused by the access control list, and a refused update writes nothing.
@@ -341,7 +341,7 @@ Recorded on branch `migration/rust`. Each item names the commit that delivers it
   The outputs of the four commands are compared with the TypeScript application for each of the nine
   release lines: the legacy file, which Rust upgrades when it opens it, and a copy into which the
   TypeScript repositories wrote values that are not defaults, and seven conversations with distinct
-  update times (`scripts/generate-output-differential.mjs` and `crates/noct-app/tests/output_differential.rs`,
+  update times (`scripts/generate-output-differential.mjs` and `crates/lume-app/tests/output_differential.rs`,
   run by the workflow). Rust reads the conversations in pages of one and of the maximum, and both walks must
   agree before they are compared with TypeScript. The reference is written on each run and not committed,
   because the conversation identifiers and timestamps change between runs. A CI step regenerates the Tauri
@@ -373,7 +373,7 @@ Decisions for closing phase 2:
    default options.
    `Database::open_runtime` keeps `pub` visibility for now: the runtime suites and the
    statistics and diagnostics accessors need it, and `Store` does not expose those yet. It
-   becomes crate-private with phase 6. `crates/noct-db/tests/store.rs` pins the difference: a
+   becomes crate-private with phase 6. `crates/lume-db/tests/store.rs` pins the difference: a
    change set awaiting a decision is recorded by `Store::open` and not by `open_runtime`. The
    parity probe of the spike found this divergence in 1.0.1 and 1.0.2 while it opened the file
    through the runtime. The repository gate opens through `Store::open`. TypeScript was not
@@ -431,12 +431,12 @@ release at that schema version holds the data that the migration reads or rebuil
 release lines do not seed `model_catalog` and `workspace_model_bindings`, so their rows are
 not compared; this is a gap to close if a seed becomes possible.
 
-**Operation observer (call sites in phase 6).** `crates/noct-db/src/observer.rs` defines:
+**Operation observer (call sites in phase 6).** `crates/lume-db/src/observer.rs` defines:
 
 - `OperationMetric { operation, duration_ms, failed }` and the `OperationObserver` trait.
 - `CATALOG`, the 54 operation names the TypeScript runtime reports: the 15 reads measured in
   `Database.ts`, the 38 repository transactions in `electron/database`, and the default
-  `transaction`. `crates/noct-db/tests/observer.rs` checks the catalog against those sources.
+  `transaction`. `crates/lume-db/tests/observer.rs` checks the catalog against those sources.
 - The warning policy of `electron/main.ts`: a failed operation, or one of at least 50 ms, is
   written to the diagnostic sink as `persistence.operation`. The policy applies with or
   without an observer.
@@ -494,17 +494,17 @@ No operation calls `Database::measure` yet, so no path pays for the observer tod
 
 Phase 0 results on Linux x86_64, WebKitGTK 2.54.2, rustc 1.97.1:
 
-- `crates/noct-native` (rollback worker): the existing `nativeRollbackBoundary`
+- `crates/lume-native` (rollback worker): the existing `nativeRollbackBoundary`
   and `buildRollbackBoundary` suites pass with the Rust binary, 16 passed and 9
   skipped. The skipped tests are Windows- and macOS-only, the same as with the C++
   worker. A 36-scenario differential harness matched the C++ worker in 35 scenarios,
   including the final filesystem state. The divergence is `OPEN parent/`: C++
   returned `DATA 0` for the empty leaf, and Rust rejects it with
   `CONFLICT Invalid relative path`.
-- `crates/noct-core`: 8 tests pass. They cover the JSON wire shape of the first
+- `crates/lume-core`: 8 tests pass. They cover the JSON wire shape of the first
   contracts and a parity guard. The guard reads `shared/constants.ts` and fails on
   any drift. A mutation test (changing one limit) confirmed that it fails.
-- `crates/noct-app`: the Tauri 2.12 shell builds and starts. On this machine
+- `crates/lume-app`: the Tauri 2.12 shell builds and starts. On this machine
   (Wayland session with XWayland) the process stays alive for 8 seconds, with no
   error output. Visual verification is not done: the window could not be captured
   in isolation, and the page is a placeholder anyway. WebKitGTK printed

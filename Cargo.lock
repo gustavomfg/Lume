@@ -2726,6 +2726,91 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lume-app"
+version = "0.1.0"
+dependencies = [
+ "lume-core",
+ "lume-db",
+ "lume-secrets",
+ "reqwest",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-updater",
+ "thiserror 2.0.21",
+ "time",
+ "uuid",
+]
+
+[[package]]
+name = "lume-core"
+version = "0.1.0"
+dependencies = [
+ "icu_normalizer",
+ "icu_properties",
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "lume-db"
+version = "0.1.0"
+dependencies = [
+ "lume-core",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+ "time",
+ "uuid",
+]
+
+[[package]]
+name = "lume-native"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "lume-secrets"
+version = "0.1.0"
+dependencies = [
+ "apple-native-keyring-store",
+ "chacha20poly1305",
+ "getrandom 0.3.4",
+ "keyring-core",
+ "libc",
+ "lume-core",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "uuid",
+ "windows-native-keyring-store",
+ "zbus-secret-service-keyring-store",
+ "zeroize",
+]
+
+[[package]]
+name = "lume-ui"
+version = "0.1.0"
+dependencies = [
+ "leptos",
+ "lume-core",
+ "pulldown-cmark",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "manyhow"
 version = "0.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2901,91 +2986,6 @@ dependencies = [
  "cfg-if",
  "cfg_aliases",
  "libc",
-]
-
-[[package]]
-name = "noct-app"
-version = "0.1.0"
-dependencies = [
- "noct-core",
- "noct-db",
- "noct-secrets",
- "reqwest",
- "rustls",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-updater",
- "thiserror 2.0.21",
- "time",
- "uuid",
-]
-
-[[package]]
-name = "noct-core"
-version = "0.1.0"
-dependencies = [
- "icu_normalizer",
- "icu_properties",
- "regex",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "noct-db"
-version = "0.1.0"
-dependencies = [
- "noct-core",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "thiserror 2.0.21",
- "time",
- "uuid",
-]
-
-[[package]]
-name = "noct-native"
-version = "0.1.0"
-dependencies = [
- "libc",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "noct-secrets"
-version = "0.1.0"
-dependencies = [
- "apple-native-keyring-store",
- "chacha20poly1305",
- "getrandom 0.3.4",
- "keyring-core",
- "libc",
- "noct-core",
- "secrecy",
- "serde",
- "serde_json",
- "uuid",
- "windows-native-keyring-store",
- "zbus-secret-service-keyring-store",
- "zeroize",
-]
-
-[[package]]
-name = "noct-ui"
-version = "0.1.0"
-dependencies = [
- "leptos",
- "noct-core",
- "pulldown-cmark",
- "serde",
- "serde_json",
- "wasm-bindgen",
 ]
 
 [[package]]

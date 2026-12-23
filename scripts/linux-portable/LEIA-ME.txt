@@ -3,7 +3,7 @@ Lume - pacote Linux portátil
 Conteúdo
 - noct: o programa (binário de release).
 - icon.png: o ícone, para o atalho.
-- noct.desktop: exemplo de atalho do menu. Antes de usar, troque os dois caminhos
+- lume.desktop: exemplo de atalho do menu. Antes de usar, troque os dois caminhos
   pela pasta onde você extraiu este pacote.
 
 Dependências do sistema

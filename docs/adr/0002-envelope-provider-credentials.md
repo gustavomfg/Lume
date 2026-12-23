@@ -192,7 +192,7 @@ optimize` and the WAL checkpoint. The optimize and the checkpoint keep their own
    test shows the optimize running after a lock failure. Denying every `ANALYZE` check also fails the optimize,
    because `PRAGMA optimize` makes its own check. That is why the hook denies only the first one. A checkpoint blocked
    by another connection (`busy`) is reported and not tested. The hook is a dev-only dependency feature of `rusqlite`
-   (`hooks`, in `crates/noct-db/Cargo.toml`); the application build does not compile it.
+   (`hooks`, in `crates/lume-db/Cargo.toml`); the application build does not compile it.
 
 The check compares the statistics with the table. It does not test for missing statistics only. It reads the row
 count of `semantic_units` and the first two figures of the stored statistics of
@@ -216,11 +216,11 @@ limits.
 
 ### Schema version
 
-The schema version is 32 everywhere it is held: `shared/constants.ts:1`, `crates/noct-core/src/limits.rs:9`, and
+The schema version is 32 everywhere it is held: `shared/constants.ts:1`, `crates/lume-core/src/limits.rs:9`, and
 the last migration, `electron/database/migrations.ts:727` (`version: 32`). Both runtimes refuse a database whose
 `user_version` is above that constant. The Electron runtime compares at `electron/database/DatabaseRuntime.ts:33`,
 against the constant it imports at line 5. That file holds no literal 33. The Rust runtime compares at
-`crates/noct-db/src/runtime.rs:101`, against `SUPPORTED_SCHEMA` (`runtime.rs:35`), which is the same constant.
+`crates/lume-db/src/runtime.rs:101`, against `SUPPORTED_SCHEMA` (`runtime.rs:35`), which is the same constant.
 
 ### Deferred
 
@@ -272,7 +272,7 @@ reason is the packaging model, not the signing decision. The signing and updater
   crates, which the policy also lists, and `glib` 0.18.5 (RUSTSEC-2024-0429, unsound). That one is
   reached only through the GTK 0.18 bindings that Tauri 2 requires on Linux, and cargo-deny does not
   report unsound advisories by default.
-- **Query plans:** the tests in `crates/noct-db/src/repositories/semantic_index.rs` (`plan_tests`)
+- **Query plans:** the tests in `crates/lume-db/src/repositories/semantic_index.rs` (`plan_tests`)
   assert the plans on an empty database. `benchmark_tests` measures the populated ones.
 
 ## Amendment: the master key in a local file (2026-12-16)
@@ -296,7 +296,7 @@ not change.
 4. A store that refuses access while the vault holds secrets fails with `secure-storage-unavailable`
    and is not replaced by a file, because the key may be behind the lock.
 
-The local file (`noct-secrets/src/key_file.rs`) holds the 32 raw key bytes. Its folder is
+The local file (`lume-secrets/src/key_file.rs`) holds the 32 raw key bytes. Its folder is
 `$XDG_DATA_HOME/noct-vault/` (by default `~/.local/share/noct-vault/`), apart from the data folder,
 so that a copy of the database and the document never carries the key. `~/.config` is avoided
 because dotfiles there are often versioned. With `--data-dir` (`NOCT_DATA_DIR`) the folder is
@@ -320,15 +320,15 @@ not against a program that runs under the same account; the key field says so, a
 spending limit on the provider key. The key is zeroed in memory (`Zeroizing`, `SecretBox`) and never
 reaches a log, an error, the interface or a command reply. There is still no plaintext fallback.
 
-**Validation.** `crates/noct-secrets/tests/key_file.rs` (round trip, modes, the key kept apart,
+**Validation.** `crates/lume-secrets/tests/key_file.rs` (round trip, modes, the key kept apart,
 refusal of open permissions and of symbolic links, the choice and its stickiness, a locked store,
-the unrecoverable states, reset of an open file) and `crates/noct-app/tests/vault_reset.rs` (reset
+the unrecoverable states, reset of an open file) and `crates/lume-app/tests/vault_reset.rs` (reset
 keeps projects and settings, the key folder of `--data-dir`). Not validated: a real Secret Service
 without a default collection, KWallet, and macOS without a usable Keychain.
 
 ## References
 
 - ADR 0001, decision 6 and the phase 5 progress note.
-- `crates/noct-secrets/src/envelope.rs`, `document.rs`, `vault.rs`, `file.rs`.
-- `crates/noct-db/src/repositories/semantic_index.rs`, `crates/noct-db/tests/semantic_pagination.rs`.
+- `crates/lume-secrets/src/envelope.rs`, `document.rs`, `vault.rs`, `file.rs`.
+- `crates/lume-db/src/repositories/semantic_index.rs`, `crates/lume-db/tests/semantic_pagination.rs`.
 - `.github/workflows/keyring-round-trip.yml`, `.github/workflows/rust-audit.yml`, `deny.toml`.

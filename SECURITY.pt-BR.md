@@ -36,12 +36,12 @@ O Lume está em beta. Só a versão mais nova recebe correções. Os instaladore
 ## Desenho de segurança
 
 - **A chave fica no cofre do sistema operacional.** A chave do OpenRouter é gravada uma vez no cofre
-  (`crates/noct-secrets`), cuja chave-mestra está no cofre de credenciais do sistema. Ela nunca volta para a interface e
+  (`crates/lume-secrets`), cuja chave-mestra está no cofre de credenciais do sistema. Ela nunca volta para a interface e
   nunca vai para os logs; as linhas do log são redigidas antes de gravadas.
 - **Arquivos são escritos só dentro do projeto, e só depois da aprovação.** O assistente propõe alterações; cada uma espera
   até a pessoa aprovar, e pode ser desfeita. As regras de caminho recusam qualquer coisa fora do projeto, links simbólicos
   que saem dele, arquivos do Git e do CI, arquivos que rodam sozinhos, nomes de dispositivo e caminhos codificados
-  (`noct_core::file_change`). O modo Revisar nunca escreve.
+  (`lume_core::file_change`). O modo Revisar nunca escreve.
 - **Comandos estreitos.** A interface chega ao código nativo só pelos comandos que o shell declara, liberados apenas para a
   janela principal. Cada comando confere a entrada e devolve uma mensagem de erro fixa; causas e caminhos ficam no shell.
 - **Webview estrito.** Sem script nem estilo inline, sem origem remota, navegação limitada ao app; numa build release, sem

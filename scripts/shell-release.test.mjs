@@ -95,7 +95,7 @@ describe('shell release workflow', () => {
         const gate = job.get('gate') ?? '';
         expect(gate).toContain('^rust-v[0-9]+\\.[0-9]+\\.[0-9]+$');
         expect(gate).toContain('"rust-v$version"');
-        expect(gate).toContain('crates/noct-app/tauri.conf.json');
+        expect(gate).toContain('crates/lume-app/tauri.conf.json');
         expect(gate).toContain('version = \\"$version\\"');
     });
     it('requires successful shell CI for the tagged commit, not for main, before anything is built', () => {
@@ -133,7 +133,7 @@ describe('shell release workflow', () => {
         }
     });
     it('serves the updater from the updater-feed channel that the configuration names, and no Electron tag matches it', () => {
-        const config = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'crates/noct-app/tauri.conf.json'), 'utf8'));
+        const config = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'crates/lume-app/tauri.conf.json'), 'utf8'));
         const feed = 'updater-feed';
         expect(config.plugins.updater.endpoints).toEqual([
             `https://github.com/gustavomfg/Lume/releases/download/${feed}/latest.json`,

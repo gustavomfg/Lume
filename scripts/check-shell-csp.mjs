@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /* global window, document */
 // Checks that the shell renders, and that its WebAssembly runs, under the Content-Security-Policy it ships
-// with. The page is the Trunk build in crates/noct-ui/dist, served with the policy as a response header and
+// with. The page is the Trunk build in crates/lume-ui/dist, served with the policy as a response header and
 // opened in the headless Chromium that the repository's Playwright already uses. The check fails when the
 // browser reports a policy violation, when the page does not render, or when a click does not reach the
 // WebAssembly handler. Chromium is an approximation of the webview of each system; the directives are the
 // same, and the webview check is recorded in the migration notes.
 //
 // Usage:
-//   node scripts/check-shell-csp.mjs                    check the policy in crates/noct-app/tauri.conf.json
+//   node scripts/check-shell-csp.mjs                    check the policy in crates/lume-app/tauri.conf.json
 //   node scripts/check-shell-csp.mjs --csp "<policy>"   check a candidate policy
 
 import fs from 'node:fs'
@@ -21,8 +21,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(path.join(root, 'package.json'))
 const { chromium } = require('playwright')
 
-const dist = path.join(root, 'crates', 'noct-ui', 'dist')
-const config = JSON.parse(fs.readFileSync(path.join(root, 'crates', 'noct-app', 'tauri.conf.json'), 'utf8'))
+const dist = path.join(root, 'crates', 'lume-ui', 'dist')
+const config = JSON.parse(fs.readFileSync(path.join(root, 'crates', 'lume-app', 'tauri.conf.json'), 'utf8'))
 const flag = process.argv.indexOf('--csp')
 const policy = flag === -1 ? config.app.security.csp : process.argv[flag + 1]
 if (!policy) {
@@ -30,7 +30,7 @@ if (!policy) {
   process.exit(2)
 }
 if (!fs.existsSync(path.join(dist, 'index.html'))) {
-  console.error('The UI is not built. Run: cd crates/noct-ui && trunk build')
+  console.error('The UI is not built. Run: cd crates/lume-ui && trunk build')
   process.exit(2)
 }
 

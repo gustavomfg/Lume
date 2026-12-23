@@ -1,6 +1,6 @@
 # Rust rollback backends: state and gaps
 
-- **Status:** implemented in `crates/noct-native` for Linux, macOS (local APFS) and Windows (local fixed NTFS). Each
+- **Status:** implemented in `crates/lume-native` for Linux, macOS (local APFS) and Windows (local fixed NTFS). Each
   backend fails closed on any other filesystem or volume. The Electron product still runs the C++ worker,
   `native/rollback-boundary.cpp`, on every platform; the Rust worker is not wired into the product.
 - **Verified:** the Linux backend locally, with its tests and a differential run against the C++ worker. The macOS
@@ -64,7 +64,7 @@ volume serial number and the two halves of the file index, in the format the Typ
 - **Publication.** The staged handle is renamed exclusively (`NtSetInformationFile`, `FileRenameInformation`, no
   replacement). The published entry is verified to be the same object.
 - **Modes.** Staging needs a writable regular file, as in C++. The published mode is checked as `0666`.
-- **Dependency.** `windows-sys` 0.61.2, pinned, in `noct-native` only, for the Windows target only. Features:
+- **Dependency.** `windows-sys` 0.61.2, pinned, in `lume-native` only, for the Windows target only. Features:
   `Win32_Foundation`, `Win32_Security`, `Win32_Storage_FileSystem`, `Win32_System_IO`, `Win32_System_LibraryLoader`,
   `Win32_System_Threading`, `Win32_System_WindowsProgramming`. The NT structures (`OBJECT_ATTRIBUTES`, `IO_STATUS_BLOCK`,
   `UNICODE_STRING`, the rename record) are declared in `platform/windows.rs` with their layouts, so the `Wdk` feature set
