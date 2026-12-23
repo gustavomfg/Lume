@@ -35,7 +35,7 @@ uma pergunta com um agente. O envio de cada agente contém:
 - a pergunta;
 - o nome do modelo usado: o do agente, se ele tiver um próprio, ou o do projeto;
 - a instrução do agente (até 4 KiB, como texto), no início do prompt de sistema, seguida das regras fixas do modo do agente
-  que o shell acrescenta. A instrução não altera o que o chat pode fazer; ver [agentes dos modos](modes.md#agents-of-the-modes);
+  que o shell acrescenta. A instrução não altera o que o chat pode fazer;
 - a árvore do projeto (só nomes e tamanhos, até 2.000 arquivos, sem os sensíveis e os ignorados), sempre;
 - o texto dos arquivos do **plano de contexto** (`lume-app/src/context_files.rs`). Sem escolha da pessoa, é automático: todas
   as pastas, respeitando os `.gitignore` do projeto; ficam de fora as pastas de dependência e build (`node_modules`, `target`,
@@ -54,8 +54,8 @@ enviados à interface, nos erros nem nos logs.
 ## Somente leitura
 
 O chat não executa comandos e não escreve arquivos do projeto. Em **Revisar**, a resposta é só texto e achados: nada fica
-pendente. Em **Construir** e **Documentar**, os blocos de uma resposta completa viram alterações pendentes, sob a regra do modo
-(ver [modos](modes.md#agents-of-the-modes)); cada uma espera a aprovação da pessoa, e nada é gravado antes disso. Numa pergunta
+pendente. Em **Construir** e **Documentar**, os blocos de uma resposta completa viram alterações pendentes, sob a regra do modo;
+cada uma espera a aprovação da pessoa, e nada é gravado antes disso. Numa pergunta
 com vários agentes, cada resposta passa pela regra do **seu** agente (Revisão não registra nada, Documentação só `.md`,
 Construção propõe), e cada alteração pendente guarda o agente que a propôs (`agent` no diário de alterações). Se dois agentes
 propõem o mesmo arquivo, as duas alterações ficam pendentes; a segunda aprovação encontra o arquivo mudado e é recusada como

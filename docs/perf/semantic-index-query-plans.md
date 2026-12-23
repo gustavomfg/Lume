@@ -164,8 +164,7 @@ These numbers are from that run and were not measured again after the removal:
   index it took 298 ms with statistics and 435 ms without.
 - One workspace, 200,000 rows: the page walk took 483 ms, against about 24 s without the index and without statistics.
 
-The index is deferred. It needs a versioned migration, and that migration must wait until the Electron build no
-longer reads the database. See the ADR.
+The index is deferred: no production routine walks the embeddings yet.
 
 ## Limits
 
@@ -175,8 +174,6 @@ longer reads the database. See the ADR.
 - No real user database was measured.
 - The `ANALYZE` cost is measured on this machine only.
 - The 10,000-unit threshold for a large round is a judgement. It was not measured, and it is not a budget.
-- A database closed by the TypeScript build should hold the sampled estimates of `PRAGMA optimize`, as the Rust
-  tests reproduce on a Rust-written database. That was not measured on a database the TypeScript build closed.
 - The check reads the workspace figure only. The figure of the (workspace, status) prefix is not checked.
 - The 10% tolerance is a judgement. The check costs were measured once, on this machine.
 - The failure tests inject the failure with an authorizer hook that denies `ANALYZE` checks. A lock held by another

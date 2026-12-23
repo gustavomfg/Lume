@@ -1,62 +1,26 @@
-# Índice da documentação
+# Documentação
 
 [English](README.md)
 
-English é o idioma público canônico. Documentos voltados ao usuário têm um
-companheiro `.pt-BR.md` com o mesmo escopo técnico. Comandos, caminhos, nomes de
-API, avisos e afirmações de segurança são mantidos iguais nos dois arquivos.
+Os documentos técnicos estão em inglês, salvo indicação.
 
-## Documentação pública para usuários
-
-- [Instalação](installation.pt-BR.md)
-- [Primeiro uso](getting-started.pt-BR.md)
-- [Providers e modelos](providers.pt-BR.md)
-- [Configuração](configuration.pt-BR.md)
-- [Modos Review, Build e Docs](modes.pt-BR.md)
-- [Segundo Cérebro](second-brain.pt-BR.md) e [Awareness](awareness.pt-BR.md)
-- [Code Intelligence — Fase 2](code-intelligence.pt-BR.md)
-- [Engineering intelligence](engineering-intelligence.pt-BR.md)
-- [Backup, restauração e recuperação](backup-and-recovery.pt-BR.md)
-- [Retenção de dados e limites de recuperação](data-retention.pt-BR.md)
-- [Atualizações](updates.pt-BR.md)
-- [Fronteiras de segurança](security.pt-BR.md) e [privacidade](privacy.pt-BR.md)
-- [Solução de problemas](troubleshooting.pt-BR.md)
-- [Diagnóstico](diagnostics.pt-BR.md)
+- [Arquitetura](architecture.md)
+- [Banco de dados](database.md)
 - [Compatibilidade](compatibility.pt-BR.md)
+- [O chat com o provedor](provider-chat.md)
+- [Política de endpoints do provedor](provider-allowlist-design.md)
+- [Rodar o shell localmente](rust-shell.md)
+- [Atualizador e workflow de release](shell-updater.md)
+- [Notas de versão](releases/README.md)
+- [Contrato do rollback](native-rollback-v1.md)
+- [Backends do rollback](rust-native-rollback-backends.md)
+- [Permissões de arquivo no Windows](rust-windows-file-permissions.md)
+- [Avisos de dependências](rust-dependency-advisories.md)
+- [Planos de consulta do índice semântico](perf/semantic-index-query-plans.md)
+- [Design da interface](New_Design/design.md)
+- [Estado e revisões de segurança](status.md)
 
-## Documentação para contribuidores
+## Decisões
 
-- [Arquitetura](architecture.pt-BR.md)
-- [Desenvolvimento](development.pt-BR.md)
-- [Detalhes do Docs Mode](docs-mode.pt-BR.md)
-- [Recuperação do Build](build-recovery.pt-BR.md)
-- [Migrações do banco](database-migrations.md)
-- [Tratamento de erros](error-handling.md)
-- [Desempenho e orçamentos](performance.md)
-- [Fronteira de rollback no sistema de arquivos](rollback-filesystem-boundary.md)
-- [Evidências do workspace](workspace-evidence.md)
-- [Contribuindo](../CONTRIBUTING.pt-BR.md)
-- [Código de Conduta](../CODE_OF_CONDUCT.pt-BR.md)
-
-## Documentação interna/de mantenedores
-
-Prontidão da release, GitHub Actions, migrações do banco, contrato de Provider,
-orçamentos de desempenho, identidade do produto, auditoria de segurança e o
-arquivo histórico permanecem no repositório para rastreio de
-engenharia. Não são promessas de suporte ao usuário e nem todos precisam de
-tradução.
-
-A [estratégia de modelos](model-strategy.pt-BR.md) é uma orientação de design.
-Ela não descreve roteamento automático de modelos nem um controle de nível de
-raciocínio disponível na release atual.
-
-O [guia de GitHub Actions e releases](github-actions.md) descreve o processo
-atual para um mantenedor. O [documento de prontidão da 1.0.2](release-readiness-1.0.2.md)
-registra a validação histórica do candidato; não é o runbook atual.
-
-As notas de release da linha Electron (até a 1.0.5) não ficam mais neste
-branch; estão na tag `electron-final`. O [checklist do candidato](release-rc-checklist.pt-BR.md)
-permanece como registro da linha estável publicada. As notas da linha Rust ficam
-em [releases](releases/).
-
-Os rascunhos superados da primeira release ficam no [arquivo histórico](archive/README.md).
+- [ADR 0001: Rust, Tauri, Leptos and SQLite](adr/0001-rust-tauri-sqlite.md)
+- [ADR 0002: encryption of provider credentials](adr/0002-envelope-provider-credentials.md)
