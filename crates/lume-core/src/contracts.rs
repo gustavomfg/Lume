@@ -1,8 +1,7 @@
-//! Wire-compatible domain contracts, ported from `shared/types.ts`.
+//! The domain contracts that cross the boundary with the interface.
 //!
-//! The JSON shape must match the TypeScript types exactly: camelCase keys, kebab-case
-//! enum values where the TypeScript union uses them, and `null` or omitted keys as
-//! the TypeScript optionality dictates. Backups and renderer payloads depend on it.
+//! The JSON shape is fixed: camelCase keys, kebab-case enum values where a type says so, and a key that is either
+//! `null` or omitted, never both. Backups and the interface depend on it.
 
 use serde::{Deserialize, Serialize};
 
@@ -41,7 +40,7 @@ pub struct Workspace {
     pub favorite: bool,
     pub authorized: bool,
     pub availability: WorkspaceAvailability,
-    /// Optional in TypeScript (`availabilityMessage?: string`): omitted when absent, and `null` is refused.
+    /// Omitted when absent, and `null` is refused.
     #[serde(
         default,
         deserialize_with = "crate::wire::present",
@@ -59,7 +58,7 @@ pub struct Message {
     pub conversation_id: String,
     pub role: Role,
     pub content: String,
-    /// `metadata: string | null` in TypeScript: serialized as `null`, never omitted.
+    /// Serialized as `null`, never omitted.
     pub metadata: Option<String>,
     pub created_at: String,
 }
@@ -69,7 +68,7 @@ mod tests {
     use super::*;
     use serde_json::{Value, json};
 
-    /// Round-trips a value and compares it to the JSON the TypeScript contract produces.
+    /// Round-trips a value and compares it to its JSON.
     fn assert_wire<T>(value: &T, expected: Value)
     where
         T: Serialize + for<'de> Deserialize<'de> + PartialEq + std::fmt::Debug,

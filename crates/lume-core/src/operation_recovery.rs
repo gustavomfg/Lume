@@ -1,5 +1,4 @@
-//! Operations that were interrupted when the application last stopped. Port of
-//! `shared/operationRecovery.ts`.
+//! Operations that were interrupted when the application last stopped.
 
 use serde::{Deserialize, Serialize};
 

@@ -1,4 +1,4 @@
-//! Models discovered per provider. Port of `ModelCatalogRepository.ts`.
+//! Models discovered per provider.
 
 use std::collections::HashSet;
 
@@ -22,8 +22,7 @@ impl<'a> ModelCatalog<'a> {
         Self { conn }
     }
 
-    /// Every stored model, or only those of one provider, ordered as the TypeScript
-    /// repository orders them.
+    /// Every stored model, or only those of one provider, ordered.
     pub fn list(&self, provider_id: Option<&str>) -> Result<Vec<ModelDescriptor>> {
         let rows = match provider_id {
             None => self.rows(

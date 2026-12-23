@@ -1,5 +1,4 @@
-//! The reading of the memory blocks of a reply, checked against `extractBrainMemoryCandidates` in `shared/suggestions.ts`
-//! and the request of `brain_extract` against `brainMemoryExtractSchema`.
+//! The reading of the memory blocks of a reply.
 
 use lume_core::brain_memory::{
     BrainMemoryKind, BrainMemoryScope, EXTRACTED_CANDIDATES_MAX, extract_candidates,

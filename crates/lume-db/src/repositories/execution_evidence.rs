@@ -1,5 +1,4 @@
-//! Bounded execution evidence: commands, errors and validation links. Port of
-//! `ExecutionEvidenceRepository.ts`. Every text is cut to its stored limit.
+//! Bounded execution evidence: commands, errors and validation links. Every text is cut to its stored limit.
 
 use lume_core::change_control::{
     ExecutionCommandRecord, ExecutionCommandSource, ExecutionCommandStatus, ExecutionErrorRecord,
@@ -72,8 +71,7 @@ impl<'a> ExecutionEvidence<'a> {
         })
     }
 
-    /// Commands of an execution in start order. As in the TypeScript repository, the default
-    /// limit is 100 and the largest accepted limit is 500.
+    /// Commands of an execution in start order. The default limit is 100 and the largest accepted limit is 500.
     pub fn list_commands(
         &self,
         execution_id: &str,

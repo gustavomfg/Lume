@@ -1,4 +1,4 @@
-//! Workspace model bindings. Port of `shared/ai/bindings.ts` and `bindingSchemas.ts`.
+//! Workspace model bindings.
 
 use serde::{Deserialize, Serialize};
 
@@ -7,7 +7,7 @@ use super::openrouter::validated_model_id;
 use crate::validation::{ContractError, text};
 use crate::wire::present;
 
-/// `z.string().trim().min(1).max(512)`, as in `bindingSchemas.ts`.
+/// The longest identifier, in characters after trimming.
 const WORKSPACE_ID_CHARACTERS: u64 = 512;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

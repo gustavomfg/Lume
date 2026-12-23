@@ -1,10 +1,7 @@
-//! Review suggestions. Port of `shared/suggestions.ts`: the stored shape, the identity that
-//! matches a suggestion across reviews, and title sanitizing. Reading agent output into
-//! suggestions belongs to the AI layer, which is not ported yet.
+//! Review suggestions. The stored shape, the identity that matches a suggestion across reviews, and title sanitizing.
 //!
-//! The identity depends on Unicode normalization and general categories, as the TypeScript
-//! identity does (`normalize('NFKD')`, `\p{M}`, `\p{L}`, `\p{N}`, `\p{Cc}`). The ICU
-//! tables provide them, and the row gate compares identities computed by both sides.
+//! The identity depends on Unicode normalization and general categories (`\p{M}`, `\p{L}`, `\p{N}`, `\p{Cc}`). The
+//! ICU tables provide them.
 
 use icu_normalizer::DecomposingNormalizer;
 use icu_properties::CodePointMapData;
@@ -402,7 +399,7 @@ fn parse_strict_array(text: &str) -> Option<Vec<SuggestionInput>> {
 }
 
 /// `suggestionInputSchema`: the required fields, the defaults the schema gives the others, and the bounds of each.
-/// Lengths are UTF-16 units, as zod counts them. An unknown key is ignored, as zod strips it.
+/// Lengths are UTF-16 units. An unknown key is ignored.
 fn suggestion_of(value: &Value) -> Option<SuggestionInput> {
     let Value::Object(fields) = value else {
         return None;

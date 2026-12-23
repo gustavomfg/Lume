@@ -12,14 +12,14 @@ pub enum CommandError {
     Persistence,
     /// Something the shell did not expect, such as a worker that failed to finish.
     Internal,
-    /// The request names a project that is not saved. The message is the one the TypeScript shell gives for it.
+    /// The request names a project that is not saved.
     UnknownWorkspace,
-    /// The request names a conversation that does not exist. The message is the one the TypeScript shell gives.
+    /// The request names a conversation that does not exist.
     UnknownConversation,
-    /// The request names a brain memory that does not exist in the project. The message is the TypeScript one.
+    /// The request names a brain memory that does not exist in the project.
     UnknownMemory,
-    /// The request moves a memory to a status its lifecycle does not allow. The TypeScript message also names the two
-    /// statuses; this one does not, so the interface shows the same refusal without them.
+    /// The request moves a memory to a status its lifecycle does not allow. The message does not name the two
+    /// statuses.
     InvalidTransition,
     /// The operating system offers no secure credential store, so a key cannot be saved. Nothing is written.
     SecureStorageUnavailable,
@@ -31,13 +31,12 @@ pub enum CommandError {
     /// The local master key file or its folder is open to other users, belongs to another user, or is a symbolic link.
     /// The key is not used.
     VaultInsecure,
-    /// The request names a suggestion that does not belong to the conversation. The message is the TypeScript one.
+    /// The request names a suggestion that does not belong to the conversation.
     UnknownSuggestion,
     /// The request moves a suggestion to a status its lifecycle does not allow. Unlike the memory message, this one
-    /// names the area, as the TypeScript message does, but not the two statuses.
+    /// names the area, but not the two statuses.
     InvalidSuggestionTransition,
-    /// The request names an artifact that is not in the conversation, or was already removed. The message is the
-    /// TypeScript one.
+    /// The request names an artifact that is not in the conversation, or was already removed.
     UnknownArtifact,
     /// The provider chat is switched off in this version. Nothing is read or sent.
     ChatDisabled,

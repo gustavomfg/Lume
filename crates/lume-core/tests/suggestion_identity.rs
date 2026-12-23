@@ -1,5 +1,4 @@
-//! The suggestion identity and title sanitizing, checked against `shared/suggestions.ts`.
-//! The row gate compares the same values with the TypeScript functions.
+//! The suggestion identity and title sanitizing.
 
 use lume_core::suggestions::{SuggestionCategory, sanitize_suggestion_title, suggestion_identity};
 

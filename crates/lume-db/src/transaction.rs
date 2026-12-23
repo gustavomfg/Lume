@@ -1,8 +1,7 @@
-//! Atomic units of work. Port of `DatabaseTransactionRunner` in `DatabaseTransaction.ts`.
+//! Atomic units of work.
 //!
-//! A call made outside a transaction opens one. A call made inside another becomes a
-//! savepoint, which is how better-sqlite3 treats nested `db.transaction()` calls. A
-//! failed unit rolls back its own writes and nothing else.
+//! A call made outside a transaction opens one. A call made inside another becomes a savepoint. A failed unit rolls
+//! back its own writes and nothing else.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 

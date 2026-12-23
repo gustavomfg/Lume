@@ -1,4 +1,4 @@
-//! The request of `ai_save_assistant`, checked against `saveAssistantSchema` in `shared/ipc/schemas.ts`.
+//! The request of `ai_save_assistant`.
 
 use lume_core::ipc::ai::SaveAssistantRequest;
 use serde_json::{Value, json};
@@ -41,10 +41,7 @@ fn the_content_is_kept_as_it_is_and_the_metadata_is_optional() {
 #[test]
 fn an_unknown_field_is_ignored_because_the_schema_is_not_strict() {
     let parsed = serde_json::from_value::<SaveAssistantRequest>(request(json!({ "extra": true })));
-    assert!(
-        parsed.is_ok(),
-        "zod strips an unknown key, so it is not refused"
-    );
+    assert!(parsed.is_ok(), "an unknown key is ignored, not refused");
 }
 
 #[test]

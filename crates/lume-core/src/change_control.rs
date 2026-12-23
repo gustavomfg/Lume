@@ -1,5 +1,4 @@
-//! Agent executions and their checkpoints. Port of the execution and checkpoint records in
-//! `shared/changeControl.ts`. Field order follows the TypeScript objects.
+//! Agent executions and their checkpoints.
 
 use serde::{Deserialize, Serialize};
 

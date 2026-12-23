@@ -1,4 +1,4 @@
-//! Artifacts produced in a conversation. Port of `ArtifactRepository.ts`.
+//! Artifacts produced in a conversation.
 
 use lume_core::json::serialize_within_limit;
 use lume_core::limits::persistence::METADATA_CHARACTERS;
@@ -32,7 +32,7 @@ pub struct ArtifactRow {
     pub updated_at: String,
 }
 
-/// Input for [`Artifacts::add`]. Optional fields follow the TypeScript `?? null` rules.
+/// Input for [`Artifacts::add`]. An absent optional field is stored as NULL.
 #[derive(Debug, Clone, Copy)]
 pub struct NewArtifact<'a> {
     pub conversation_id: &'a str,

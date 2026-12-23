@@ -1,6 +1,5 @@
-//! The IPC contracts of the first slice, checked on the Rust side against the samples written
-//! from the TypeScript side at the tag `electron-final`. The settings inputs are the ones
-//! zod accepts and refuses; the outputs are the ones the TypeScript types accept and refuse.
+//! The settings, project and conversation contracts, checked against the samples in `fixtures/ipc`: the values each
+//! one accepts and the values it refuses.
 
 use lume_core::contracts::Conversation;
 use lume_core::ipc::settings::{AppSettings, SettingsUpdate};
@@ -64,7 +63,7 @@ fn settings_set_refuses_what_zod_refuses() {
 }
 
 #[test]
-fn settings_get_outputs_are_the_app_settings_the_typescript_type_accepts() {
+fn settings_get_accepts_and_refuses_the_samples() {
     let fixture = fixture(SETTINGS_GET);
     for sample in samples(&fixture, "valid") {
         accepts::<AppSettings>(&sample);
@@ -75,7 +74,7 @@ fn settings_get_outputs_are_the_app_settings_the_typescript_type_accepts() {
 }
 
 #[test]
-fn workspaces_list_outputs_are_the_pages_the_typescript_types_accept() {
+fn workspaces_list_accepts_and_refuses_the_samples() {
     let fixture = fixture(WORKSPACES_LIST);
     for sample in samples(&fixture, "valid") {
         accepts::<WorkspacePage>(&sample);
@@ -86,7 +85,7 @@ fn workspaces_list_outputs_are_the_pages_the_typescript_types_accept() {
 }
 
 #[test]
-fn conversations_list_outputs_are_the_conversations_the_typescript_type_accepts() {
+fn conversations_list_accepts_and_refuses_the_samples() {
     let fixture = fixture(CONVERSATIONS_LIST);
     for sample in samples(&fixture, "valid") {
         accepts::<Vec<Conversation>>(&sample);

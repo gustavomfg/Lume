@@ -1,7 +1,6 @@
-//! Wire-level helpers shared by every command. Mirrors the C++ worker's framing so
-//! the TypeScript client sees identical bytes.
+//! Wire-level helpers shared by every command.
 
-/// Largest single rollback file, matching the C++ `MAX_BYTES` budget.
+/// Largest single rollback file.
 pub const MAX_BYTES: usize = 32 * 1024 * 1024;
 
 /// Refusal carried back to the client as `ERR <code> <hex(message)>`.
@@ -55,9 +54,8 @@ pub fn hex(bytes: &[u8]) -> String {
     out
 }
 
-/// Splits a tab-separated frame with the same field semantics as the C++
-/// `std::getline(..., '\t')` loop: an empty frame has no fields, and a single
-/// trailing tab does not produce an extra empty field.
+/// Splits a tab-separated frame with the same field semantics: an empty frame has no fields, and a single trailing tab
+/// does not produce an extra empty field.
 pub fn split_frame(line: &[u8]) -> Vec<&[u8]> {
     if line.is_empty() {
         return Vec::new();

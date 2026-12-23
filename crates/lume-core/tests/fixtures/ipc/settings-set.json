@@ -1,5 +1,4 @@
 {
-  "source": "electron/ipc/registerSettingsIpc.ts (settingsSchema, zod)",
   "valid": [
     {
       "input": {},

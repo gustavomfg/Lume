@@ -1,6 +1,5 @@
-//! The application log file, checked against the format and the redaction of `electron/logging/Logger.ts`:
-//! one JSON object per line, private to the user, redacted before it is written, and no record that waits
-//! for the disk.
+//! The application log file: one JSON object per line, private to the user, redacted before it is written, and no
+//! record that waits for the disk.
 
 use std::fs;
 use std::path::Path;
@@ -25,7 +24,7 @@ fn read_entries(directory: &Path) -> Vec<Value> {
 }
 
 #[test]
-fn each_record_is_one_json_line_with_the_typescript_fields() {
+fn each_record_is_one_json_line_with_the_fixed_fields() {
     let directory = scratch("file-log-fields");
     let sink = FileLogSink::open(&directory).expect("open");
     let session = sink.session_id().to_string();

@@ -1,5 +1,4 @@
-//! The work behind the commands, against a store in a scratch directory. The expected values are the
-//! ones `registerSettingsIpc.ts`, `registerWorkspaceIpc.ts` and the conversation repository produce.
+//! The work behind the commands.
 
 mod common;
 
@@ -173,8 +172,7 @@ fn a_file_saved_as_a_workspace_is_invalid() {
     assert!(!workspaces[0].authorized);
 }
 
-/// A saved row that was never authorized stays unauthorized even when its folder is available, as the
-/// TypeScript mapping keeps `authorized && availability === "available"`.
+/// A saved row that was never authorized stays unauthorized even when its folder is available.
 #[test]
 fn a_saved_unauthorized_row_stays_unauthorized_while_its_folder_is_available() {
     let scratch = Scratch::new("unauthorized");
@@ -423,7 +421,7 @@ fn workspace_pages_follow_the_cursor_and_report_more() {
 }
 
 /// Projects with the same favorite flag and the same opening time are ordered by path, so every project is read once
-/// through the pages, whatever their size. The TypeScript list leaves such ties to SQLite; the Rust order does not.
+/// through the pages, whatever their size.
 #[test]
 fn workspace_pages_break_ties_by_path_so_every_project_is_read_once() {
     let scratch = Scratch::new("workspace-ties");
@@ -1666,7 +1664,7 @@ fn workspace_remove_drops_what_is_tied_to_the_project_path_and_keeps_its_convers
             &conversation.id
         ),
         1,
-        "the conversation is not tied to the path, so it stays, as in TypeScript"
+        "the conversation is not tied to the path, so it stays"
     );
     assert_eq!(
         count(
@@ -1703,7 +1701,7 @@ fn workspace_remove_refuses_an_empty_path_and_accepts_a_path_that_is_not_saved()
     ));
     assert!(
         services::workspace_remove(&store, "/not/saved").is_ok(),
-        "like the TypeScript shell, a path that is not saved is not an error"
+        "a path that is not saved is not an error"
     );
 }
 

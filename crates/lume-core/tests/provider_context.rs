@@ -1,5 +1,4 @@
-//! The rules that decide which project files a provider call may carry. The TypeScript rules are the reference for each
-//! case; the one difference (a file named exactly after a sensitive extension) is tested on its own.
+//! The rules that decide which project files a provider call may carry.
 
 use lume_core::ai::context::{
     ContextFile, Exclusion, ProjectFile, budget_bytes, estimate_tokens, is_ignored_relative_path,
@@ -88,7 +87,7 @@ fn a_sensitive_extension_is_sensitive_including_a_file_named_after_it() {
     ] {
         assert!(is_potentially_sensitive_path(path), "{path} is sensitive");
     }
-    // The divergence from the TypeScript rule: a file named exactly after an extension is sensitive here.
+    // A file named exactly after a sensitive extension is sensitive.
     assert!(is_potentially_sensitive_path(".pem"));
     assert!(is_potentially_sensitive_path(".key"));
 }

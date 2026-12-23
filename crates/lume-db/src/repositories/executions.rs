@@ -1,5 +1,4 @@
-//! Agent executions. Port of `ExecutionRepository.ts`: the durable identity and outcome of
-//! each attempt. A terminal outcome can no longer change.
+//! Agent executions. The durable identity and outcome of each attempt. A terminal outcome can no longer change.
 
 use lume_core::agent::AgentMode;
 use lume_core::change_control::{

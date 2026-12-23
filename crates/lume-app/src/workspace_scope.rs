@@ -1,11 +1,10 @@
-//! Whether a workspace path can be used. A port of `inspectWorkspaceScope` in
-//! `electron/security/WorkspaceTrust.ts`: the same checks in the same order, and the same messages.
+//! Whether a workspace path can be used.
 //!
 //! The inspection reads the file system, so it lives in the shell and not in the contracts.
 //!
-//! The TypeScript check asks the operating system with `access(R_OK | X_OK)`. The standard library has
-//! no such call, so readability is checked by listing the folder and searchability by looking up its
-//! `.` entry. The two agree for the owner of the folder, which is the case that matters for a workspace.
+//! The rule is `access(R_OK | X_OK)`. The standard library has no such call, so readability is checked by listing the
+//! folder and searchability by looking up its `.` entry. The two agree for the owner of the folder, which is the case
+//! that matters for a workspace.
 
 use std::env;
 use std::fs;
@@ -88,7 +87,7 @@ pub fn inspect(value: &str, blocked: &[PathBuf]) -> Inspection {
     }
 }
 
-/// Windows device and UNC paths (`\\?\`, `\\.\` and `//`), which the TypeScript check refuses.
+/// Windows device and UNC paths (`\\?\`, `\\.\` and `//`), which are refused.
 fn is_device_path(value: &str) -> bool {
     value.starts_with(r"\\?\") || value.starts_with(r"\\.\") || value.starts_with("//")
 }

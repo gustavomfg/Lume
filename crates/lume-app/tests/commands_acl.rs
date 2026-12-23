@@ -493,7 +493,7 @@ fn brain_extract_is_granted_and_checks_its_request() {
     ));
     let conversation_id = conversation["id"].as_str().expect("an id").to_string();
 
-    let reply = "Texto.\n```lume-memories\n[{\"kind\":\"learning\",\"scope\":\"workspace\",\"content\":\"Run the row gate\"}]\n```";
+    let reply = "Texto.\n```lume-memories\n[{\"kind\":\"learning\",\"scope\":\"workspace\",\"content\":\"Run the tests first\"}]\n```";
     let extraction = ok_json(get_ipc_response(
         &main,
         request(
@@ -503,7 +503,7 @@ fn brain_extract_is_granted_and_checks_its_request() {
         ),
     ));
     assert_eq!(extraction["content"], "Texto.");
-    assert_eq!(extraction["memories"][0]["content"], "Run the row gate");
+    assert_eq!(extraction["memories"][0]["content"], "Run the tests first");
     assert!(
         extraction.get("warning").is_none(),
         "no warning when the candidates are stored"

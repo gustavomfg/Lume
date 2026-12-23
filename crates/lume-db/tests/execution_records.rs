@@ -1,6 +1,4 @@
-//! Executions and checkpoints, checked against `ExecutionRepository.ts` and
-//! `CheckpointRepository.ts`. The gate in `scripts/verify-row-gate.mjs` compares the same
-//! reads against rows the TypeScript repositories wrote.
+//! Executions and checkpoints.
 
 use lume_core::agent::AgentMode;
 use lume_core::change_control::{

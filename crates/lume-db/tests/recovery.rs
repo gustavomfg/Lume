@@ -1,6 +1,5 @@
-//! Database recovery, checked against `tests/databaseRecovery.test.ts`: the artifacts that are
-//! detected, the corruption that is recoverable, the copies that are offered and the quarantine
-//! and rollback of a restore.
+//! Database recovery: the artifacts that are detected, the corruption that is recoverable, the copies that are offered
+//! and the quarantine and rollback of a restore.
 
 use std::fs::{self, File};
 use std::io;

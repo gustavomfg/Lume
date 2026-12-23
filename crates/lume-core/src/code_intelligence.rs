@@ -1,6 +1,5 @@
-//! The project index. Port of the project index part of `shared/codeIntelligence.ts`: the stored
-//! shape of files, runs, symbols, relations, stack evidence and the summary. The validation
-//! types of that file are in `validation_run`.
+//! The project index. The stored shape of files, runs, symbols, relations, stack evidence and the summary. The
+//! validation types are in `validation_run`.
 //!
 //! The index keeps derived knowledge only. Source contents are never part of these shapes.
 

@@ -1,7 +1,5 @@
-//! Engineering intelligence, checked against `EngineeringIntelligenceRepository.ts`. The row gate
-//! compares the reads and the evaluation write with the TypeScript repository; these tests cover
-//! the write rules, the bounds of the listings, the evidence of a snapshot and the rollback of a
-//! refused evaluation.
+//! Engineering intelligence. These tests cover the write rules, the bounds of the listings, the evidence of a snapshot
+//! and the rollback of a refused evaluation.
 
 use lume_core::engineering_intelligence::EngineeringHealthCategory::{
     Architecture, Documentation, Testing,
@@ -21,7 +19,7 @@ use lume_db::repositories::workspace_evidence::{EvidenceInput, WorkspaceEvidence
 mod common;
 use common::scratch;
 
-/// The policy version of `shared/engineeringIntelligence.ts`.
+/// The version of the evaluation policy.
 const POLICY_VERSION: i64 = 2;
 const AT: &str = "2026-09-08T12:00:00.000Z";
 const LATER: &str = "2026-09-08T12:05:00.000Z";

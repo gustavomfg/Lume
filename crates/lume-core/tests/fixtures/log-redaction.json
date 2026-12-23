@@ -1,5 +1,4 @@
 {
-  "source": "electron/logging/Logger.ts",
   "text": [
     {
       "input": "Authorization: Bearer segredo-super-secreto",
@@ -39,27 +38,19 @@
     },
     {
       "input": "-----BEGIN RSA PRIVATE KEY-----",
-      "output": "-----BEGIN RSA PRIVATE KEY-----",
-      "rustOutput": "[REDACTED-TOKEN]",
-      "divergence": "TypeScript needs KEY right after the algorithm, so RSA, DSA, EC and OPENSSH private key headers are not redacted there."
+      "output": "[REDACTED-TOKEN]"
     },
     {
       "input": "-----BEGIN DSA PRIVATE KEY-----",
-      "output": "-----BEGIN DSA PRIVATE KEY-----",
-      "rustOutput": "[REDACTED-TOKEN]",
-      "divergence": "TypeScript needs KEY right after the algorithm, so RSA, DSA, EC and OPENSSH private key headers are not redacted there."
+      "output": "[REDACTED-TOKEN]"
     },
     {
       "input": "-----BEGIN EC PRIVATE KEY-----",
-      "output": "-----BEGIN EC PRIVATE KEY-----",
-      "rustOutput": "[REDACTED-TOKEN]",
-      "divergence": "TypeScript needs KEY right after the algorithm, so RSA, DSA, EC and OPENSSH private key headers are not redacted there."
+      "output": "[REDACTED-TOKEN]"
     },
     {
       "input": "-----BEGIN OPENSSH PRIVATE KEY-----",
-      "output": "-----BEGIN OPENSSH PRIVATE KEY-----",
-      "rustOutput": "[REDACTED-TOKEN]",
-      "divergence": "TypeScript needs KEY right after the algorithm, so RSA, DSA, EC and OPENSSH private key headers are not redacted there."
+      "output": "[REDACTED-TOKEN]"
     },
     {
       "input": "-----BEGIN RSA KEY-----",
@@ -67,9 +58,7 @@
     },
     {
       "input": "-----BEGIN ENCRYPTED PRIVATE KEY-----",
-      "output": "-----BEGIN ENCRYPTED PRIVATE KEY-----",
-      "rustOutput": "[REDACTED-TOKEN]",
-      "divergence": "TypeScript does not match ENCRYPTED PRIVATE KEY headers, so they reach the log unchanged. The port redacts them."
+      "output": "[REDACTED-TOKEN]"
     },
     {
       "input": "-----BEGIN PUBLIC KEY-----",

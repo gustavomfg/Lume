@@ -1,5 +1,4 @@
-//! The workspace inspection, against the availabilities and messages of `WorkspaceTrust.ts`. Every folder
-//! made here is inside a scratch directory.
+//! The workspace inspection. Every folder made here is inside a scratch directory.
 
 mod common;
 

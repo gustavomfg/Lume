@@ -1,5 +1,4 @@
-//! The artifacts of an assistant reply, checked against `saveAssistant` and `artifactType` in
-//! `electron/ipc/registerAiIpc.ts` and `electron/ipc/fileAccess.ts`.
+//! The artifacts of an assistant reply.
 
 use lume_core::ai::turn::{TurnArtifact, artifact_kind, basename, turn_artifacts};
 use serde_json::json;

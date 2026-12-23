@@ -1,6 +1,4 @@
-//! The project index, checked against `ProjectIndexRepository.ts`. The row gate compares the
-//! reads and the change scenario with the TypeScript repository; these tests cover the write
-//! units, the evidence of a run and the bounds of the queries.
+//! The project index. These tests cover the write units, the evidence of a run and the bounds of the queries.
 
 use lume_core::code_intelligence::{
     DetectedStack, DiscoveryExclusion, DiscoveryFileClassification, ImportResolution,

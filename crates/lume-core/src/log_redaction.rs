@@ -1,7 +1,4 @@
-//! Redaction of the application log. Port of `redactLogText` and `redactLogValue` in
-//! `electron/logging/Logger.ts`: the rules, their order and their limits are the TypeScript ones.
-//! `tests/fixtures/log-redaction.json` holds the TypeScript outputs the port must reproduce, written from the
-//! TypeScript logger at the tag `electron-final`.
+//! Redaction of the application log. `tests/fixtures/log-redaction.json` holds the expected output of each rule.
 //!
 //! Three details follow JavaScript, because the same log is read by both sides:
 //! - `/i` folds ASCII letters only. The patterns are lowercase and the input is matched in an
@@ -9,8 +6,8 @@
 //! - `\b` is the ASCII word boundary, `(?-u:\b)`, and `\s` is the JavaScript whitespace set.
 //! - The text limit counts UTF-16 units, as `String#slice` does.
 //!
-//! Known difference: when the limit falls inside a surrogate pair, TypeScript keeps the lone high
-//! surrogate and this port drops the whole pair, because a Rust string cannot hold a lone surrogate.
+//! When the limit falls inside a surrogate pair, the whole pair is dropped, because a Rust string cannot hold a lone
+//! surrogate.
 
 use std::sync::LazyLock;
 
@@ -33,7 +30,7 @@ const SENSITIVE_FIELD_NAMES: &str = "token|authorization|api[_-]?key|apikey|pass
 static SENSITIVE_FIELD: LazyLock<Regex> =
     LazyLock::new(|| compile(&format!("(?:{fields})", fields = SENSITIVE_FIELD_NAMES)));
 
-/// `"name": "value"` in JSON text. The whole match becomes `"[REDACTED]"`, as in TypeScript.
+/// `"name": "value"` in JSON text. The whole match becomes `"[REDACTED]"`.
 static JSON_SENSITIVE: LazyLock<Regex> = LazyLock::new(|| {
     compile(&format!(
         r#"(["'])(?:{fields})["'][{ws}]*:[{ws}]*["'][^\n\r\x{{2028}}\x{{2029}}]*?["']"#,
@@ -59,9 +56,8 @@ static KEY_VALUE_SENSITIVE: LazyLock<Regex> = LazyLock::new(|| {
     ))
 });
 
-/// Provider keys and private key headers, matched case-sensitively in the text as it is. The headers
-/// cover every algorithm and `ENCRYPTED PRIVATE KEY`; `tests/fixtures/log-redaction.json`
-/// records where that differs from TypeScript.
+/// Provider keys and private key headers, matched case-sensitively in the text as it is. The headers cover every
+/// algorithm and `ENCRYPTED PRIVATE KEY`.
 static SENSITIVE_TOKENS: LazyLock<Regex> = LazyLock::new(|| {
     compile(&format!(
         r"sk-[a-zA-Z0-9]{{20,}}|pk-[a-zA-Z0-9]{{20,}}|gh[opsu]_[a-zA-Z0-9]{{36,}}|glpat-[a-zA-Z0-9_-]{{20,}}|npm_[a-zA-Z0-9]{{36,}}|AKIA[0-9A-Z]{{16}}|eyJ[a-zA-Z0-9_-]{{10,}}\.[a-zA-Z0-9_-]{{10,}}\.[a-zA-Z0-9_-]{{10,}}|-----BEGIN[{ws}]+(?:(?:RSA|DSA|EC|OPENSSH|ENCRYPTED)[{ws}]+)?PRIVATE[{ws}]+KEY-----|-----BEGIN[{ws}]+(?:RSA|DSA|EC|OPENSSH)[{ws}]+KEY-----",
@@ -95,9 +91,7 @@ pub fn redact_text(value: &str) -> String {
     truncate_utf16(&tokens, MAX_TEXT_UNITS)
 }
 
-/// Redacts a structured value the way `redactLogValue` does. Strings are redacted at any depth; keys
-/// that name a secret are dropped. JSON has no cycles, so the circular marker of the TypeScript
-/// version never applies.
+/// Redacts a structured value. Strings are redacted at any depth; keys that name a secret are dropped.
 pub fn redact_value(value: &Value) -> Value {
     redact_at(value, 0)
 }

@@ -1,17 +1,16 @@
 //! Diagnostic events of the persistence layer.
 //!
-//! The application connects a [`DiagnosticSink`] to its log when it opens the store. The log of the
-//! TypeScript application (`electron/logging/Logger.ts`) has the same fields: a level, a category, a
-//! message and structured data. Until the application connects one, the default sink writes to
-//! standard error, so that a failure is never silent. Messages carry operational text only: a SQLite
-//! error, never a row, a path or a prompt.
+//! The application connects a [`DiagnosticSink`] to its log when it opens the store. A record has a level, a
+//! category, a message and structured data. Until the application connects one, the default sink writes to standard
+//! error, so that a failure is never silent. Messages carry operational text only: a SQLite error, never a row, a
+//! path or a prompt.
 
 use std::fmt::Debug;
 
 use serde::Serialize;
 use serde_json::Value;
 
-/// The severity of a record. The names are the ones of the TypeScript log.
+/// The severity of a record.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Level {

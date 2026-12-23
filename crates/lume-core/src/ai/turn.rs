@@ -1,5 +1,4 @@
-//! The artifacts an assistant reply carries, read from its metadata. Port of the `saveAssistant` handler in
-//! `electron/ipc/registerAiIpc.ts` and of `artifactType` in `electron/ipc/fileAccess.ts`.
+//! The artifacts an assistant reply carries, read from its metadata.
 
 use serde_json::Value;
 

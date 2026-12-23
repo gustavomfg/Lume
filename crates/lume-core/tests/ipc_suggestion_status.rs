@@ -1,4 +1,4 @@
-//! The request of `suggestions_status`, checked against `suggestionStatusSchema` in `shared/ipc/schemas.ts`.
+//! The request of `suggestions_status`.
 
 use lume_core::ipc::suggestions::SuggestionStatusRequest;
 use lume_core::suggestions::SuggestionStatus;
@@ -12,7 +12,7 @@ fn request(status: &str) -> serde_json::Value {
 }
 
 #[test]
-fn a_status_is_read_in_the_typescript_spelling_and_the_result_is_kept_as_it_is() {
+fn a_status_is_read_in_its_spelling_and_the_result_is_kept_as_it_is() {
     let with = serde_json::from_value::<SuggestionStatusRequest>(json!({
         "conversationId": CONVERSATION,
         "suggestionId": SUGGESTION,
@@ -84,7 +84,7 @@ fn the_result_has_at_most_twenty_thousand_utf16_units() {
         result_of("a".repeat(20_001)).is_err(),
         "one unit over is refused"
     );
-    // An astral character counts as two UTF-16 units, as zod counts them.
+    // An astral character counts as two UTF-16 units.
     assert!(result_of("😀".repeat(10_000)).is_ok());
     assert!(result_of("😀".repeat(10_001)).is_err());
 }

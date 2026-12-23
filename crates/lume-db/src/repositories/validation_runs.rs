@@ -1,5 +1,4 @@
-//! Validation runs. Port of `ValidationRepository.ts`. Outcomes are stored as structured,
-//! bounded records; raw process logs are never kept.
+//! Validation runs. Outcomes are stored as structured, bounded records; raw process logs are never kept.
 
 use lume_core::limits::code_intelligence::MAX_QUERY_RESULTS;
 use lume_core::limits::collection_page::VALIDATION as VALIDATION_PAGE;

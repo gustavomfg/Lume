@@ -1,4 +1,4 @@
-//! Validation runs. Port of the validation records in `shared/codeIntelligence.ts`.
+//! Validation runs.
 //!
 //! The run status is not the change validation status: a run can be queued or cancelled,
 //! while a change only records whether its validation passed or failed.

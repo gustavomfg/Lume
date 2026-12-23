@@ -1,4 +1,4 @@
-//! Backup export and transactional import. Port of `electron/database/BackupRepository.ts`.
+//! Backup export and transactional import.
 //!
 //! The export is the database-shaped contract: each row keeps its column names, and the settings
 //! are read through the settings repository. The import replaces the data of a scope as one unit
@@ -229,8 +229,7 @@ impl<'a> Backup<'a> {
         Self { conn }
     }
 
-    /// The database as a backup document. The export time is the clock's, as in the TypeScript
-    /// repository, so compare documents without it.
+    /// The database as a backup document. The export time is the clock's, so compare documents without it.
     pub fn export(&self) -> Result<Value> {
         let mut document = Map::new();
         document.insert("schemaVersion".to_string(), json!(DATABASE_SCHEMA_VERSION));
@@ -384,16 +383,15 @@ fn row_object(row: &Row<'_>, names: &[String]) -> Result<Map<String, Value>> {
     Ok(object)
 }
 
-/// A copy of a row with one more field. A row that is not an object starts empty, as the spread of
-/// the TypeScript repository does.
+/// A copy of a row with one more field. A row that is not an object starts empty.
 fn with_field(row: &Value, key: &str, value: Value) -> Value {
     let mut row = row.as_object().cloned().unwrap_or_default();
     row.insert(key.to_string(), value);
     Value::Object(row)
 }
 
-/// Writes the allowed columns of each object row. Other keys are ignored, and a row with none of
-/// the allowed keys is skipped, as in the TypeScript repository.
+/// Writes the allowed columns of each object row. Other keys are ignored, and a row with none of the allowed keys is
+/// skipped.
 fn insert(conn: &Connection, table: &str, columns: &[&str], rows: &[Value]) -> Result<()> {
     for raw in rows {
         let Some(row) = raw.as_object() else {
@@ -429,8 +427,8 @@ fn insert(conn: &Connection, table: &str, columns: &[&str], rows: &[Value]) -> R
     Ok(())
 }
 
-/// A backup value as a stored value. Text is checked for its length and for NUL; numbers are
-/// stored as doubles, as better-sqlite3 binds them. A boolean or a nested value cannot be stored.
+/// A backup value as a stored value. Text is checked for its length and for NUL; numbers are stored as doubles. A
+/// boolean or a nested value cannot be stored.
 fn sql_value(table: &str, column: &str, value: &Value) -> Result<SqlValue> {
     match value {
         Value::Null => Ok(SqlValue::Null),

@@ -1,5 +1,5 @@
-//! Checkpoint manifests. Port of `CheckpointRepository.ts`. File bytes live in the private
-//! application data store; this repository keeps only their manifest.
+//! Checkpoint manifests. File bytes live in the private application data store; this repository keeps only their
+//! manifest.
 
 use lume_core::change_control::{
     CheckpointFileKind, CheckpointFileRecord, CheckpointPhase, CheckpointRecord, CheckpointStatus,

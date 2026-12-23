@@ -1,5 +1,4 @@
 {
-  "source": "shared/types.ts ({ items: Workspace[]; hasMore: boolean; nextCursor: { favorite: boolean; lastOpenedAt: string; path: string } | null })",
   "valid": [
     {
       "items": [],

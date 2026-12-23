@@ -1,5 +1,5 @@
-//! The network policy of the provider adapters: which endpoints Lume may call, which addresses an endpoint may resolve to,
-//! and which replies are refused before their body is read. Port of `docs/provider-allowlist-design.md`, sections 6 to 8.
+//! The network policy of the provider adapters: which endpoints Lume may call, which addresses an endpoint may resolve
+//! to, and which replies are refused before their body is read.
 //!
 //! The answers to the open questions of section 11 are the restrictive ones, and they are recorded in
 //! `docs/status.md`: loopback is the only scope for a local source (Q2, which closes G1 in this port), the approval is

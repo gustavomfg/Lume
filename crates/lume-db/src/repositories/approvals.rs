@@ -1,4 +1,4 @@
-//! Audit trail for explicit execution approvals. Port of `ApprovalRepository.ts`.
+//! Audit trail for explicit execution approvals.
 
 use rusqlite::{Connection, params};
 use uuid::Uuid;

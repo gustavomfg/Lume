@@ -1,4 +1,4 @@
-//! Application settings. Port of `SettingsRepository.ts`.
+//! Application settings.
 
 use std::collections::BTreeMap;
 

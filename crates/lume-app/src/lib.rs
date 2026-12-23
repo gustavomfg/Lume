@@ -2,7 +2,7 @@
 //! commands granted through `capabilities/`.
 //!
 //! The shell is a library so that its tests run the code the binary runs. See
-//! docs/adr/0001-rust-migration.md for the phase plan.
+//! docs/architecture.md for the boundaries.
 
 pub mod agent_profiles;
 pub mod bootstrap;

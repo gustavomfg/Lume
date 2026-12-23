@@ -2,11 +2,9 @@
 //! `conversations.list`. Written by hand in Rust, shared by the Tauri shell (`lume-app`) and the
 //! interface (`lume-ui`).
 //!
-//! The inputs are checked the way the zod schema `settingsSchema` checks them: an unknown key is an
-//! error, an explicit `null` is an error, and an absent optional key is `None`. The outputs have no
-//! zod schema; they follow the TypeScript types in `shared/types.ts`. The samples in `tests/fixtures/ipc`
-//! were written from the TypeScript side at the tag `electron-final`, and `tests/ipc_contracts.rs` checks this module
-//! against them: zod decides the inputs and the TypeScript compiler decides the outputs.
+//! The inputs are strict: an unknown key is an error, an explicit `null` is an error, and an absent optional key is
+//! `None`. `tests/ipc_contracts.rs` checks this module against the samples in `tests/fixtures/ipc`, which say what
+//! each contract accepts and refuses.
 
 use std::collections::BTreeMap;
 
@@ -18,9 +16,7 @@ use crate::limits::persistence::ASSISTANT_CHARACTERS;
 use crate::text::utf16_len;
 use crate::wire::present;
 
-/// The Tauri command names of the slice. Each replaces the channel named in `shared/ipc/channels.ts`:
-/// `settings_get` for `settings:get`, `settings_set` for `settings:set`, `workspaces_list` for
-/// `workspaces:list` and `conversations_list` for `conversations:list`.
+/// The Tauri command names of these contracts.
 pub mod commands {
     pub const SETTINGS_GET: &str = "settings_get";
     pub const SETTINGS_SET: &str = "settings_set";
@@ -28,8 +24,7 @@ pub mod commands {
     pub const CONVERSATIONS_LIST: &str = "conversations_list";
 }
 
-/// The settings of the application: `AppSettings` in `shared/types.ts`, and the `settings_get` and
-/// `settings_set` output.
+/// The settings of the application: the output of `settings_get` and `settings_set`.
 pub mod settings {
     use super::*;
 
@@ -86,8 +81,8 @@ pub mod settings {
         pub pandoc_version: Option<String>,
     }
 
-    /// The argument of `settings_set`: the fields the interface may change. It is `settingsSchema` in
-    /// `electron/ipc/registerSettingsIpc.ts`: strict, and every field optional.
+    /// The argument of `settings_set`: the fields the interface may change. Every field is optional, and an unknown
+    /// one is refused.
     #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
     #[serde(rename_all = "camelCase")]
     pub struct SettingsUpdate {
@@ -103,9 +98,8 @@ pub mod settings {
 
     const UPDATE_FIELDS: &[&str] = &["approvalPolicy", "diagnosticMode", "theme", "language"];
 
-    /// Reads only a JSON object. A derived `Deserialize` would also read an array as this struct, because
-    /// every field is optional, and zod refuses it. Each value is read the way its zod type reads it, so
-    /// an explicit `null` is refused too.
+    /// Reads only a JSON object. A derived `Deserialize` would also read an array as this struct, because every field
+    /// is optional. An explicit `null` is refused too.
     impl<'de> Deserialize<'de> for SettingsUpdate {
         fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
         where
@@ -134,9 +128,8 @@ pub mod settings {
         serde_json::from_value(value).map_err(E::custom)
     }
 
-    /// The output of `settings.get` and `settings.set`: the saved values read the way `readSettings` reads
-    /// them in `electron/ipc/registerSettingsIpc.ts`. The defaults are the ones the settings repository
-    /// applies. A saved key the contract does not hold is not part of the output.
+    /// The output of `settings.get` and `settings.set`: the saved values. The defaults are the ones the settings
+    /// repository applies. A saved key the contract does not hold is not part of the output.
     pub fn from_saved(saved: &BTreeMap<String, String>) -> AppSettings {
         let value = |key: &str| saved.get(key).map(String::as_str);
         AppSettings {
@@ -272,8 +265,7 @@ pub mod pages {
     use serde::de;
     use serde_json::Value;
 
-    /// The bounds of a page. These are contract bounds of the Rust shell, with no TypeScript counterpart:
-    /// the TypeScript conversation page is `COLLECTION_PAGE_LIMITS.conversations`, 100 in `shared/constants.ts`.
+    /// The bounds of a page.
     pub const PAGE_LIMIT_MIN: u64 = 1;
     pub const PAGE_LIMIT_MAX: u64 = 500;
     /// The longest value of a cursor field that is a timestamp or an identifier, in characters. Both are far shorter.
@@ -294,11 +286,11 @@ pub mod pages {
     }
 }
 
-/// The page of projects. `workspaces_list` takes a [`WorkspacePageRequest`] and returns a [`WorkspacePage`].
-/// The order is favorites first, then the most recently opened, then the path. The path only breaks ties, which the
-/// TypeScript list leaves to SQLite, so the order is total. A cursor is the key of the last project of a page; the
-/// next page holds the projects after that key, so a project opened between two requests does not shift the rows
-/// the walk has already read. A project whose key changes between two pages can still be skipped or read twice.
+/// The page of projects. `workspaces_list` takes a [`WorkspacePageRequest`] and returns a [`WorkspacePage`]. The
+/// order is favorites first, then the most recently opened, then the path. The path only breaks ties, so the order is
+/// total. A cursor is the key of the last project of a page; the next page holds the projects after that key, so a
+/// project opened between two requests does not shift the rows the walk has already read. A project whose key changes
+/// between two pages can still be skipped or read twice.
 pub mod workspaces {
     use serde::de;
     use serde::{Deserialize, Deserializer, Serialize};
@@ -309,8 +301,7 @@ pub mod workspaces {
 
     const REQUEST_FIELDS: &[&str] = &["limit", "cursor"];
 
-    /// The longest project path a request may carry, in characters. The TypeScript handler of `workspace.watch`
-    /// takes the same bound, 4,000 characters, so both sides refuse the same paths.
+    /// The longest project path a request may carry, in characters.
     pub const PATH_CHARACTERS_MAX: usize = 4_000;
 
     /// The key of the last project of a page. The next page holds the projects after it.
@@ -370,15 +361,15 @@ pub mod workspaces {
         Ok(cursor)
     }
 
-    /// One page of projects, in order. `has_more` says whether a project exists after this page, and `next_cursor`
-    /// is present exactly when it does. An unknown field is refused, as the TypeScript type refuses it.
+    /// One page of projects, in order. `has_more` says whether a project exists after this page, and `next_cursor` is
+    /// present exactly when it does. An unknown field is refused.
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase", deny_unknown_fields)]
     pub struct WorkspacePage {
         pub items: Vec<Workspace>,
         pub has_more: bool,
         /// Required in the reply, even when it is `null`: serde reads a missing `Option` as `None`, which would
-        /// accept a reply the TypeScript type refuses.
+        /// accept an incomplete reply.
         #[serde(deserialize_with = "present_or_null")]
         pub next_cursor: Option<WorkspaceCursor>,
     }
@@ -445,9 +436,8 @@ pub mod workspaces {
     }
 }
 
-/// The request of the commands that read an assistant reply: `brain_extract` and `suggestions_create`. The reply is kept
-/// as it is, and it has at most `ASSISTANT_CHARACTERS` UTF-16 units, as both TypeScript schemas allow. An unknown field
-/// is refused.
+/// The request of the commands that read an assistant reply: `brain_extract` and `suggestions_create`. The reply is
+/// kept as it is, and it has at most `ASSISTANT_CHARACTERS` UTF-16 units. An unknown field is refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReplyRequest {
     pub conversation_id: String,
@@ -681,7 +671,7 @@ pub mod brain {
     }
 
     /// The reply of `brain_extract`: the memories that were stored, the reply without its blocks, and a warning when
-    /// the memories could not be stored. `warning` is absent when there is none, as the TypeScript reply has it.
+    /// the memories could not be stored. `warning` is absent when there is none.
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
     pub struct BrainMemoryExtraction {
@@ -738,7 +728,7 @@ pub mod artifacts {
         }
     }
 
-    /// The reply of `artifacts_delete`: `{ deleted: true }`, as the TypeScript shell replies.
+    /// The reply of `artifacts_delete`: `{ deleted: true }`.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
     pub struct ArtifactDeletion {
         pub deleted: bool,
@@ -757,9 +747,9 @@ pub mod ai {
     use crate::text::utf16_len;
 
     /// The request of `ai_save_assistant`: a reply to store, with its optional metadata. The content is kept as it is,
-    /// up to `ASSISTANT_CHARACTERS` UTF-16 units. The metadata is JSON within the metadata limit; an explicit `null` is
-    /// the same as no metadata, as in the TypeScript record. Unlike the reply commands of suggestions and memories, the
-    /// schema of `saveAssistant` is not strict, so an unknown field is ignored, as zod strips it.
+    /// up to `ASSISTANT_CHARACTERS` UTF-16 units. The metadata is JSON within the metadata limit; an explicit `null`
+    /// is the same as no metadata. Unlike the reply commands of suggestions and memories, the schema of
+    /// `saveAssistant` is not strict, so an unknown field is ignored.
     #[derive(Debug, Clone, PartialEq)]
     pub struct SaveAssistantRequest {
         pub conversation_id: String,
@@ -876,9 +866,9 @@ pub mod suggestions {
         }
     }
 
-    /// The reply of `suggestions_create`. A reply with a review snapshot carries the suggestions and the comparison with
-    /// the previous review. A reply without a usable snapshot carries no suggestions and a warning, and keeps the earlier
-    /// ones. `comparison` and `warning` are absent when they do not apply, as the TypeScript reply has them.
+    /// The reply of `suggestions_create`. A reply with a review snapshot carries the suggestions and the comparison
+    /// with the previous review. A reply without a usable snapshot carries no suggestions and a warning, and keeps the
+    /// earlier ones. `comparison` and `warning` are absent when they do not apply.
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
     pub struct SuggestionCreation {

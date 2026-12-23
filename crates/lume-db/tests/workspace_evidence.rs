@@ -1,5 +1,4 @@
-//! Workspace evidence, checked against `WorkspaceEvidenceRepository.ts`. The gate in
-//! `scripts/verify-row-gate.mjs` compares the same reads against TypeScript output.
+//! Workspace evidence.
 
 use lume_core::workspace_evidence::{
     EvidenceKind, EvidenceReference, EvidenceVerification, KnownWorkspacePath, Validity,

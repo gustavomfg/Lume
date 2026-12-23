@@ -1,4 +1,4 @@
-//! Agent modes. Port of `agentModes` in `shared/suggestions.ts`.
+//! Agent modes.
 
 use serde::{Deserialize, Serialize};
 

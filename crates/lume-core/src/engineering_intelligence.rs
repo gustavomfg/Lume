@@ -1,11 +1,8 @@
-//! Engineering intelligence: health signals, the insights they support and the snapshots that
-//! evaluate them. Port of the persisted shapes in `shared/engineeringIntelligence.ts` and of the
-//! checks in `shared/engineeringIntelligenceSchemas.ts`.
+//! Engineering intelligence: health signals, the insights they support and the snapshots that evaluate them.
 //!
-//! A `parse_*` function checks a value against its schema and returns it as the schema reads it:
-//! strings are trimmed, as Zod's `trim()` does. A write stores what it was given after the check,
-//! and a read returns the checked value. Nullable keys are read as `null` when missing, where Zod
-//! rejects the object; rows always hold every key, so only edited data can show the difference.
+//! A `parse_*` function checks a value against its schema and returns it as the schema reads it: strings are trimmed.
+//! A write stores what it was given after the check, and a read returns the checked value. Nullable keys are read as
+//! `null` when missing; rows always hold every key.
 
 use std::sync::LazyLock;
 
@@ -576,8 +573,8 @@ fn optional_identifier(field: &str, value: Option<&str>) -> Result<Option<String
     value.map(|id| identifier(field, id)).transpose()
 }
 
-/// A timestamp with a time zone offset, as `z.string().datetime({ offset: true })` reads it. The
-/// value is not trimmed: a timestamp with surrounding spaces is rejected.
+/// An ISO 8601 timestamp with `Z` or a time zone offset. The value is not trimmed: a timestamp with surrounding
+/// spaces is rejected.
 fn timestamp(field: &str, value: &str) -> Result<String, ContractError> {
     if TIMESTAMP.is_match(value) {
         Ok(value.to_string())

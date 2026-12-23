@@ -1,9 +1,8 @@
-//! Operation-scoped rollback worker: Rust port of `native/rollback-boundary.cpp`.
+//! Operation-scoped rollback worker.
 //!
-//! The worker speaks the line protocol that `electron/change-control/NativeRollbackOperation.ts` uses. The protocol
-//! state machine is in `operation`, the same on every system. The system calls are in `platform`, one module per
-//! supported system. A system with no module answers every line with `UNSUPPORTED`, as the C++ worker's fallback does.
-//! See `docs/rust-native-rollback-backends.md`.
+//! The worker speaks the line protocol of `docs/native-rollback-v1.md`. The protocol state machine is in `operation`,
+//! the same on every system. The system calls are in `platform`, one module per supported system. A system with no
+//! module answers every line with `UNSUPPORTED`. See `docs/rust-native-rollback-backends.md`.
 
 pub mod protocol;
 

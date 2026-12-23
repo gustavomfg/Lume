@@ -1,5 +1,4 @@
-//! Review suggestions, checked against `SuggestionRepository.ts`. The row gate compares the
-//! same reads and a reconciliation run against the TypeScript repository.
+//! Review suggestions.
 
 use lume_core::suggestions::{
     Suggestion, SuggestionCategory, SuggestionInput, SuggestionLevel, SuggestionSeverity,

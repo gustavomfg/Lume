@@ -1,7 +1,6 @@
-//! Linux backend: capability-based operations over retained directory descriptors. Port of the `__linux__` branch of
-//! `native/rollback-boundary.cpp`. Every lookup goes through openat2 with `RESOLVE_BENEATH`, `RESOLVE_NO_SYMLINKS`
-//! and `RESOLVE_NO_XDEV` unless it crosses a mount on purpose, and publication links the anonymous staging object
-//! through its retained `/proc/self/fd` reference.
+//! Linux backend: capability-based operations over retained directory descriptors. Every lookup goes through openat2
+//! with `RESOLVE_BENEATH`, `RESOLVE_NO_SYMLINKS` and `RESOLVE_NO_XDEV` unless it crosses a mount on purpose, and
+//! publication links the anonymous staging object through its retained `/proc/self/fd` reference.
 
 use std::ffi::CString;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
@@ -72,8 +71,7 @@ fn stat_of(fd: RawFd) -> Outcome<libc::stat> {
     Ok(st)
 }
 
-/// Resolves `name` beneath `parent` through openat2 constraints. Returns the raw result
-/// so callers can inspect errno, matching the C++ helper.
+/// Resolves `name` beneath `parent` through openat2 constraints. Returns the raw result so callers can inspect errno.
 fn constrained(parent: RawFd, name: &CString, directory: bool, crossing: bool) -> libc::c_int {
     let how = OpenHow {
         flags: (libc::O_RDONLY
@@ -216,7 +214,7 @@ pub fn rewind_truncate(object: &Object) -> Outcome<()> {
     require(rewound, "Journal snapshot unavailable")
 }
 
-/// `fsync`, the durability acknowledgment of the C++ worker. An error is reported as `UNKNOWN`.
+/// `fsync`, the durability acknowledgment. An error is reported as `UNKNOWN`.
 pub fn flush(object: &Object) -> Outcome<()> {
     // SAFETY: fsync on a live descriptor.
     if unsafe { libc::fsync(object.as_raw_fd()) } != 0 {
@@ -268,9 +266,8 @@ pub fn split_relative(relative: &[u8]) -> Outcome<(Vec<u8>, Vec<u8>)> {
         "Invalid relative path",
     )?;
     for part in relative.split(|&byte| byte == b'/') {
-        // An empty component is refused here, with the other refusals of this loop. The C++ worker drops a
-        // trailing `/` before it checks the parts, so it accepts `parent/` and treats the empty leaf as absent;
-        // the port refuses that path instead (see docs/rust-native-rollback-backends.md).
+        // An empty component is refused here, with the other refusals of this loop. A trailing `/`, as in `parent/`,
+        // is refused too.
         let protected = part.is_empty()
             || part == &b"."[..]
             || part == &b".."[..]
@@ -367,12 +364,12 @@ pub fn displace(
     Ok(())
 }
 
-/// The refusal of a failed filesystem call, as the C++ worker's `checked` reports it.
+/// The refusal of a failed filesystem call.
 pub fn refused() -> Failure {
     Failure::new("CONFLICT", "Filesystem operation refused")
 }
 
-/// The absence of `leaf`. Any entry is a conflict, and a failed lookup is an unavailable absence, as in C++.
+/// The absence of `leaf`. Any entry is a conflict, and a failed lookup is an unavailable absence.
 pub fn absence(parent: &Object, leaf: &[u8]) -> Outcome<()> {
     match child(parent, leaf, false) {
         Ok(None) => Ok(()),
@@ -381,7 +378,7 @@ pub fn absence(parent: &Object, leaf: &[u8]) -> Outcome<()> {
     }
 }
 
-/// Staging accepts no special permission bits. The C++ worker refuses them as a conflict.
+/// Staging accepts no special permission bits. They are a conflict.
 pub fn check_stage_mode(mode: u32) -> Outcome<()> {
     require(mode & 0o7000 == 0, "Special permission bits unsupported")
 }

@@ -1,6 +1,5 @@
-//! The operation observer, checked against `electron/database` and `electron/main.ts`: the catalog
-//! names what the TypeScript runtime reports, the warning policy is the one of the main process, and
-//! no observer can change the result of an operation or break the database.
+//! The operation observer: the catalog repeats no name, a failed or slow operation is warned, and no observer can
+//! change the result of an operation or break the database.
 
 use std::collections::BTreeSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -84,8 +83,8 @@ fn open(
     .expect("open the database")
 }
 
-/// The operation names frozen from the TypeScript reference (`electron-final`), read from the JSON fixture.
-fn frozen_names(list: &Value) -> BTreeSet<String> {
+/// A list of operation names of the fixture.
+fn names(list: &Value) -> BTreeSet<String> {
     list.as_array()
         .expect("the fixture lists names")
         .iter()
@@ -94,21 +93,18 @@ fn frozen_names(list: &Value) -> BTreeSet<String> {
 }
 
 #[test]
-fn the_catalog_names_what_the_typescript_runtime_reports() {
-    // The names were read from electron/database at `electron-final` (c8c378b) and frozen in the fixture, so the
-    // comparison no longer needs the TypeScript sources on this branch.
-    let frozen: Value =
-        serde_json::from_str(include_str!("fixtures/typescript-observer-names.json"))
-            .expect("the observer fixture is JSON");
-    let reads = frozen_names(&frozen["reads"]);
-    let transactions = frozen_names(&frozen["transactions"]);
+fn the_catalog_names_every_measured_operation() {
+    let fixture: Value = serde_json::from_str(include_str!("fixtures/observer-names.json"))
+        .expect("the observer fixture is JSON");
+    let reads = names(&fixture["reads"]);
+    let transactions = names(&fixture["transactions"]);
     assert!(!reads.is_empty(), "the fixture has no measured reads");
     assert!(
         !transactions.is_empty(),
         "the fixture has no repository transactions"
     );
     assert_eq!(
-        frozen["defaultTransactionOperation"], "transaction",
+        fixture["defaultTransactionOperation"], "transaction",
         "the default transaction name in the fixture"
     );
 
@@ -119,7 +115,7 @@ fn the_catalog_names_what_the_typescript_runtime_reports() {
     let expected: BTreeSet<&str> = expected.iter().map(String::as_str).collect();
     assert_eq!(
         catalog, expected,
-        "the catalog differs from the operations frozen from electron/database"
+        "the catalog differs from the operations of the fixture"
     );
 }
 

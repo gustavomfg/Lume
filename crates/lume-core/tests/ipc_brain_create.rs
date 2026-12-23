@@ -1,5 +1,4 @@
-//! The request of `brain_create`, checked against `brainMemoryCreateSchema` in `shared/ipc/schemas.ts`. Every refusal
-//! here is one the TypeScript parse refuses too, and every accepted value is one it accepts.
+//! The request of `brain_create`.
 
 use lume_core::brain_memory::{BrainMemoryKind, BrainMemoryScope};
 use lume_core::ipc::brain::BrainMemoryCreateRequest;

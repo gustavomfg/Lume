@@ -1,9 +1,7 @@
-//! The semantic index: rebuildable, workspace-scoped units of source text and their runs. Port of
-//! `electron/database/SemanticIndexRepository.ts`.
+//! The semantic index: rebuildable, workspace-scoped units of source text and their runs.
 //!
-//! Units are derived data. A file's units are replaced as one unit of work, and an embedding is
-//! stored as little-endian `f32` values, the layout the TypeScript repository writes. Ending a run
-//! records its units as workspace evidence in the same unit of work.
+//! Units are derived data. A file's units are replaced as one unit of work, and an embedding is stored as
+//! little-endian `f32` values. Ending a run records its units as workspace evidence in the same unit of work.
 
 use lume_core::limits::semantic_index::{
     DEFAULT_LEXICAL_RESULTS, MAX_LEXICAL_RESULTS, MAX_UNITS, PAGE_LIMIT_MAX,
@@ -333,11 +331,10 @@ impl<'a> SemanticIndex<'a> {
         })
     }
 
-    /// Visits every indexed embedding in the space, in identifier order, in one pass over one query.
-    /// Rows are decoded one at a time, so the space is never held in memory as a whole. A failed
-    /// read, or an error returned by `visit`, stops the pass and is returned. The rows visited before
-    /// it stay visited. A routine that ranks the space by similarity reads it this way. No production
-    /// routine does yet; the row gate and the tests do.
+    /// Visits every indexed embedding in the space, in identifier order, in one pass over one query. Rows are decoded
+    /// one at a time, so the space is never held in memory as a whole. A failed read, or an error returned by
+    /// `visit`, stops the pass and is returned. The rows visited before it stay visited. A routine that ranks the
+    /// space by similarity reads it this way. No production routine does yet; the tests do.
     pub fn for_each_indexed_embedding(
         &self,
         workspace: &str,
@@ -755,8 +752,7 @@ fn unit_row(row: &Row<'_>) -> rusqlite::Result<SemanticUnit> {
     })
 }
 
-/// The embedding space of a unit. A space exists only when its provider, model and dimensions are
-/// all set, as the TypeScript repository reads them.
+/// The embedding space of a unit. A space exists only when its provider, model and dimensions are all set.
 fn embedding_space(row: &Row<'_>) -> rusqlite::Result<Option<SemanticEmbeddingSpace>> {
     let provider_id: Option<String> = row.get(17)?;
     let model_id: Option<String> = row.get(18)?;
@@ -998,7 +994,7 @@ mod plan_tests {
 
     /// The identifier keyset is not a seek yet: the planner reads the workspace's indexed units
     /// through the status index and sorts them. The test keeps the guarantee that holds today, that
-    /// the page never scans the table. ADR 0002 records the temporary sort and the index that would
+    /// the page never scans the table. `docs/perf/semantic-index-query-plans.md` records the temporary sort and the index that would
     /// remove it.
     #[test]
     fn a_keyset_page_of_embeddings_never_scans_the_table() {

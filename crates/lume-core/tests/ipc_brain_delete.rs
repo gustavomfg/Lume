@@ -1,4 +1,4 @@
-//! The request of `brain_delete`, checked against `brainMemoryDeleteSchema` in `shared/ipc/schemas.ts`.
+//! The request of `brain_delete`.
 
 use lume_core::ipc::brain::BrainMemoryDeleteRequest;
 use serde_json::json;

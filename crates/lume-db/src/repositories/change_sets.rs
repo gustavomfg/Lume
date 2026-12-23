@@ -1,4 +1,4 @@
-//! Change sets, their file changes and hunk annotations. Port of `ChangeSetRepository.ts`.
+//! Change sets, their file changes and hunk annotations.
 //!
 //! A change set is the file-level result of one agent mutation attempt. Hunks annotate a
 //! review and never change the bytes of the workspace.

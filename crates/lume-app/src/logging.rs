@@ -1,5 +1,5 @@
-//! The diagnostic sink of the shell. Debug records are written only while diagnostic mode is on, as
-//! `Logger.debug` does in `electron/logging/Logger.ts`. Warnings and errors always pass.
+//! The diagnostic sink of the shell. Debug records are written only while diagnostic mode is on. Warnings and errors
+//! always pass.
 //!
 //! The shell also measures its commands. Each one reports its name, its duration and whether it failed, and the
 //! database's warning policy decides what is written. A warning names the operation and its duration, and nothing

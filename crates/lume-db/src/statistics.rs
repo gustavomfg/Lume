@@ -1,10 +1,9 @@
 //! Statistics of the semantic index, refreshed with `ANALYZE` on `semantic_units` alone.
 //!
-//! `PRAGMA optimize` stores sampled estimates for a table that has no statistics, and it does not
-//! refresh them when the table grows. The planner then keeps a slow plan for one large workspace.
-//! A database closed by the TypeScript build can hold such estimates too, so the check does not look
-//! only for missing statistics. It compares the stored row count and the stored rows per workspace with
-//! the table. The measurements are in `docs/perf/semantic-index-query-plans.md`; the decision is in ADR 0002.
+//! `PRAGMA optimize` stores sampled estimates for a table that has no statistics, and it does not refresh them when
+//! the table grows. The planner then keeps a slow plan for one large workspace. The check compares the stored row
+//! count and the stored rows per workspace with the table. The measurements are in
+//! `docs/perf/semantic-index-query-plans.md`.
 //!
 //! A failure in this module is never an error for the caller. It is written to the diagnostic sink and
 //! reported as [`StatisticsOutcome::Failed`]. The statistics only steer the planner, so no data is affected.

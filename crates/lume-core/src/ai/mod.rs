@@ -1,5 +1,4 @@
-//! AI contracts: models, provider sources and workspace model bindings. Port of
-//! `shared/ai`.
+//! AI contracts: models, provider sources and workspace model bindings.
 
 pub mod bindings;
 pub mod catalog;
@@ -16,7 +15,7 @@ pub mod turn;
 
 use serde::{Deserialize, Serialize};
 
-/// Where a provider runs. Port of `ProviderSource` in `shared/ai/provider.ts`.
+/// Where a provider runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ProviderSource {

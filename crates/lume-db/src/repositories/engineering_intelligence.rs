@@ -1,5 +1,4 @@
-//! Engineering intelligence: signals, insights and health snapshots. Port of
-//! `electron/database/EngineeringIntelligenceRepository.ts`.
+//! Engineering intelligence: signals, insights and health snapshots.
 //!
 //! An evaluation is saved as one unit of work: its signals are upserted, the signals of the
 //! assessed categories that the evaluation no longer finds are resolved, and the snapshot is

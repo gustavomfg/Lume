@@ -1,4 +1,4 @@
-//! Model bindings per workspace. Port of `WorkspaceModelBindingRepository.ts`.
+//! Model bindings per workspace.
 
 use lume_core::ai::bindings::WorkspaceModelBindings;
 use lume_core::ai::model::ModelReference;

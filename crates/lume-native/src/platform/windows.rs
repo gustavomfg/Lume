@@ -6,7 +6,7 @@
 //! The NT structures are declared here, not taken from `windows-sys`, so the crate needs only the Win32 features: the
 //! `Wdk` feature set would pull in the driver headers for three small, stable layouts.
 //!
-//! Directory flushing is not done, as in the C++ worker. See `docs/rust-native-rollback-backends.md`.
+//! Directory flushing is not done. See `docs/rust-native-rollback-backends.md`.
 
 use std::ffi::c_void;
 use std::mem::{offset_of, size_of};
@@ -56,7 +56,7 @@ const FILE_OPEN: u32 = 1;
 const FILE_CREATE: u32 = 2;
 /// FILE_RENAME_INFORMATION, the class of `NtSetInformationFile` that renames a handle relative to a directory.
 const FILE_RENAME_INFORMATION: u32 = 10;
-/// The permission bits of a regular file that the C++ worker requires of a published file.
+/// The permission bits that a published file must have.
 const PRODUCED_PERMISSIONS: u32 = 0o666;
 
 #[repr(C)]
@@ -160,7 +160,7 @@ fn nt_api() -> Outcome<NtApi> {
     })
 }
 
-/// The refusal of a failed Win32 operation. The C++ worker reports every such failure with this message.
+/// The refusal of a failed Win32 operation. Every such failure has this message.
 pub fn refused() -> Failure {
     Failure::new("CONFLICT", "Windows filesystem operation refused")
 }
@@ -186,8 +186,7 @@ fn utf8(bytes: &[u8]) -> Outcome<&str> {
     std::str::from_utf8(bytes).map_err(|_| Failure::new("CONFLICT", "Invalid UTF8"))
 }
 
-/// A single NTFS name: the rules of `validEntry` in the C++ header. `internal` skips the protected-name check, which only
-/// applies to names that a client may name.
+/// A single NTFS name. `internal` skips the protected-name check, which only applies to names that a client may name.
 fn valid_entry(name: &[u8], internal: bool) -> Outcome<()> {
     let text = utf8(name)?;
     require(
@@ -234,8 +233,8 @@ fn volume_serial(object: &Object) -> Outcome<u32> {
     Ok(by_handle(object)?.dwVolumeSerialNumber)
 }
 
-/// The identity of an entry, in the format the TypeScript client compares: volume serial and the two halves of the
-/// file index, all decimal.
+/// The identity of an entry, in the format a client compares: volume serial and the two halves of the file index, all
+/// decimal.
 pub fn identity(object: &Object) -> Outcome<String> {
     let info = by_handle(object)?;
     Ok(format!(
@@ -244,8 +243,7 @@ pub fn identity(object: &Object) -> Outcome<String> {
     ))
 }
 
-/// The mode of an entry, in the form the C++ worker reports: the regular-file type and the permission bits of its
-/// read-only attribute.
+/// The mode of an entry, in the POSIX form: the regular-file type and the permission bits of its read-only attribute.
 pub fn mode_of(object: &Object) -> Outcome<u32> {
     let readonly = by_handle(object)?.dwFileAttributes & FILE_ATTRIBUTE_READONLY != 0;
     Ok(0o100000 | if readonly { 0o444 } else { 0o666 })
@@ -578,7 +576,7 @@ pub fn rewind_truncate(object: &Object) -> Outcome<()> {
     )
 }
 
-/// `FlushFileBuffers`. An error is `UNKNOWN`, as in the C++ worker.
+/// `FlushFileBuffers`. An error is `UNKNOWN`.
 pub fn flush(object: &Object) -> Outcome<()> {
     // SAFETY: the handle is live.
     if unsafe { FlushFileBuffers(object.0) } == 0 {
@@ -590,8 +588,8 @@ pub fn flush(object: &Object) -> Outcome<()> {
     Ok(())
 }
 
-/// The C++ worker does not flush a directory on Windows, so this does nothing. Whether a directory flush should be added
-/// is an open decision for the owner; see `docs/rust-native-rollback-backends.md`.
+/// A directory is not flushed on Windows, so this does nothing. Whether a directory flush should be added is an open
+/// decision for the owner; see `docs/rust-native-rollback-backends.md`.
 pub fn flush_directory(_directory: &Object) -> Outcome<()> {
     Ok(())
 }
@@ -623,8 +621,8 @@ pub fn validate_retention(name: &[u8]) -> Outcome<()> {
     )
 }
 
-/// Staging requires a writable regular file, and no special bits. The C++ worker answers an unwritable request with
-/// `UNSUPPORTED`, which differs from the other systems.
+/// Staging requires a writable regular file, and no special bits. An unwritable request is `UNSUPPORTED`, which
+/// differs from the other systems.
 pub fn check_stage_mode(mode: u32) -> Outcome<()> {
     if mode & 0o7000 != 0 || mode & 0o222 == 0 {
         return Err(Failure::new(
@@ -636,8 +634,8 @@ pub fn check_stage_mode(mode: u32) -> Outcome<()> {
 }
 
 /// Creates the staged object under a name of this worker's own. Only its handle selects it afterwards: the name is
-/// never reopened or renamed by name, and it stays in the directory, as the C++ worker leaves it. The requested mode
-/// is not applied, as in the C++ worker; the published mode is checked by `produced_mode`.
+/// never reopened or renamed by name, and it stays in the directory. The requested mode is not applied; the published
+/// mode is checked by `produced_mode`.
 pub fn stage(parent: &Object, bytes: &[u8], _mode: u32) -> Outcome<(Object, Vec<u8>)> {
     static SERIAL: AtomicU32 = AtomicU32::new(0);
     let serial = SERIAL.fetch_add(1, Ordering::Relaxed) + 1;
@@ -649,8 +647,8 @@ pub fn stage(parent: &Object, bytes: &[u8], _mode: u32) -> Outcome<(Object, Vec<
     Ok((staged, name.into_bytes()))
 }
 
-/// The permission bits that a published file must have. The C++ worker checks the regular-file mode of `0666`, which
-/// does not depend on the requested mode.
+/// The permission bits that a published file must have. The regular-file mode of `0666` is checked, which does not
+/// depend on the requested mode.
 pub fn produced_mode(_requested: u32) -> u32 {
     PRODUCED_PERMISSIONS
 }

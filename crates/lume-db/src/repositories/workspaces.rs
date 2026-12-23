@@ -1,6 +1,4 @@
-//! Workspace history. Port of `WorkspaceRepository.ts`, except `relocate`: that moves
-//! workspace model bindings and every workspace-scoped table, so it lands together with
-//! the AI configuration repositories.
+//! Workspace history, and the move of a project to another folder.
 
 use lume_core::ai::bindings::WorkspaceModelBindings;
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -21,8 +19,8 @@ pub struct WorkspaceRow {
     pub last_opened_at: String,
 }
 
-/// Tables that carry a workspace path, with the statement that moves their rows. Each
-/// takes the destination as `?1` and the source as `?2`. Order matches the TypeScript.
+/// Tables that carry a workspace path, with the statement that moves their rows. Each takes the destination as `?1`
+/// and the source as `?2`.
 const RELOCATED_TABLES: &[&str] = &[
     "UPDATE conversations SET workspace=?1 WHERE workspace=?2",
     "UPDATE artifacts SET workspace=?1 WHERE workspace=?2",
@@ -61,8 +59,7 @@ impl<'a> Workspaces<'a> {
         Self { conn }
     }
 
-    /// Favorites first, then most recently opened, then path. The path only breaks ties, so the order is total;
-    /// the TypeScript list has no such tie-break, and its order among equal keys is SQLite's.
+    /// Favorites first, then most recently opened, then path. The path only breaks ties, so the order is total.
     pub fn list(&self) -> Result<Vec<WorkspaceRow>> {
         let mut statement = self.conn.prepare(
             "SELECT path, name, favorite, authorized, created_at, last_opened_at
@@ -119,8 +116,8 @@ impl<'a> Workspaces<'a> {
         Ok(())
     }
 
-    /// Moves a saved workspace to another folder. Every workspace-scoped row and its model
-    /// bindings follow it, in one transaction. Port of `WorkspaceRepository.relocate`.
+    /// Moves a saved workspace to another folder. Every workspace-scoped row and its model bindings follow it, in one
+    /// transaction.
     pub fn relocate(&self, source: &str, destination: &str) -> Result<()> {
         if source == destination {
             return self.touch(destination);

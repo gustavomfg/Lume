@@ -1,16 +1,13 @@
-//! JSON values that cross a persistence boundary. Port of `shared/json.ts`.
+//! JSON values that cross a persistence boundary.
 //!
-//! The TypeScript check also rejects values that `JSON.stringify` would silently alter
-//! (functions, symbols, `NaN`, cycles, class instances). A `serde_json::Value` cannot
-//! hold those states, so the checks that remain here are nesting depth and size.
+//! A `serde_json::Value` is always valid JSON, so the checks are nesting depth and size.
 
 use serde_json::Value;
 
-/// Same limit as `JSON_VALUE_LIMITS.maxDepth` in `shared/json.ts`.
+/// The deepest nesting a stored value may have.
 pub const MAX_JSON_DEPTH: usize = 32;
 
-/// The value does not fit the persistence contract. The message is the one the
-/// TypeScript application shows for both causes.
+/// The value does not fit the persistence contract. The message is the same for both causes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("O metadata precisa conter apenas valores JSON válidos dentro do limite permitido.")]
 pub struct JsonLimitError;
