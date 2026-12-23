@@ -153,6 +153,9 @@ fn opening_with_options_refuses_a_newer_schema_and_keeps_the_file() {
     {
         let connection = rusqlite::Connection::open(&path).expect("create the file");
         connection
+            .pragma_update(None, "application_id", lume_db::migrations::APPLICATION_ID)
+            .expect("a Lume database");
+        connection
             .pragma_update(None, "user_version", 33)
             .expect("a newer schema");
     }

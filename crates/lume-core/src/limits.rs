@@ -1,12 +1,10 @@
-//! Canonical limits, ported from `shared/constants.ts`.
+//! Canonical limits of the product.
 //!
-//! Values must stay identical to the TypeScript source while both implementations
-//! coexist. `tests/constants_parity.rs` reads `shared/constants.ts` and fails on any
-//! drift. Character limits and byte limits are separate on purpose: UTF-8 characters
-//! have no fixed width, so the I/O boundary is enforced in bytes first.
+//! Character limits and byte limits are separate on purpose: UTF-8 characters have no fixed width, so the I/O
+//! boundary is enforced in bytes first.
 
-/// Current SQLite schema version. Migrations must keep existing databases readable.
-pub const DATABASE_SCHEMA_VERSION: u64 = 32;
+/// Current SQLite schema version: the number of files in `lume-db/src/migrations`.
+pub const DATABASE_SCHEMA_VERSION: u64 = 1;
 
 pub mod renderer {
     pub const ACTIVITIES: u64 = 300;
