@@ -31,7 +31,7 @@ conversas salvas e se atualizar sozinho.
 
 Os arquivos vêm da [página de releases](https://github.com/gustavomfg/Lume/releases) ou de uma execução do workflow
 `build-installers`. A 0.1.0 publicada tem arquivos e aplicativo com um nome anterior; os nomes abaixo valem a partir da
-próxima versão.
+0.2.0.
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS      # Linux

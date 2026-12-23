@@ -29,7 +29,7 @@ conversations, and updating itself.
 
 The files come from the [releases page](https://github.com/gustavomfg/Lume/releases) or from a run of the
 `build-installers` workflow. The published 0.1.0 has files and an application under an earlier name; the names below apply
-from the next version on.
+from 0.2.0 on.
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS      # Linux

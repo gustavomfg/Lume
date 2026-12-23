@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.2.0 (pre-release)
+
+### Added
+
+- **Agents.** Each mode has an agent with an editable instruction and model, and up to three agents answer one question in
+  parallel.
+- **Context.** Every file that fits the model is sent by default, after the consent of the project; sensitive and ignored
+  files are never sent.
+- **Vault without a system keyring.** On a system without a credential store, the master key can stay in a local file.
+
 ### Changed
 
 - **Name.** The product, its crates, binary, installers, data folder and vault are named Lume. The application identifier is
