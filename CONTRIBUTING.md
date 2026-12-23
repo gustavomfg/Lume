@@ -122,7 +122,7 @@ Recommended environment:
 - Rust 1.97.1, which `rust-toolchain.toml` pins, with the `wasm32-unknown-unknown` target
 - trunk 0.22.1 (`cargo install --locked trunk@0.22.1`)
 - Node.js 24 LTS and npm 11+, for the Playwright checks and the Node tests of the scripts
-- On Linux, the Tauri system packages listed in the README (section 5)
+- On Linux, the Tauri system packages listed in the README
 
 Any editor works: WebStorm (the maintainer's), or any editor with `rust-analyzer`.
 

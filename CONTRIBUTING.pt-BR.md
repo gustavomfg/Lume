@@ -84,7 +84,7 @@ alterações pequenas e revisáveis.
 O ambiente usa Rust 1.97.1 (fixado em `rust-toolchain.toml`, com o alvo
 `wasm32-unknown-unknown`), trunk 0.22.1, Node.js 24 com npm 11 para as checagens do
 Playwright e os testes Node dos scripts, e, no Linux, os pacotes de sistema do Tauri
-listados no README (seção 5). Qualquer editor serve: WebStorm (o do mantenedor) ou qualquer um com `rust-analyzer`.
+listados no README. Qualquer editor serve: WebStorm (o do mantenedor) ou qualquer um com `rust-analyzer`.
 
 # Filosofia do projeto
 

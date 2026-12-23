@@ -24,9 +24,8 @@ implicit step when the existing product flow keeps them separate.
 
 ## Current release line
 
-Current release line: `0.1.0` (the Rust product; the Electron line ended at `1.0.5`). The historical `v1.0.1` tag and release assets
-must not be moved or modified. The previous TypeScript and Electron product is
-kept at the tag `electron-final`; nothing in this branch depends on it.
+Current release line: `0.1.0`. Existing tags and release assets must not be
+moved or modified.
 
 Current priorities:
 
@@ -53,8 +52,8 @@ keep provider credentials in the main process and support local endpoints.
 - Node.js 24 and npm 11 only for the launcher (`scripts/run-rust-shell.mjs`),
   the Node tests of the scripts and the Playwright (Chromium) checks
 
-There is no Electron, React, TypeScript or Vite code in this branch. Do not
-reintroduce them without an explicit architectural decision.
+Do not add a second interface or shell stack (Electron, React, TypeScript, Vite)
+without an explicit architectural decision.
 
 Required development environment:
 
@@ -153,6 +152,7 @@ When changing persistence:
 - reject duplicate or inconsistent identifiers;
 - avoid partial writes; use atomic writes for files in the data folder;
 - preserve restrictive permissions;
+- never edit a released schema file; add a new one (`docs/database.md`);
 - test migration from the previous supported schema;
 - preserve existing user data unless deletion is explicitly required.
 
