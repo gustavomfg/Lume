@@ -2,7 +2,7 @@
 //! this exact shape, on lines of their own,
 //!
 //! `````text
-//! ````noct-change path=src/lib.rs
+//! ````lume-change path=src/lib.rs
 //! the whole new text of the file
 //! ````
 //! `````
@@ -18,7 +18,7 @@ use crate::limits::file_change::MAXIMUM_PROPOSALS;
 use crate::file_change::{check_relative_path, fits_limit};
 
 /// The word after the fence that marks a proposed change.
-pub const BLOCK_WORD: &str = "noct-change";
+pub const BLOCK_WORD: &str = "lume-change";
 
 /// One block that passed the rules.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -131,7 +131,7 @@ mod tests {
 
     #[test]
     fn a_closed_block_is_read_with_its_path_and_whole_text() {
-        let answer = "Veja:\n````noct-change path=src/lib.rs\nfn main() {}\n```rust\ninner fence\n```\n````\nfim\n";
+        let answer = "Veja:\n````lume-change path=src/lib.rs\nfn main() {}\n```rust\ninner fence\n```\n````\nfim\n";
         let blocks = read_blocks(answer);
         assert_eq!(
             blocks.accepted,
@@ -150,13 +150,13 @@ mod tests {
     #[test]
     fn a_path_that_leaves_the_project_or_names_a_secret_is_refused() {
         let answer = [
-            "````noct-change path=../etc/passwd\nx\n````\n",
-            "````noct-change path=/etc/passwd\nx\n````\n",
-            "````noct-change path=.env\nKEY=1\n````\n",
-            "````noct-change path=.git/config\nx\n````\n",
-            "````noct-change path=keys/server.pem\nx\n````\n",
-            "````noct-change path=C:/x.txt\nx\n````\n",
-            "````noct-change path=a\\b.txt\nx\n````\n",
+            "````lume-change path=../etc/passwd\nx\n````\n",
+            "````lume-change path=/etc/passwd\nx\n````\n",
+            "````lume-change path=.env\nKEY=1\n````\n",
+            "````lume-change path=.git/config\nx\n````\n",
+            "````lume-change path=keys/server.pem\nx\n````\n",
+            "````lume-change path=C:/x.txt\nx\n````\n",
+            "````lume-change path=a\\b.txt\nx\n````\n",
         ]
         .concat();
         let blocks = read_blocks(&answer);
@@ -167,12 +167,12 @@ mod tests {
     #[test]
     fn a_text_over_the_limit_a_repeated_path_and_extra_blocks_are_refused() {
         let big = "x".repeat(crate::limits::file_change::MAXIMUM_FILE_BYTES as usize + 1);
-        let mut answer = format!("````noct-change path=big.txt\n{big}\n````\n");
+        let mut answer = format!("````lume-change path=big.txt\n{big}\n````\n");
         answer.push_str(
-            "````noct-change path=a.txt\none\n````\n````noct-change path=a.txt\ntwo\n````\n",
+            "````lume-change path=a.txt\none\n````\n````lume-change path=a.txt\ntwo\n````\n",
         );
         for index in 0..MAXIMUM_PROPOSALS {
-            answer.push_str(&format!("````noct-change path=f{index}.txt\nx\n````\n"));
+            answer.push_str(&format!("````lume-change path=f{index}.txt\nx\n````\n"));
         }
         let blocks = read_blocks(&answer);
         assert_eq!(blocks.accepted.len(), MAXIMUM_PROPOSALS);
@@ -185,7 +185,7 @@ mod tests {
 
     #[test]
     fn a_block_that_is_not_closed_or_not_in_the_exact_shape_proposes_nothing() {
-        let cut = "````noct-change path=a.txt\nmetade do arquivo";
+        let cut = "````lume-change path=a.txt\nmetade do arquivo";
         let read = read_blocks(cut);
         assert!(read.accepted.is_empty() && read.refused == 0);
         assert!(
@@ -194,12 +194,12 @@ mod tests {
         );
         assert_eq!(shown_answer(cut), cut, "an open block is shown as it is");
         for answer in [
-            "```noct-change path=a.txt\nx\n```\n",
-            "````noct-change\nx\n````\n",
-            "````noct-changepath=a.txt\nx\n````\n",
-            "````noct-change path=a b.txt\nx\n````\n",
-            "texto ````noct-change path=a.txt\nx\n````\n",
-            "````noct-change path=a.txt\nx\n`````\n",
+            "```lume-change path=a.txt\nx\n```\n",
+            "````lume-change\nx\n````\n",
+            "````lume-changepath=a.txt\nx\n````\n",
+            "````lume-change path=a b.txt\nx\n````\n",
+            "texto ````lume-change path=a.txt\nx\n````\n",
+            "````lume-change path=a.txt\nx\n`````\n",
         ] {
             assert!(read_blocks(answer).accepted.is_empty(), "{answer:?}");
         }
@@ -207,7 +207,7 @@ mod tests {
 
     #[test]
     fn windows_line_ends_are_read_and_the_text_is_kept_with_unix_ends() {
-        let blocks = read_blocks("````noct-change path=a.txt\r\nlinha 1\r\nlinha 2\r\n````\r\n");
+        let blocks = read_blocks("````lume-change path=a.txt\r\nlinha 1\r\nlinha 2\r\n````\r\n");
         assert_eq!(blocks.accepted[0].content, "linha 1\nlinha 2\n");
     }
 }

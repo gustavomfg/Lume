@@ -45,11 +45,11 @@ fn the_key_folder_of_a_data_directory_stays_inside_it() {
     );
     assert_eq!(
         credentials::user_key_directory(Some("/dados".into()), Some("/home/ana".into())),
-        Some("/dados/noct-vault".into())
+        Some("/dados/lume-vault".into())
     );
     assert_eq!(
         credentials::user_key_directory(Some("relativo".into()), Some("/home/ana".into())),
-        Some("/home/ana/.local/share/noct-vault".into())
+        Some("/home/ana/.local/share/lume-vault".into())
     );
     assert_eq!(credentials::user_key_directory(None, None), None);
 }

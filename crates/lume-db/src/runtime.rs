@@ -23,11 +23,11 @@ use crate::observer::{Measurement, OperationObserver};
 use crate::statistics::{self, StatisticsOutcome};
 use crate::{Error, Result, migrations, schema};
 
-pub const DATABASE_FILE_NAME: &str = "nocturne.db";
-pub(crate) const MIGRATION_BACKUP_PREFIX: &str = "nocturne.db.backup-";
+pub const DATABASE_FILE_NAME: &str = "lume.db";
+pub(crate) const MIGRATION_BACKUP_PREFIX: &str = "lume.db.backup-";
 const MIGRATION_BACKUP_RETENTION: usize = 3;
 pub(crate) const RECOVERY_DIRECTORY: &str = "backups";
-pub(crate) const RECOVERY_PREFIX: &str = "nocturne-before-restore-";
+pub(crate) const RECOVERY_PREFIX: &str = "lume-before-restore-";
 /// Retention used by the recovery point taken before a restore.
 pub const RECOVERY_RETENTION: usize = 5;
 const QUICK_CHECK_KEY: &str = "maintenance.lastQuickCheck";
@@ -82,7 +82,7 @@ pub struct Database {
 }
 
 impl Database {
-    /// Runtime-level open: migrates `nocturne.db` inside `data_directory` to the supported
+    /// Runtime-level open: migrates `lume.db` inside `data_directory` to the supported
     /// schema and runs the startup maintenance. It does **not** reconcile interrupted
     /// operations; application code opens the database through [`Store::open_with`], which does.
     /// Fails without modifying the schema when the file was written by a newer version.
@@ -100,7 +100,7 @@ impl Database {
         let schema_version = schema::user_version(&connection)?;
         if schema_version > SUPPORTED_SCHEMA {
             return Err(Error::Message(format!(
-                "Este banco usa o schema {schema_version}, mas esta versão do Nocturne suporta até o schema {SUPPORTED_SCHEMA}. Atualize o aplicativo antes de abrir estes dados."
+                "Este banco usa o schema {schema_version}, mas esta versão do Lume suporta até o schema {SUPPORTED_SCHEMA}. Atualize o aplicativo antes de abrir estes dados."
             )));
         }
 
@@ -195,7 +195,7 @@ impl Database {
         &mut self.connection
     }
 
-    /// Copies the live database to `backups/nocturne-before-restore-<timestamp>.db` and
+    /// Copies the live database to `backups/lume-before-restore-<timestamp>.db` and
     /// keeps the newest `retain` (at least one) recovery points.
     ///
     /// Blocking: callers on an interactive path must run this off the UI thread.

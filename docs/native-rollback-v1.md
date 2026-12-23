@@ -105,7 +105,7 @@ fail before displacement. File flush acknowledgment is not namespace/power-loss
 certification.
 
 Displaced entries stay in their acquired parent as
-`.nocturne-rollback-<operation>-<file>.after`. This avoids cross-volume copy/delete
+`.lume-rollback-<operation>-<file>.after`. This avoids cross-volume copy/delete
 and preserves external hardlink aliases. They are excluded from indexing,
 checkpoint capture and watcher notifications. They are not automatically deleted
 on success or failure. No automatic retention/GC policy is introduced here.
@@ -156,6 +156,6 @@ collisions, revocation, hardlink preservation and uncertain interruption on each
 backend. A passing unsupported-backend test is not working rollback certification.
 Real-platform source tests and packaged-worker launch checks remain separate;
 unsupported operations must never silently fall back.
-For targeted local filesystem verification, set `NOCTURNE_NATIVE_TEST_ROOT` to an
+For targeted local filesystem verification, set `LUME_NATIVE_TEST_ROOT` to an
 explicitly created disposable directory and run the native/snapshot tests. Fixtures
 are created beneath it; no existing files are used as rollback targets.

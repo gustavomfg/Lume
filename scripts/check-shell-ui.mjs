@@ -131,9 +131,9 @@ const MARKDOWN_TAIL = [
   '| valor um bem comprido | valor dois | 3 | quatro | cinco cinco cinco cinco cinco cinco |',
   '| só uma célula |',
   '',
-  '<script>window.__noctInjected = true</script>',
+  '<script>window.__lumeInjected = true</script>',
   '',
-  'Texto <img src="https://evil.invalid/x.png" onerror="window.__noctInjected = true"> e <a href="javascript:alert(1)">clique</a>.',
+  'Texto <img src="https://evil.invalid/x.png" onerror="window.__lumeInjected = true"> e <a href="javascript:alert(1)">clique</a>.',
   '',
   'Veja [o site](javascript:alert(1)) e ![logo](https://evil.invalid/logo.png).',
 ].join('\n')
@@ -224,7 +224,7 @@ const SCENARIOS = [
       kind: 'proposes',
       sequence: [
         [0, { kind: 'agent', name: 'Construção', model: 'openai/gpt-4o' }],
-        [1, delta('Sugiro:\n````noct-change path=src/x.rs\nfn x() {}\n````\n')],
+        [1, delta('Sugiro:\n````lume-change path=src/x.rs\nfn x() {}\n````\n')],
         [2, { kind: 'proposed', changes: [{ id: 'c9', path: 'src/x.rs' }], refused: 1 }],
         [3, DONE],
       ],
@@ -403,9 +403,9 @@ function serve() {
 // Runs before the page's own scripts. The mock answers each read command the way its scenario says, and records
 // each call so the check can tell which commands the interface asked for, and with which payload.
 function installMock(config) {
-  window.__noctCalls = []
-  window.__noctAttempts = {}
-  window.__noctReleases = {}
+  window.__lumeCalls = []
+  window.__lumeAttempts = {}
+  window.__lumeReleases = {}
   if (config.scenario.mode === 'no-runtime') return
 
   const modeOf = (command) => (command === 'workspaces_list' ? config.scenario.projects : config.scenario.mode)
@@ -431,7 +431,7 @@ function installMock(config) {
   }
   // The vault: where its master key lives, and whether the scenario lost it. It never holds a key.
   const vaultState = { method: config.scenario.vaultMethod ?? 'keyring', unrecoverable: config.scenario.vaultLost === true }
-  window.__noctVault = vaultState
+  window.__lumeVault = vaultState
   // The journal of changes: the scenario's own, and the change an answer proposed.
   const journal = config.scenario.changes
     ? config.changes.map((change) => ({ ...change }))
@@ -574,7 +574,7 @@ function installMock(config) {
     return new Promise((resolve) => setTimeout(() => { resolve(null); emitUntilHold() }, 0))
   }
   // Lets a held answer go on, as the next pieces of a stream that was only slow.
-  window.__noctChatResume = () => {
+  window.__lumeChatResume = () => {
     if (chatRun.pending[0] === 'hold') chatRun.pending.shift()
     emitUntilHold()
   }
@@ -595,14 +595,14 @@ function installMock(config) {
       callbacks[id]?.(data)
     },
     invoke(command, payload) {
-      window.__noctCalls.push({ command, payload })
-      const attempt = (window.__noctAttempts[command] = (window.__noctAttempts[command] ?? 0) + 1)
+      window.__lumeCalls.push({ command, payload })
+      const attempt = (window.__lumeAttempts[command] = (window.__lumeAttempts[command] ?? 0) + 1)
       const mode = modeOf(command)
       // A save the scenario refuses gets the shell's own error, as a refused read does.
       if (command === 'settings_set' && config.scenario.saveFails) return Promise.reject(config.shellError)
       if (command === 'provider_key_save' && config.scenario.keyFails) return Promise.reject(config.scenario.keyFails)
       // A vault whose key is lost cannot say whether a key is saved, as the shell does.
-      if (command === 'provider_key_status' && window.__noctVault.unrecoverable) return Promise.reject(config.vaultLost)
+      if (command === 'provider_key_status' && window.__lumeVault.unrecoverable) return Promise.reject(config.vaultLost)
       if (command === 'models_list' && config.scenario.modelsFail) return Promise.reject(config.modelsFailure)
       // The first approval of the Construir scenario meets a file that changed since the proposal.
       if (command === 'file_change_approve' && config.scenario.changes && attempt === 1) return Promise.reject(config.conflict)
@@ -633,7 +633,7 @@ function installMock(config) {
               resolve(invalidOf(command))
               break
             case 'slow':
-              window.__noctReleases[command] = () => resolve(replyOf(command, payload))
+              window.__lumeReleases[command] = () => resolve(replyOf(command, payload))
               break
           }
         }
@@ -647,7 +647,7 @@ function installMock(config) {
 // The agents of the modes in Ajustes. The three are listed; a save names its agent and sends the text as typed, and a
 // restore names its agent and puts the default back. The other agents are not touched.
 async function agentsFlow(page, check) {
-  const calls = () => page.evaluate(() => window.__noctCalls ?? [])
+  const calls = () => page.evaluate(() => window.__lumeCalls ?? [])
   const agents = page.getByTestId('agents')
   const review = agents.getByTestId('agent-review')
   await review.waitFor({ timeout: 8000 })
@@ -684,7 +684,7 @@ async function agentsFlow(page, check) {
 // A vault whose master key was lost, on a system without a keyring: the card says so, the reset asks first and clears it, and
 // the key field then warns that the key goes to a local file.
 async function vaultFlow(page, check) {
-  const calls = () => page.evaluate(() => window.__noctCalls ?? [])
+  const calls = () => page.evaluate(() => window.__lumeCalls ?? [])
   const resets = async () => (await calls()).filter((call) => call.command === 'vault_reset').length
   await page.getByTestId('provider').waitFor({ timeout: 8000 })
   const card = page.getByTestId('vault-unrecoverable')
@@ -718,7 +718,7 @@ async function vaultFlow(page, check) {
 }
 
 async function providerFlow(page, scenario, check) {
-  const calls = () => page.evaluate(() => window.__noctCalls ?? [])
+  const calls = () => page.evaluate(() => window.__lumeCalls ?? [])
   await page.getByTestId('provider').waitFor({ timeout: 8000 })
   const keyState = page.getByTestId('key-state')
 
@@ -753,7 +753,7 @@ async function providerFlow(page, scenario, check) {
     return
   }
 
-  await page.waitForFunction(() => (window.__noctCalls ?? []).some((call) => call.command === 'provider_key_save'))
+  await page.waitForFunction(() => (window.__lumeCalls ?? []).some((call) => call.command === 'provider_key_save'))
   await page.waitForFunction(() => !document.querySelector('[data-testid="key-save-error"]'))
   // The field closes when the reply of the save is in; the badge may say so already, when a key was configured before.
   await page.getByLabel('Nova chave do OpenRouter', { exact: true }).waitFor({ state: 'detached', timeout: 8000 })
@@ -864,7 +864,7 @@ async function chatFlow(page, scenario, check) {
   const asksInBuild = scenario.chat?.kind === 'proposes'
   await page.getByRole('button', { name: asksInBuild ? 'Construir' : 'Revisar', exact: true }).click()
   if (asksInBuild) await page.getByTestId('open-conversation').click()
-  const calls = () => page.evaluate(() => window.__noctCalls ?? [])
+  const calls = () => page.evaluate(() => window.__lumeCalls ?? [])
   const question = page.locator('#chat-question')
   await question.waitFor({ timeout: 8000 })
   const need = page.getByTestId('chat-need')
@@ -1005,7 +1005,7 @@ async function chatFlow(page, scenario, check) {
   check(await send.isEnabled(), 'after the permission, the question can be sent')
   check((await needText()) === '', 'nothing is missing once the project is allowed')
   await send.click()
-  await page.waitForFunction(() => (window.__noctCalls ?? []).some((call) => call.command === 'provider_chat_send'))
+  await page.waitForFunction(() => (window.__lumeCalls ?? []).some((call) => call.command === 'provider_chat_send'))
   const sent = (await calls()).find((call) => call.command === 'provider_chat_send')
   check(
     sent?.payload.input.workspace === CHAT_PROJECT && sent.payload.input.question === CHAT_QUESTION,
@@ -1100,7 +1100,7 @@ async function chatFlow(page, scenario, check) {
       return area.scrollTop > 0 && area.scrollTop + area.clientHeight >= area.scrollHeight - 2
     })
     await main.evaluate((element) => { element.scrollTop = 0 })
-    await page.evaluate(() => window.__noctChatResume())
+    await page.evaluate(() => window.__lumeChatResume())
     await page.getByTestId('chat-status').getByText(COMPLETE, { exact: true }).waitFor({ timeout: 8000 })
     await page.waitForTimeout(150)
     const top = await main.evaluate((element) => element.scrollTop)
@@ -1115,11 +1115,11 @@ async function chatFlow(page, scenario, check) {
     check(await answer.evaluate((element) => element.scrollWidth <= element.clientWidth + 1), 'the answer itself does not get wider than the conversation')
     check((await answer.locator('script, img, a, iframe, [onerror], [href], [src], [style]').count()) === 0, 'no markup of the answer becomes an element: no script, image, link or inline style')
     const text = (await answer.textContent()) ?? ''
-    check(text.includes('<script>window.__noctInjected = true</script>'), 'raw HTML is shown as text')
+    check(text.includes('<script>window.__lumeInjected = true</script>'), 'raw HTML is shown as text')
     check(text.includes('<img src="https://evil.invalid/x.png"') && text.includes('<a href="javascript:alert(1)">'), 'inline HTML is shown as text')
     check(text.includes('o site (javascript:alert(1))'), 'a link is its text and its address, written out')
     check(text.includes('[imagem: logo]') && !text.includes('logo.png'), 'an image is its description, and its address is not used')
-    check((await page.evaluate(() => window.__noctInjected)) === undefined, 'nothing in the answer ran')
+    check((await page.evaluate(() => window.__lumeInjected)) === undefined, 'nothing in the answer ran')
     check(!requests.some((url) => url.includes('evil.invalid')), 'the answer makes no request')
     check((await answer.locator('.md-code, .md-table, .md-list, .md-quote').count()) === 4, 'lists, quotes, code and tables are drawn with their classes')
     // The room under the last line does not depend on the fade: it is padding of the conversation itself.
@@ -1160,7 +1160,7 @@ async function chatFlow(page, scenario, check) {
     const retry = page.getByTestId('agent-retry')
     check((await retry.count()) === 1 && (await retry.isEnabled()), 'an incomplete answer offers to ask its agent again')
     await retry.click()
-    await page.waitForFunction(() => (window.__noctCalls ?? []).filter((call) => call.command === 'provider_chat_send').length === 2)
+    await page.waitForFunction(() => (window.__lumeCalls ?? []).filter((call) => call.command === 'provider_chat_send').length === 2)
     const again = (await calls()).filter((call) => call.command === 'provider_chat_send')[1]
     check(JSON.stringify(again?.payload.input.agents) === '["review"]' && again.payload.input.question === CHAT_QUESTION, 'the retry asks the same question of that agent only')
     await alert.waitFor({ timeout: 8000 })
@@ -1240,7 +1240,7 @@ async function selectChecks(page, check, theme) {
   await page.getByTestId('select-backdrop').click({ position: { x: 5, y: 5 } })
   await list.waitFor({ state: 'detached', timeout: 8000 })
   check((await button.getAttribute('aria-expanded')) === 'false', 'a click outside closes the list')
-  const calls = () => page.evaluate(() => window.__noctCalls.filter((call) => call.command === 'settings_set').length)
+  const calls = () => page.evaluate(() => window.__lumeCalls.filter((call) => call.command === 'settings_set').length)
   const saves = await calls()
   check(saves === (await calls()), 'closing chooses nothing')
   // The keyboard: the arrow opens on the saved option, Home and End move, Esc closes and keeps the focus.
@@ -1411,7 +1411,7 @@ try {
         const loading = page.getByTestId('settings-loading')
         await loading.waitFor({ timeout: 8000 })
         check((await loading.textContent())?.includes('Carregando configurações'), 'the loading state is shown')
-        await page.evaluate(() => window.__noctReleases.settings_get())
+        await page.evaluate(() => window.__lumeReleases.settings_get())
         await values.waitFor({ timeout: 8000 })
       }
 
@@ -1456,7 +1456,7 @@ try {
           const loading = page.getByTestId('projects-loading')
           await loading.waitFor({ timeout: 8000 })
           check((await loading.textContent())?.includes('Carregando projetos'), 'the sidebar shows its loading state')
-          await page.evaluate(() => window.__noctReleases.workspaces_list())
+          await page.evaluate(() => window.__lumeReleases.workspaces_list())
         }
         if (projects === 'error-then-retry') {
           const alert = page.getByTestId('projects-error')
@@ -1519,7 +1519,7 @@ try {
       await glassSwitch.click()
       check((await html.getAttribute('data-glass')) === 'off', 'the glass switch turns the layer off')
       check((await glassSwitch.getAttribute('aria-checked')) === 'false', 'the glass switch reports off')
-      check((await page.evaluate(() => window.localStorage.getItem('noct.glass'))) === 'off', 'the glass choice is kept for this viewer')
+      check((await page.evaluate(() => window.localStorage.getItem('lume.glass'))) === 'off', 'the glass choice is kept for this viewer')
       await glassSwitch.click()
       check((await html.getAttribute('data-glass')) === 'on', 'the glass switch turns the layer back on')
 
@@ -1558,7 +1558,7 @@ try {
         await page.getByTestId('changes-closed').waitFor({ timeout: 8000 })
         await page.waitForFunction(() => document.querySelectorAll('[data-testid="changes-closed"] .item').length === 2)
         check((await cards.count()) === 0, 'nothing waits once both are decided')
-        const decisions = (await page.evaluate(() => window.__noctCalls ?? []))
+        const decisions = (await page.evaluate(() => window.__lumeCalls ?? []))
           .filter((call) => call.command.startsWith('file_change_'))
           .map((call) => `${call.command}:${call.payload.input}`)
         check(
@@ -1651,11 +1651,11 @@ try {
           ['Segurança do agente', 'on-request', '{"input":{"approvalPolicy":"on-request"}}'],
           ['Diagnóstico', 'off', '{"input":{"diagnosticMode":false}}'],
         ]) {
-          const before = await page.evaluate(() => window.__noctCalls.length)
+          const before = await page.evaluate(() => window.__lumeCalls.length)
           await chooseOption(page, label, value)
-          await page.waitForFunction((count) => window.__noctCalls.length > count, before)
+          await page.waitForFunction((count) => window.__lumeCalls.length > count, before)
           await page.waitForFunction(() => !document.querySelector('[data-testid="settings-saving"]'))
-          const last = await page.evaluate(() => window.__noctCalls.filter((call) => call.command === 'settings_set').at(-1))
+          const last = await page.evaluate(() => window.__lumeCalls.filter((call) => call.command === 'settings_set').at(-1))
           check(JSON.stringify(last?.payload) === expected, `${label} is saved alone`)
           check((await page.getByLabel(label).getAttribute('data-value')) === value, `${label} shows the value the shell replied with`)
         }
@@ -1681,7 +1681,7 @@ try {
         check((await card.evaluate((element) => getComputedStyle(element).transform)) === 'none', 'a hovered card has no transform')
 
         // Keyboard: the first Tab from the top of a fresh page reaches the theme button, with a visible outline.
-        savesBeforeReload = await page.evaluate(() => (window.__noctCalls ?? []).filter((call) => call.command === 'settings_set'))
+        savesBeforeReload = await page.evaluate(() => (window.__lumeCalls ?? []).filter((call) => call.command === 'settings_set'))
         await page.reload()
         await page.getByRole('button', { name: 'Ajustes', exact: true }).waitFor({ timeout: 8000 })
         await page.keyboard.press('Tab')
@@ -1743,7 +1743,7 @@ try {
         }
       }
 
-      const calls = await page.evaluate(() => window.__noctCalls ?? [])
+      const calls = await page.evaluate(() => window.__lumeCalls ?? [])
       if (scenario.mode !== 'no-runtime') {
         const count = (command) => calls.filter((call) => call.command === command).length
         check(calls.length >= 2, 'the interface calls the shell for settings and projects')

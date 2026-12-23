@@ -35,7 +35,7 @@ fn project(scratch: &Scratch, persistence: &Persistence, name: &str) -> String {
 fn answer(blocks: &[(&str, &str)]) -> String {
     blocks
         .iter()
-        .map(|(path, content)| format!("````noct-change path={path}\n{content}\n````\n"))
+        .map(|(path, content)| format!("````lume-change path={path}\n{content}\n````\n"))
         .collect()
 }
 
@@ -206,7 +206,7 @@ fn an_answer_cut_inside_a_block_records_none_of_its_blocks() {
     let workspace = project(&scratch, &persistence, "app");
     // One whole block, then a block that the stream cut before its fence closed.
     let text = format!(
-        "{}````noct-change path=notas.md\ncomeço do texto\n",
+        "{}````lume-change path=notas.md\ncomeço do texto\n",
         answer(&[("README.md", "novo\n")])
     );
 

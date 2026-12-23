@@ -23,7 +23,7 @@ pub(crate) const KEY_BYTES: usize = 32;
 const VERSION: u8 = 1;
 const NONCE_BYTES: usize = 24;
 const TAG_BYTES: usize = 16;
-const PURPOSE: &[u8] = b"noct/provider-credentials";
+const PURPOSE: &[u8] = b"lume/provider-credentials";
 /// Bytes that a sealed document adds to its plaintext.
 pub(crate) const OVERHEAD_BYTES: usize = 1 + NONCE_BYTES + TAG_BYTES;
 

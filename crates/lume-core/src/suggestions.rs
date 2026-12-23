@@ -313,11 +313,11 @@ pub struct SuggestionExtraction {
     pub snapshot: SuggestionSnapshot,
 }
 
-/// The snapshot block a review writes: a `nocturne-suggestions` fence, read with `\b` after the marker.
+/// The snapshot block a review writes: a `lume-suggestions` fence, read with `\b` after the marker.
 static SUGGESTION_MARKER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!(
         "{}(?-u:\\b)",
-        ascii_insensitive("```nocturne-suggestions")
+        ascii_insensitive("```lume-suggestions")
     ))
     .expect("the suggestion marker pattern is valid")
 });
@@ -326,7 +326,7 @@ static SUGGESTION_BLOCK: LazyLock<Regex> = LazyLock::new(|| {
     let space = JS_WHITESPACE_CLASS;
     Regex::new(&format!(
         "{}[{space}]*\\n([\\s\\S]*?)```",
-        ascii_insensitive("```nocturne-suggestions")
+        ascii_insensitive("```lume-suggestions")
     ))
     .expect("the suggestion block pattern is valid")
 });

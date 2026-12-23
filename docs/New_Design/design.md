@@ -1,4 +1,4 @@
-# Design do NOCT
+# Design do Lume
 
 Referência visual: `docs/New_Design/mockup.html` (abre com duplo clique). O mockup NÃO é código de produção.
 
@@ -60,7 +60,7 @@ Os valores exatos estão no `mockup.html`, que é a fonte da verdade.
 
 ## Estrutura da janela
 
-1. Barra lateral: marca NOCT + botão de tema; lista de projetos (item atual com `aria-current`);
+1. Barra lateral: marca Lume + botão de tema; lista de projetos (item atual com `aria-current`);
    no rodapé, cartão com o modelo ativo e o estado do cofre de chaves, e o botão Ajustes.
 2. Topo do conteúdo: controle segmentado centralizado com os três modos.
 3. Área principal: título e uma linha de explicação, depois cartões.

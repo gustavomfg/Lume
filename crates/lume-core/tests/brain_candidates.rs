@@ -11,7 +11,7 @@ use serde_json::json;
 const CONVERSATION: &str = "3f0c7a52-8d1e-4b6a-9c2f-5e7d8a9b0c1d";
 
 fn block(body: &str) -> String {
-    format!("```nocturne-memories\n{body}\n```")
+    format!("```lume-memories\n{body}\n```")
 }
 
 #[test]
@@ -106,7 +106,7 @@ fn at_most_five_candidates_are_kept_and_every_block_is_removed() {
 
 #[test]
 fn the_marker_folds_ascii_letters_only() {
-    let upper = "```NOCTURNE-MEMORIES\n[{\"kind\":\"fact\",\"scope\":\"workspace\",\"content\":\"Upper case marker\"}]\n```";
+    let upper = "```LUME-MEMORIES\n[{\"kind\":\"fact\",\"scope\":\"workspace\",\"content\":\"Upper case marker\"}]\n```";
     assert_eq!(
         extract_candidates(upper).candidates.len(),
         1,
@@ -114,7 +114,7 @@ fn the_marker_folds_ascii_letters_only() {
     );
 
     // The long s folds to S in Unicode, but JavaScript's /i without u does not match it to the ASCII s.
-    let long_s = "```nocturne-memorieſ\n[{\"kind\":\"fact\",\"scope\":\"workspace\",\"content\":\"No match\"}]\n```";
+    let long_s = "```lume-memorieſ\n[{\"kind\":\"fact\",\"scope\":\"workspace\",\"content\":\"No match\"}]\n```";
     let extracted = extract_candidates(long_s);
     assert!(
         extracted.candidates.is_empty(),

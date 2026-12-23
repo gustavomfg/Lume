@@ -1,7 +1,7 @@
 //! The application log file. Port of the file half of `electron/logging/Logger.ts`: one JSON object per
 //! line with the fields `timestamp`, `sessionId`, `level`, `category`, `message` and `data`, written to
-//! `nocturne.log` in the data directory. The file is created with mode 0600 on Unix. When it reaches
-//! [`ROTATE_BYTES`] it moves to `nocturne.log.1`, and the next rotation replaces that backup.
+//! `lume.log` in the data directory. The file is created with mode 0600 on Unix. When it reaches
+//! [`ROTATE_BYTES`] it moves to `lume.log.1`, and the next rotation replaces that backup.
 //!
 //! Recording never waits for the disk. A record is redacted, then queued for a background writer. A
 //! record that finds the queue full, or a writer that is gone, is dropped and counted. Dropping the
@@ -24,8 +24,8 @@ use uuid::Uuid;
 
 use crate::diagnostics::{Diagnostic, DiagnosticSink, Level};
 
-/// The file the records go to, in the data directory next to `nocturne.db`.
-pub const LOG_FILE_NAME: &str = "nocturne.log";
+/// The file the records go to, in the data directory next to `lume.db`.
+pub const LOG_FILE_NAME: &str = "lume.log";
 /// The size at which the file moves to its backup. The TypeScript logger uses the same limit.
 pub const ROTATE_BYTES: u64 = 2_000_000;
 /// The records waiting for the writer. A record beyond this is dropped, never waited for.
@@ -83,7 +83,7 @@ impl FileLogSink {
         let failures = Arc::new(AtomicU64::new(0));
         let worker_failures = Arc::clone(&failures);
         let handle = thread::Builder::new()
-            .name("noct-log-writer".to_string())
+            .name("lume-log-writer".to_string())
             .spawn(move || writer.run(receiver, worker_failures))?;
         Ok(Self {
             session_id: Uuid::new_v4().to_string(),
@@ -248,7 +248,7 @@ mod tests {
                 .expect("write");
         }
 
-        let backup = fs::read_to_string(dir.join("nocturne.log.1")).expect("backup");
+        let backup = fs::read_to_string(dir.join("lume.log.1")).expect("backup");
         let current = fs::read_to_string(&path).expect("current file");
         assert!(
             backup.starts_with("03") && backup.contains("\n04"),
@@ -257,7 +257,7 @@ mod tests {
         assert!(current.starts_with("05"), "{current:?}");
         assert_eq!(backup.len(), 60);
         assert_eq!(current.len(), 30);
-        assert!(!dir.join("nocturne.log.2").exists());
+        assert!(!dir.join("lume.log.2").exists());
     }
 
     /// A queue of one record, with no writer draining it: the second record is dropped and counted.

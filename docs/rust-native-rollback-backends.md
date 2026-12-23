@@ -42,7 +42,7 @@ Port of the Apple branch, for local APFS volumes (`f_fstypename == "apfs"` and `
 | --- | --- | --- |
 | Lookup | `openat` per component with `O_NOFOLLOW`, from retained descriptors; a crossing into another device is refused | Same |
 | Protected names | Compared without ASCII case, on Apple only | Same (lines 132–136) |
-| Staging | Named file `.nocturne-rollback-stage-<pid>-<serial>`, `O_EXCL`, `O_NOFOLLOW`; only its descriptor selects it afterwards | Same |
+| Staging | Named file `.lume-rollback-stage-<pid>-<serial>`, `O_EXCL`, `O_NOFOLLOW`; only its descriptor selects it afterwards | Same |
 | Displacement | `renameatx_np` with `RENAME_EXCL` | Same |
 | Publication | `fclonefileat` with `CLONE_NOOWNERCOPY`; the clone is checked by its bytes and mode, not by inode | Same |
 | Durability | `fcntl(F_FULLFSYNC)` | `fsync` |

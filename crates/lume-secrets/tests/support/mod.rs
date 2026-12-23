@@ -62,7 +62,7 @@ impl MemoryStore {
 
 impl CredentialStoreApi for MemoryStore {
     fn vendor(&self) -> String {
-        "noct-tests-memory".to_string()
+        "lume-tests-memory".to_string()
     }
 
     fn id(&self) -> String {

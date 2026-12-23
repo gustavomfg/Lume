@@ -8,7 +8,7 @@
 //      `build.devUrl`. The Trunk server stops when the shell exits.
 // release: `trunk build --release` writes the interface, and a release build compiled with the
 //      `custom-protocol` feature embeds it and loads it. No dev server is needed.
-// --data-dir sets NOCT_DATA_DIR for the shell. Without it the shell uses its default data folder.
+// --data-dir sets LUME_DATA_DIR for the shell. Without it the shell uses its default data folder.
 // --check prints the plan, verifies the tools and the dev port configuration, and starts nothing.
 import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -187,7 +187,7 @@ async function main(argv) {
   }
 
   const env = { ...process.env }
-  if (dataDirectory) env.NOCT_DATA_DIR = dataDirectory
+  if (dataDirectory) env.LUME_DATA_DIR = dataDirectory
   const code = mode === 'dev' ? await runDev(env) : await runRelease(env)
   process.exitCode = code
 }

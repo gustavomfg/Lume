@@ -1,8 +1,8 @@
-# NOCT 0.1.0: release notes
+# Lume 0.1.0: release notes
 
 [Português do Brasil](#português-do-brasil)
 
-The first release of NOCT rewritten in Rust (Tauri 2 shell, Leptos interface, SQLite). It is a beta for developers who
+The first release of Lume rewritten in Rust (Tauri 2 shell, Leptos interface, SQLite). It is a beta for developers who
 want to try it on their own projects. The installers are **not signed by the operating system**; README.md, "Install",
 says how to check their SHA256 and how to get past the SmartScreen and Gatekeeper warnings.
 
@@ -49,7 +49,7 @@ says how to check their SHA256 and how to get past the SmartScreen and Gatekeepe
 
 ## Português do Brasil
 
-A primeira versão do NOCT reescrito em Rust (shell Tauri 2, interface Leptos, SQLite). É uma beta para desenvolvedores que
+A primeira versão do Lume reescrito em Rust (shell Tauri 2, interface Leptos, SQLite). É uma beta para desenvolvedores que
 querem experimentar nos próprios projetos. Os instaladores **não são assinados pelo sistema operacional**; o README.pt-BR.md,
 "Instalar", explica como conferir o SHA256 e como passar pelos avisos do SmartScreen e do Gatekeeper.
 

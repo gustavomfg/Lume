@@ -288,8 +288,8 @@ pub fn split_relative(relative: &[u8]) -> Outcome<(Vec<u8>, Vec<u8>)> {
             || folded == b"."
             || folded == b".."
             || folded == b".git"
-            || folded == b".nocturne"
-            || folded.starts_with(b".nocturne-rollback-");
+            || folded == b".lume"
+            || folded.starts_with(b".lume-rollback-");
         require(!protected, "Protected path")?;
     }
     Ok(match relative.iter().rposition(|&byte| byte == b'/') {
@@ -301,7 +301,7 @@ pub fn split_relative(relative: &[u8]) -> Outcome<(Vec<u8>, Vec<u8>)> {
 /// The name that a displaced entry is kept under: a retention entry of this worker, in the same directory.
 pub fn validate_retention(name: &[u8]) -> Outcome<()> {
     require(
-        name.starts_with(b".nocturne-rollback-") && !name.contains(&b'/') && !name.contains(&0),
+        name.starts_with(b".lume-rollback-") && !name.contains(&b'/') && !name.contains(&0),
         "Invalid retention entry",
     )
 }
@@ -311,7 +311,7 @@ pub fn validate_retention(name: &[u8]) -> Outcome<()> {
 pub fn stage(parent: &Object, bytes: &[u8], mode: u32) -> Outcome<(Object, Vec<u8>)> {
     static SERIAL: AtomicU32 = AtomicU32::new(0);
     let serial = SERIAL.fetch_add(1, Ordering::Relaxed) + 1;
-    let name = format!(".nocturne-rollback-stage-{}-{serial}", std::process::id()).into_bytes();
+    let name = format!(".lume-rollback-stage-{}-{serial}", std::process::id()).into_bytes();
     let staged = own(unsafe {
         libc::openat(
             parent.as_raw_fd(),

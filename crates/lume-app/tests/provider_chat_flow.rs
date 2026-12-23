@@ -534,7 +534,7 @@ fn a_complete_answer_records_its_blocks_as_pending_changes_and_writes_nothing() 
         "antigo\n",
     )
     .expect("written");
-    let answer = "Sugiro:\n````noct-change path=README.md\nnovo\n````\n````noct-change path=docs/notas.md\nnota\n````\n";
+    let answer = "Sugiro:\n````lume-change path=README.md\nnovo\n````\n````lume-change path=docs/notas.md\nnota\n````\n";
     std::fs::create_dir(std::path::Path::new(&workspace).join("docs")).expect("folder");
 
     let proposals = proposals_of(&persistence, &workspace, answer);
@@ -577,11 +577,11 @@ fn blocks_that_leave_the_project_or_name_a_secret_are_refused_and_nothing_is_rec
     let outside = scratch.path().join("outside.txt");
     std::fs::write(&outside, "fora\n").expect("written");
     let answer = [
-        "````noct-change path=../outside.txt\nx\n````\n",
-        "````noct-change path=.env\nKEY=1\n````\n",
-        "````noct-change path=.git/hooks/pre-commit\nx\n````\n",
-        "````noct-change path=certs/server.key\nx\n````\n",
-        "````noct-change path=falta/pasta.txt\nx\n````\n",
+        "````lume-change path=../outside.txt\nx\n````\n",
+        "````lume-change path=.env\nKEY=1\n````\n",
+        "````lume-change path=.git/hooks/pre-commit\nx\n````\n",
+        "````lume-change path=certs/server.key\nx\n````\n",
+        "````lume-change path=falta/pasta.txt\nx\n````\n",
     ]
     .concat();
 
@@ -637,7 +637,7 @@ fn blocks_for_git_ci_self_running_files_device_names_and_encoded_paths_are_refus
         "docs\\notas.md",
     ];
     for path in paths {
-        let answer = format!("````noct-change path={path}\n#!/bin/sh\necho x\n````\n");
+        let answer = format!("````lume-change path={path}\n#!/bin/sh\necho x\n````\n");
         let proposals = proposals_of(&persistence, &workspace, &answer);
         assert!(proposals.changes.is_empty(), "{path} must not be proposed");
         assert_eq!(proposals.refused, 1, "{path} must be counted as refused");
@@ -669,7 +669,7 @@ fn a_block_through_a_symbolic_link_out_of_the_project_is_refused() {
     let proposals = proposals_of(
         &persistence,
         &workspace,
-        "````noct-change path=link/x.txt\nx\n````\n",
+        "````lume-change path=link/x.txt\nx\n````\n",
     );
 
     assert!(proposals.changes.is_empty());
@@ -698,7 +698,7 @@ fn an_answer_without_blocks_or_for_a_project_not_saved_records_nothing() {
     let refused = proposals_of(
         &persistence,
         &unsaved.to_string_lossy(),
-        "````noct-change path=a.txt\nx\n````\n",
+        "````lume-change path=a.txt\nx\n````\n",
     );
     assert!(refused.changes.is_empty());
     assert_eq!(refused.refused, 1);
@@ -713,7 +713,7 @@ fn the_build_prompt_teaches_the_block_and_says_nothing_is_written() {
         AgentMode::Build,
     );
     let system = &messages[0].content;
-    assert!(system.contains("````noct-change path="));
+    assert!(system.contains("````lume-change path="));
     assert!(system.contains("Nada é gravado"));
 }
 
@@ -815,7 +815,7 @@ fn an_instruction_changes_the_start_of_the_prompt_and_never_the_rules() {
     let system = &messages[0].content;
     assert!(system.starts_with("Responda em tópicos. Você não executa comandos"));
     assert!(system.contains("não proponha alterações de arquivos"));
-    assert!(!system.contains("noct-change"));
+    assert!(!system.contains("lume-change"));
 }
 
 #[test]

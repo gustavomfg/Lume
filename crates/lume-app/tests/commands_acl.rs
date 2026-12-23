@@ -493,7 +493,7 @@ fn brain_extract_is_granted_and_checks_its_request() {
     ));
     let conversation_id = conversation["id"].as_str().expect("an id").to_string();
 
-    let reply = "Texto.\n```nocturne-memories\n[{\"kind\":\"learning\",\"scope\":\"workspace\",\"content\":\"Run the row gate\"}]\n```";
+    let reply = "Texto.\n```lume-memories\n[{\"kind\":\"learning\",\"scope\":\"workspace\",\"content\":\"Run the row gate\"}]\n```";
     let extraction = ok_json(get_ipc_response(
         &main,
         request(
@@ -558,7 +558,7 @@ fn suggestions_create_is_granted_and_checks_its_request() {
     ));
     let conversation_id = conversation["id"].as_str().expect("an id").to_string();
 
-    let reply = "Revisão.\n```nocturne-suggestions\n[{\"title\":\"Pin the toolchain\",\"description\":\"d\",\"reasoning\":\"r\",\"category\":\"dependency\",\"severity\":\"low\"}]\n```";
+    let reply = "Revisão.\n```lume-suggestions\n[{\"title\":\"Pin the toolchain\",\"description\":\"d\",\"reasoning\":\"r\",\"category\":\"dependency\",\"severity\":\"low\"}]\n```";
     let creation = ok_json(get_ipc_response(
         &main,
         request(
@@ -625,7 +625,7 @@ fn suggestions_status_is_granted_and_checks_its_request() {
         ),
     ));
     let conversation_id = conversation["id"].as_str().expect("an id").to_string();
-    let reply = "Revisão.\n```nocturne-suggestions\n[{\"title\":\"Pin the toolchain\",\"description\":\"d\",\"reasoning\":\"r\",\"category\":\"dependency\",\"severity\":\"low\"}]\n```";
+    let reply = "Revisão.\n```lume-suggestions\n[{\"title\":\"Pin the toolchain\",\"description\":\"d\",\"reasoning\":\"r\",\"category\":\"dependency\",\"severity\":\"low\"}]\n```";
     let creation = ok_json(get_ipc_response(
         &main,
         request(

@@ -14,7 +14,7 @@ fn item(title: &str) -> String {
 }
 
 fn fenced(body: &str) -> String {
-    format!("```nocturne-suggestions\n{body}\n```")
+    format!("```lume-suggestions\n{body}\n```")
 }
 
 #[test]
@@ -87,7 +87,7 @@ fn two_markers_are_an_invalid_snapshot_and_the_blocks_stay_in_the_reply() {
     assert_eq!(extraction.snapshot, SuggestionSnapshot::Invalid);
     assert!(extraction.suggestions.is_empty());
     assert!(
-        extraction.content.contains("```nocturne-suggestions"),
+        extraction.content.contains("```lume-suggestions"),
         "the reply keeps its blocks"
     );
 }
@@ -136,7 +136,7 @@ fn a_json_fence_at_the_very_end_is_read_when_there_is_no_marker() {
 
 #[test]
 fn a_marker_must_end_its_word() {
-    let reply = format!("```nocturne-suggestionsX\n[{}]\n```", item("Not a marker"));
+    let reply = format!("```lume-suggestionsX\n[{}]\n```", item("Not a marker"));
     let extraction = extract_suggestions(&reply);
     assert_eq!(extraction.snapshot, SuggestionSnapshot::Absent);
 }

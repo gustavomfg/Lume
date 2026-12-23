@@ -1,8 +1,7 @@
 //! Opens the persistence of the shell: the data directory, the database and the diagnostic file log.
 //!
-//! The directory is the one named by `NOCT_DATA_DIR` when it is set, and the application data folder
-//! of Tauri otherwise. That default is not the folder the Electron application uses (`Nocturne Studio`),
-//! so the shell never opens the database of an existing installation by default.
+//! The directory is the one named by `LUME_DATA_DIR` when it is set, and the application data folder
+//! of Tauri otherwise, which is named after the bundle identifier.
 
 use std::ffi::OsString;
 use std::fs;
@@ -21,7 +20,7 @@ use thiserror::Error;
 use crate::logging::{DiagnosticGate, ShellObserver};
 
 /// The environment variable that names the data directory. It must be an absolute path.
-pub const DATA_DIRECTORY_VARIABLE: &str = "NOCT_DATA_DIR";
+pub const DATA_DIRECTORY_VARIABLE: &str = "LUME_DATA_DIR";
 
 /// The open persistence of the shell. The store is shared by the commands, and the gate is the sink the
 /// store writes its diagnostics to. The observer measures the commands and warns through the same gate.
@@ -42,7 +41,7 @@ pub struct Persistence {
 
 #[derive(Debug, Error)]
 pub enum BootstrapError {
-    #[error("NOCT_DATA_DIR precisa ser um caminho absoluto.")]
+    #[error("LUME_DATA_DIR precisa ser um caminho absoluto.")]
     RelativeDataDirectory,
     #[error("Não foi possível preparar a pasta de dados.")]
     DataDirectory(#[source] io::Error),

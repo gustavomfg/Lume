@@ -13,7 +13,7 @@ use lume_secrets::{MASTER_KEY_ACCOUNT, ProviderCredentialVault, default_store};
 use secrecy::{ExposeSecret, SecretString};
 use support::scratch;
 
-const SERVICE_PREFIX: &str = "com.nocturne.codex.provider-credentials.os-test";
+const SERVICE_PREFIX: &str = "io.github.gustavomfg.lume.provider-credentials.os-test";
 
 /// Removes the test's master key from the operating system store when the test ends.
 struct RemoveMasterKey {

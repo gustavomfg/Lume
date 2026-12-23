@@ -24,7 +24,7 @@ fn too_long(title: &str) -> String {
 
 fn answer(items: &[String]) -> String {
     format!(
-        "Há um problema no projeto.\n```nocturne-suggestions\n[{}]\n```",
+        "Há um problema no projeto.\n```lume-suggestions\n[{}]\n```",
         items.join(",")
     )
 }
@@ -47,7 +47,7 @@ fn each_way_a_block_fails_is_named_and_a_stored_finding_is_counted() {
     assert_eq!(absent.status, FindingsStatus::Absent);
     assert_eq!(absent.saved, 0);
 
-    let invalid = report("Texto.\n```nocturne-suggestions\n[{\"title\": \"A\",]\n```");
+    let invalid = report("Texto.\n```lume-suggestions\n[{\"title\": \"A\",]\n```");
     assert_eq!(invalid.status, FindingsStatus::Invalid);
 
     let empty = report(&answer(&[]));

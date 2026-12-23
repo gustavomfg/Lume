@@ -237,9 +237,7 @@ pub fn authorized_workspace(
 /// Creates a conversation in a project that is saved, authorized and available. The folder must pass the scope check
 /// with the blocked roots, and the project must be saved and authorized. Either refusal is `UnknownWorkspace`, and
 /// nothing is written. The write opens the project and creates the conversation in one transaction.
-///
-/// The TypeScript shell also creates the `.nocturne` workspace context here. The Rust shell does not do that yet, so
-/// this command writes the database only. The gap is recorded in `docs/status.md`.
+/// Nothing is written in the project folder.
 pub fn conversation_create(
     store: &Store,
     blocked: &[PathBuf],

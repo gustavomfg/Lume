@@ -2,9 +2,8 @@
 //! credential store, or, on Unix systems without one, in a private file under `VaultPaths::keys`.
 //!
 //! The interface sends a key once and reads back only whether one is configured. The reference that names a key is not
-//! secret. It is kept in the settings table under `OPENROUTER_REFERENCE`, a key with the `maintenance.` prefix. Both the
-//! shell and the Electron app hide that prefix from their settings reads, so the interface never sees the reference, and
-//! the Electron app does not see it either while the two share the database. The store lock is held while the settings
+//! secret. It is kept in the settings table under `OPENROUTER_REFERENCE`, a key with the `maintenance.` prefix. The
+//! settings reads hide that prefix, so the interface never sees the reference. The store lock is held while the settings
 //! are read or written, never while the operating system store is called, and the vault is opened only when a call needs
 //! it.
 
@@ -25,14 +24,14 @@ use crate::error::CommandError;
 /// The folder of the vault, inside the data directory.
 pub const VAULT_DIRECTORY: &str = "provider-credentials";
 
-/// The folder of the local master key inside a data directory given with `--data-dir` (`NOCT_DATA_DIR`), so that a
+/// The folder of the local master key inside a data directory given with `--data-dir` (`LUME_DATA_DIR`), so that a
 /// test or development run never uses the key of the real installation.
 pub const KEY_DIRECTORY_IN_DATA: &str = "vault";
 
 /// The folder of the local master key under the user's data home (`$XDG_DATA_HOME`, by default `~/.local/share`).
 /// It is apart from the data directory, so that a copy of the database and the encrypted secrets never carries the key
 /// that opens them. `~/.config` is avoided on purpose: dotfiles there are often versioned and published.
-pub const KEY_DIRECTORY_NAME: &str = "noct-vault";
+pub const KEY_DIRECTORY_NAME: &str = "lume-vault";
 
 /// Where the vault keeps its files. `documents` holds the encrypted secrets and their index; `keys` is the folder of
 /// the local master key file, used only when the operating system store does not work.
@@ -51,8 +50,8 @@ impl VaultPaths {
     }
 }
 
-/// The folder of the local master key for an installation started without `--data-dir`: `$XDG_DATA_HOME/noct-vault`
-/// when that variable is an absolute path, otherwise `$HOME/.local/share/noct-vault`. `None` when neither is known.
+/// The folder of the local master key for an installation started without `--data-dir`: `$XDG_DATA_HOME/lume-vault`
+/// when that variable is an absolute path, otherwise `$HOME/.local/share/lume-vault`. `None` when neither is known.
 pub fn user_key_directory(data_home: Option<OsString>, home: Option<OsString>) -> Option<PathBuf> {
     let data_home = data_home
         .map(PathBuf::from)

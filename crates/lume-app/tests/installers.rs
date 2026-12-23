@@ -72,11 +72,11 @@ fn the_installers_hold_the_release_interface_and_keep_the_data_folder() {
         "cd lume-ui && trunk build --release"
     );
     assert_eq!(
-        config["identifier"], "com.nocturne.codex",
+        config["identifier"], "io.github.gustavomfg.lume",
         "the data folder and the credential store are named after the identifier"
     );
     assert!(
-        lume_secrets::SERVICE_NAME.starts_with("com.nocturne.codex."),
+        lume_secrets::SERVICE_NAME.starts_with("io.github.gustavomfg.lume."),
         "the credential store's service follows the identifier"
     );
 }

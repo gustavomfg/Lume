@@ -12,7 +12,7 @@ use lume_app::bootstrap::{self, BootstrapError};
 
 #[test]
 fn without_a_configured_directory_the_default_is_used() {
-    let default = PathBuf::from("/default/noct");
+    let default = PathBuf::from("/default/lume");
 
     let resolved = bootstrap::resolve_data_directory(None, default.clone()).expect("resolves");
 
@@ -25,7 +25,7 @@ fn a_configured_absolute_directory_replaces_the_default() {
 
     let resolved = bootstrap::resolve_data_directory(
         Some(scratch.path().as_os_str().to_owned()),
-        PathBuf::from("/default/noct"),
+        PathBuf::from("/default/lume"),
     )
     .expect("resolves");
 
@@ -34,10 +34,10 @@ fn a_configured_absolute_directory_replaces_the_default() {
 
 #[test]
 fn a_relative_or_empty_directory_is_refused() {
-    for configured in ["relative/noct", ""] {
+    for configured in ["relative/lume", ""] {
         let error = bootstrap::resolve_data_directory(
             Some(OsString::from(configured)),
-            PathBuf::from("/default/noct"),
+            PathBuf::from("/default/lume"),
         )
         .expect_err("a directory must be absolute");
 
@@ -55,8 +55,8 @@ fn opening_creates_the_database_and_the_log_in_the_directory() {
 
     let persistence = bootstrap::open(&directory).expect("the shell opens");
 
-    assert!(directory.join("nocturne.db").is_file());
-    assert!(directory.join("nocturne.log").is_file());
+    assert!(directory.join("lume.db").is_file());
+    assert!(directory.join("lume.log").is_file());
     assert!(!persistence.diagnostics.is_enabled());
 }
 
@@ -98,7 +98,7 @@ fn a_data_directory_that_is_a_file_is_refused() {
 
 /// The records of the profile warning in the log of `directory`, read after the shell has closed.
 fn profile_warnings(directory: &Path) -> Vec<serde_json::Value> {
-    fs::read_to_string(directory.join("nocturne.log"))
+    fs::read_to_string(directory.join("lume.log"))
         .expect("the log file")
         .lines()
         .map(|line| serde_json::from_str::<serde_json::Value>(line).expect("each line is JSON"))
@@ -110,7 +110,7 @@ fn profile_warnings(directory: &Path) -> Vec<serde_json::Value> {
 fn a_directory_outside_the_profile_is_warned_and_still_opens() {
     let scratch = Scratch::new("outside-profile");
     let profile = scratch.path().join("ana");
-    let directory = scratch.path().join("shared").join("noct");
+    let directory = scratch.path().join("shared").join("lume");
     fs::create_dir_all(&profile).expect("the profile is created");
 
     drop(bootstrap::open_with_profile(&directory, Some(&profile)).expect("the shell still opens"));
@@ -120,10 +120,10 @@ fn a_directory_outside_the_profile_is_warned_and_still_opens() {
     assert_eq!(warnings[0]["level"], "warn");
     assert_eq!(warnings[0]["message"], bootstrap::OUTSIDE_PROFILE_MESSAGE);
     assert!(
-        directory.join("nocturne.db").is_file(),
+        directory.join("lume.db").is_file(),
         "the database is created"
     );
-    let log = fs::read_to_string(directory.join("nocturne.log")).expect("the log file");
+    let log = fs::read_to_string(directory.join("lume.log")).expect("the log file");
     assert!(
         !log.contains(&*directory.to_string_lossy()),
         "the warning names no path"
@@ -134,7 +134,7 @@ fn a_directory_outside_the_profile_is_warned_and_still_opens() {
 fn a_directory_inside_the_profile_is_not_warned() {
     let scratch = Scratch::new("inside-profile");
     let profile = scratch.path().join("ana");
-    let directory = profile.join("AppData").join("noct");
+    let directory = profile.join("AppData").join("lume");
 
     drop(bootstrap::open_with_profile(&directory, Some(&profile)).expect("the shell opens"));
 
@@ -144,7 +144,7 @@ fn a_directory_inside_the_profile_is_not_warned() {
 #[test]
 fn without_a_known_profile_nothing_is_warned() {
     let scratch = Scratch::new("no-profile");
-    let directory = scratch.path().join("noct");
+    let directory = scratch.path().join("lume");
 
     drop(bootstrap::open_with_profile(&directory, None).expect("the shell opens"));
 
@@ -156,7 +156,7 @@ fn a_sibling_that_only_starts_with_the_profile_name_is_outside_it() {
     let scratch = Scratch::new("sibling");
     let profile = scratch.path().join("ana");
     let sibling = scratch.path().join("ana2");
-    let inside = profile.join("noct");
+    let inside = profile.join("lume");
     for folder in [&profile, &sibling, &inside] {
         fs::create_dir_all(folder).expect("the folder is created");
     }

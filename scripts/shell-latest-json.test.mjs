@@ -25,18 +25,18 @@ function threeTargets(version = VERSION) {
     return [
         {
             target: 'linux-x86_64',
-            file: 'unsigned/shell-unsigned-linux-x86_64/NOCT_0.1.0_amd64.AppImage',
-            signature: signatureFor('NOCT_0.1.0_amd64.AppImage', version),
+            file: 'unsigned/shell-unsigned-linux-x86_64/Lume_0.1.0_amd64.AppImage',
+            signature: signatureFor('Lume_0.1.0_amd64.AppImage', version),
         },
         {
             target: 'windows-x86_64',
-            file: 'unsigned/shell-unsigned-windows-x86_64/NOCT_0.1.0_x64-setup.exe',
-            signature: signatureFor('NOCT_0.1.0_x64-setup.exe', version),
+            file: 'unsigned/shell-unsigned-windows-x86_64/Lume_0.1.0_x64-setup.exe',
+            signature: signatureFor('Lume_0.1.0_x64-setup.exe', version),
         },
         {
             target: 'darwin-aarch64',
-            file: 'unsigned/shell-unsigned-darwin-aarch64/NOCT.app.tar.gz',
-            signature: signatureFor('NOCT.app.tar.gz', version),
+            file: 'unsigned/shell-unsigned-darwin-aarch64/Lume.app.tar.gz',
+            signature: signatureFor('Lume.app.tar.gz', version),
         },
     ];
 }
@@ -59,19 +59,19 @@ describe('latest.json of the shell', () => {
         expect(Object.keys(manifest.platforms)).toEqual(['darwin-aarch64', 'linux-x86_64', 'windows-x86_64']);
         expect(manifest.platforms['linux-x86_64']).toEqual({
             signature: assets[0].signature,
-            url: 'https://github.com/gustavomfg/Lume/releases/download/rust-v0.1.0/NOCT_0.1.0_amd64.AppImage',
+            url: 'https://github.com/gustavomfg/Lume/releases/download/rust-v0.1.0/Lume_0.1.0_amd64.AppImage',
         });
-        expect(manifest.platforms['darwin-aarch64'].url).toBe('https://github.com/gustavomfg/Lume/releases/download/rust-v0.1.0/NOCT.app.tar.gz');
+        expect(manifest.platforms['darwin-aarch64'].url).toBe('https://github.com/gustavomfg/Lume/releases/download/rust-v0.1.0/Lume.app.tar.gz');
     });
     it('refuses a signature made for another version, so an older signed build cannot be served as this one', () => {
         const assets = threeTargets();
-        assets[0].signature = signatureFor('NOCT_0.1.0_amd64.AppImage', '0.0.9');
+        assets[0].signature = signatureFor('Lume_0.1.0_amd64.AppImage', '0.0.9');
         expect(() => build(assets)).toThrow('names version 0.0.9, not 0.1.0');
     });
     it('refuses a signature made for another file', () => {
         const assets = threeTargets();
-        assets[1].signature = signatureFor('NOCT.app.tar.gz', VERSION);
-        expect(() => build(assets)).toThrow('names the file NOCT.app.tar.gz');
+        assets[1].signature = signatureFor('Lume.app.tar.gz', VERSION);
+        expect(() => build(assets)).toThrow('names the file Lume.app.tar.gz');
     });
     it('refuses a tag that does not name the version', () => {
         expect(() => build(threeTargets(), { tag: 'rust-v0.1.1' })).toThrow('does not name version 0.1.0');
@@ -98,8 +98,8 @@ describe('latest.json of the shell', () => {
 });
 describe('trustedCommentOf', () => {
     it('reads the timestamp, file and version of the trusted comment', () => {
-        const fields = trustedCommentOf(signatureFor('NOCT.app.tar.gz', '0.1.0'));
-        expect(fields.get('file')).toBe('NOCT.app.tar.gz');
+        const fields = trustedCommentOf(signatureFor('Lume.app.tar.gz', '0.1.0'));
+        expect(fields.get('file')).toBe('Lume.app.tar.gz');
         expect(fields.get('version')).toBe('0.1.0');
         expect(fields.get('timestamp')).toBe('1700000000');
     });
@@ -111,7 +111,7 @@ describe('collectAssets', () => {
             fs.rmSync(directory, { recursive: true, force: true });
     });
     function unsignedTree(layout) {
-        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'noct-shell-latest-'));
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lume-shell-latest-'));
         directories.push(root);
         for (const [directory, files] of Object.entries(layout)) {
             fs.mkdirSync(path.join(root, directory), { recursive: true });
@@ -124,8 +124,8 @@ describe('collectAssets', () => {
     }
     it('reads one artifact and its signature for each platform directory', () => {
         const root = unsignedTree({
-            'shell-unsigned-linux-x86_64': ['NOCT_0.1.0_amd64.AppImage'],
-            'shell-unsigned-darwin-aarch64': ['NOCT.app.tar.gz'],
+            'shell-unsigned-linux-x86_64': ['Lume_0.1.0_amd64.AppImage'],
+            'shell-unsigned-darwin-aarch64': ['Lume.app.tar.gz'],
         });
         const assets = collectAssets(root);
         expect(assets.map((asset) => asset.target).sort()).toEqual(['darwin-aarch64', 'linux-x86_64']);

@@ -40,7 +40,7 @@ Both files sit in the vault directory with mode 0600, in a directory with mode 0
   stored with `set_secret` as raw bytes. It is wrapped in `secrecy::SecretBox`, and its `Debug`
   output is redacted. A stored key of any other length is corrupt.
 - **Sealed layout.** One version byte, the 24-byte nonce, then the ciphertext and its 16-byte tag.
-- **Associated data.** The purpose string `noct/provider-credentials`, followed by the format
+- **Associated data.** The purpose string `lume/provider-credentials`, followed by the format
   version byte. A changed version, a changed purpose, or bytes read as another file fail
   authentication and are reported as `corrupt-store`. A test seals with another version in the
   associated data and checks that the file does not open.
@@ -158,7 +158,7 @@ measurements, the method and their limits are in [`docs/perf/semantic-index-quer
 
 ### Decision
 
-Option C: no NOCT schema change and no `user_version` change. The first `ANALYZE` makes SQLite create its
+Option C: no Lume schema change and no `user_version` change. The first `ANALYZE` makes SQLite create its
 internal tables `sqlite_stat1` and `sqlite_stat4`. The TypeScript build already creates `sqlite_stat1` through
 `PRAGMA optimize`.
 
@@ -297,9 +297,9 @@ not change.
    and is not replaced by a file, because the key may be behind the lock.
 
 The local file (`lume-secrets/src/key_file.rs`) holds the 32 raw key bytes. Its folder is
-`$XDG_DATA_HOME/noct-vault/` (by default `~/.local/share/noct-vault/`), apart from the data folder,
+`$XDG_DATA_HOME/lume-vault/` (by default `~/.local/share/lume-vault/`), apart from the data folder,
 so that a copy of the database and the document never carries the key. `~/.config` is avoided
-because dotfiles there are often versioned. With `--data-dir` (`NOCT_DATA_DIR`) the folder is
+because dotfiles there are often versioned. With `--data-dir` (`LUME_DATA_DIR`) the folder is
 `<data-dir>/vault/`, so a test run never uses the real key. The folder is created with mode 0700
 and the file with mode 0600, each with that mode from the start. The key is written to a temporary
 file that is synced, then hard-linked into place, which never replaces an existing key, and the

@@ -254,8 +254,7 @@ pub async fn suggestions_create(
 }
 
 /// Moves a suggestion to a new status, with an optional result. The argument is
-/// `{ conversationId, suggestionId, status, result? }`. The decision is recorded in the store; the `.nocturne` history
-/// of the TypeScript shell is not written yet.
+/// `{ conversationId, suggestionId, status, result? }`. The decision is recorded in the store.
 #[tauri::command]
 pub async fn suggestions_status(
     state: State<'_, Persistence>,
