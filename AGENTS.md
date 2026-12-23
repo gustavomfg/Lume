@@ -24,7 +24,7 @@ implicit step when the existing product flow keeps them separate.
 
 ## Current release line
 
-Current release line: `0.1.0`. Existing tags and release assets must not be
+Current release line: `0.2.0`. Existing tags and release assets must not be
 moved or modified.
 
 Current priorities:
