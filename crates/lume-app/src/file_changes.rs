@@ -41,19 +41,10 @@ pub fn list(
     Ok(load(&persistence.data_directory)?.for_workspace(workspace))
 }
 
-/// Proposes a change to one file. The file is read as its base, and nothing is written. The path must pass the rules of
-/// `lume-core`, every folder on it must be a real folder inside the project, and the file must be a regular text file within
-/// the limit, or not exist.
-pub fn propose(
-    persistence: &Persistence,
-    blocked: &[PathBuf],
-    proposal: FileChangeProposal,
-) -> Result<FileChange, CommandError> {
-    propose_by(persistence, blocked, proposal, None)
-}
-
-/// Proposes a change as [`propose`] does, and records the agent whose answer proposed it, so the list can name it. The
-/// agent is the shell's: the window never sets it.
+/// Proposes a change to one file, for the agent whose answer proposed it, so the list can name it. The file is read as its
+/// base, and nothing is written. The path must pass the rules of `lume-core`, every folder on it must be a real folder inside
+/// the project, and the file must be a regular text file within the limit, or not exist. No command takes a proposal from the
+/// window: proposals come only from a complete answer, after the rule of its mode.
 pub fn propose_by(
     persistence: &Persistence,
     blocked: &[PathBuf],

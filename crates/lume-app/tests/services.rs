@@ -15,7 +15,6 @@ use lume_core::contracts::Role;
 use lume_core::contracts::{Workspace, WorkspaceAvailability};
 use lume_core::ipc::ReplyRequest;
 use lume_core::ipc::ai::SaveAssistantRequest;
-use lume_core::ipc::artifacts::ArtifactDeleteRequest;
 use lume_core::ipc::brain::BrainMemoryDeleteRequest;
 use lume_core::ipc::brain::{BrainMemoryCreateRequest, BrainMemoryUpdateRequest};
 use lume_core::ipc::conversations::ConversationPageRequest;
@@ -1292,108 +1291,6 @@ fn model(provider: &str, model: &str) -> ModelReference {
 }
 
 #[test]
-fn models_set_bindings_stores_the_bindings_of_a_saved_project_and_a_second_write_replaces_them() {
-    let scratch = Scratch::new("models-set-bindings");
-    let project = scratch.path().join("project");
-    std::fs::create_dir(&project).expect("the folder is created");
-    let path = project.to_string_lossy().into_owned();
-    let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
-    let store = persistence.store.lock().expect("not poisoned");
-    store
-        .workspaces()
-        .touch(&path)
-        .expect("the workspace is saved");
-
-    let first = WorkspaceModelBindings {
-        workspace_id: format!("  {path}  "),
-        default_binding: Some(model("openai", "gpt-model")),
-        embedding_binding: None,
-        remote_embedding_allowed: Some(false),
-    };
-    let stored =
-        services::models_set_bindings(&store, &[], first).expect("the bindings are stored");
-    assert_eq!(
-        stored.workspace_id, path,
-        "the identifier is trimmed before it is stored"
-    );
-    assert_eq!(
-        store
-            .workspace_model_bindings()
-            .get(&path)
-            .expect("the bindings are read"),
-        Some(stored.clone())
-    );
-
-    let replacement = WorkspaceModelBindings {
-        workspace_id: path.clone(),
-        default_binding: None,
-        embedding_binding: Some(model("local", "embed")),
-        remote_embedding_allowed: Some(true),
-    };
-    services::models_set_bindings(&store, &[], replacement.clone())
-        .expect("the bindings are replaced");
-    assert_eq!(
-        store
-            .workspace_model_bindings()
-            .get(&path)
-            .expect("the bindings are read"),
-        Some(replacement)
-    );
-    let rows: i64 = store
-        .connection()
-        .query_row("SELECT COUNT(*) FROM workspace_model_bindings", [], |row| {
-            row.get(0)
-        })
-        .expect("the count is read");
-    assert_eq!(rows, 1, "one record per project");
-}
-
-#[test]
-fn models_set_bindings_refuses_a_project_that_is_not_saved_authorized_available_or_allowed() {
-    let scratch = Scratch::new("models-set-bindings-refused");
-    let project = scratch.path().join("project");
-    std::fs::create_dir(&project).expect("the folder is created");
-    let path = project.to_string_lossy().into_owned();
-    let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
-    let store = persistence.store.lock().expect("not poisoned");
-    let bindings = |workspace: &str| WorkspaceModelBindings {
-        workspace_id: workspace.to_string(),
-        default_binding: Some(model("openai", "gpt-model")),
-        embedding_binding: None,
-        remote_embedding_allowed: None,
-    };
-
-    let unsaved = services::models_set_bindings(&store, &[], bindings(&path));
-    assert!(
-        matches!(unsaved, Err(CommandError::UnknownWorkspace)),
-        "an unsaved project is refused"
-    );
-
-    store
-        .workspaces()
-        .touch(&path)
-        .expect("the workspace is saved");
-    let blocked = vec![project.clone()];
-    let refused = services::models_set_bindings(&store, &blocked, bindings(&path));
-    assert!(
-        matches!(refused, Err(CommandError::UnknownWorkspace)),
-        "a blocked project is refused"
-    );
-
-    let empty = services::models_set_bindings(&store, &[], bindings("   "));
-    assert!(matches!(empty, Err(CommandError::InvalidInput)));
-
-    assert_eq!(
-        store
-            .workspace_model_bindings()
-            .get(&path)
-            .expect("the bindings are read"),
-        None,
-        "no refused write stored anything"
-    );
-}
-
-#[test]
 fn ai_save_assistant_stores_the_reply_with_its_metadata_and_the_artifacts_it_names() {
     let scratch = Scratch::new("ai-save-assistant");
     let project = scratch.path().join("project");
@@ -1625,17 +1522,15 @@ fn workspace_remove_drops_what_is_tied_to_the_project_path_and_keeps_its_convers
     )
     .expect("the reply is saved");
     for path in [&first_path, &second_path] {
-        services::models_set_bindings(
-            &store,
-            &[],
-            WorkspaceModelBindings {
+        store
+            .workspace_model_bindings()
+            .set(WorkspaceModelBindings {
                 workspace_id: path.clone(),
                 default_binding: Some(model("openai", "gpt-model")),
                 embedding_binding: None,
                 remote_embedding_allowed: None,
-            },
-        )
-        .expect("the bindings are stored");
+            })
+            .expect("the bindings are stored");
     }
     let count = |sql: &str, value: &str| -> i64 {
         store
@@ -1781,100 +1676,6 @@ fn brain_delete_removes_a_memory_of_the_project_once_and_never_one_of_another_pr
         &store,
         &[],
         &request("3f0c7a52-8d1e-4b6a-9c2f-5e7d8a9b0c1d", &memory.id),
-    );
-    assert!(matches!(missing, Err(CommandError::UnknownConversation)));
-}
-
-#[test]
-fn artifact_delete_removes_one_artifact_of_the_conversation_and_leaves_the_file_in_the_folder() {
-    let scratch = Scratch::new("artifact-delete");
-    let project = scratch.path().join("project");
-    std::fs::create_dir_all(project.join("src")).expect("the folder is created");
-    let file = project.join("src").join("app.ts");
-    std::fs::write(&file, "export {};\n").expect("the file is written");
-    let path = project.to_string_lossy().into_owned();
-    let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
-    let store = persistence.store.lock().expect("not poisoned");
-    store.workspaces().touch(&path).expect("saved");
-    let conversation = services::conversation_create(&store, &[], &path).expect("created");
-    let other = services::conversation_create(&store, &[], &path).expect("created");
-    for id in [&conversation.id, &other.id] {
-        services::ai_save_assistant(
-            &store,
-            &[],
-            &SaveAssistantRequest {
-                conversation_id: id.clone(),
-                content: "Pronto.".to_string(),
-                metadata: Some(json!({ "files": [{ "path": "src/app.ts" }] })),
-            },
-        )
-        .expect("the reply is saved");
-    }
-    // A reply stores its Markdown copy as an artifact too, so the file artifact is found by its path.
-    let file_artifact = |conversation_id: &str| -> String {
-        store
-            .artifacts()
-            .list(conversation_id)
-            .expect("listed")
-            .into_iter()
-            .find(|artifact| artifact.file_path.as_deref() == Some("src/app.ts"))
-            .expect("the reply has a file artifact")
-            .id
-    };
-    let mine = file_artifact(&conversation.id);
-    let theirs = file_artifact(&other.id);
-    let before = store
-        .artifacts()
-        .list(&conversation.id)
-        .expect("listed")
-        .len();
-
-    let request = |conversation_id: &str, artifact_id: &str| ArtifactDeleteRequest {
-        conversation_id: conversation_id.to_string(),
-        artifact_id: artifact_id.to_string(),
-    };
-    let elsewhere = services::artifact_delete(&store, &[], &request(&conversation.id, &theirs));
-    assert!(
-        matches!(elsewhere, Err(CommandError::UnknownArtifact)),
-        "another conversation's artifact is not found"
-    );
-    assert_eq!(file_artifact(&other.id), theirs, "it is kept");
-
-    let deleted = services::artifact_delete(&store, &[], &request(&conversation.id, &mine))
-        .expect("the artifact is deleted");
-    assert!(deleted.deleted);
-    assert_eq!(
-        store
-            .artifacts()
-            .list(&conversation.id)
-            .expect("listed")
-            .len(),
-        before - 1,
-        "only the one artifact is removed"
-    );
-    assert!(
-        store
-            .artifacts()
-            .list(&conversation.id)
-            .expect("listed")
-            .iter()
-            .all(|artifact| artifact.id != mine),
-        "the removed artifact is gone"
-    );
-    assert!(
-        file.exists(),
-        "the file the artifact names stays in the project folder"
-    );
-
-    let again = services::artifact_delete(&store, &[], &request(&conversation.id, &mine));
-    assert!(
-        matches!(again, Err(CommandError::UnknownArtifact)),
-        "a second delete finds nothing"
-    );
-    let missing = services::artifact_delete(
-        &store,
-        &[],
-        &request("3f0c7a52-8d1e-4b6a-9c2f-5e7d8a9b0c1d", &theirs),
     );
     assert!(matches!(missing, Err(CommandError::UnknownConversation)));
 }

@@ -17,7 +17,7 @@ use lume_core::ai::provider_key::{
 use lume_core::brain_memory::BrainMemory;
 use lume_core::contracts::Workspace;
 use lume_core::contracts::{Conversation, Message};
-use lume_core::file_change::{FileChange, FileChangeProposal};
+use lume_core::file_change::FileChange;
 use lume_core::ipc::ReplyRequest;
 use lume_core::ipc::ai::SaveAssistantRequest;
 use lume_core::ipc::brain::{
@@ -167,23 +167,6 @@ pub async fn brain_delete(
     .await
 }
 
-/// Deletes an artifact of a conversation. The argument is `{ conversationId, artifactId }`. The file the artifact names, if
-/// any, stays in the project folder.
-#[tauri::command]
-pub async fn artifacts_delete(
-    state: State<'_, Persistence>,
-    input: serde_json::Value,
-) -> Result<lume_core::ipc::artifacts::ArtifactDeletion, CommandError> {
-    let request: lume_core::ipc::artifacts::ArtifactDeleteRequest =
-        serde_json::from_value(input).map_err(|_| CommandError::InvalidInput)?;
-    let store = state.store.clone();
-    blocking(move || {
-        let guard = lock(&store)?;
-        services::artifact_delete(&guard, &default_blocked_roots(), &request)
-    })
-    .await
-}
-
 /// Creates a candidate brain memory. The argument is `{ conversationId, kind, scope, content }`, checked by the request
 /// contract before the store is read. The store lock covers the conversation lookup, the project check and the write.
 #[tauri::command]
@@ -266,22 +249,6 @@ pub async fn suggestions_status(
     blocking(move || {
         let guard = lock(&store)?;
         services::suggestions_status(&guard, &default_blocked_roots(), &request)
-    })
-    .await
-}
-
-/// Stores the model bindings of a project. The argument is the bindings object itself, as `models.setBindings` takes it.
-#[tauri::command]
-pub async fn models_set_bindings(
-    state: State<'_, Persistence>,
-    input: serde_json::Value,
-) -> Result<WorkspaceModelBindings, CommandError> {
-    let bindings: WorkspaceModelBindings =
-        serde_json::from_value(input).map_err(|_| CommandError::InvalidInput)?;
-    let store = state.store.clone();
-    blocking(move || {
-        let guard = lock(&store)?;
-        services::models_set_bindings(&guard, &default_blocked_roots(), bindings)
     })
     .await
 }
@@ -1182,19 +1149,6 @@ pub async fn file_changes_list(
     };
     let persistence = state.inner().clone();
     blocking(move || file_changes::list(&persistence, &default_blocked_roots(), &workspace)).await
-}
-
-/// Proposes a change to one text file of a project. The argument is `{ workspace, path, content }`. Nothing is written
-/// until the change is approved.
-#[tauri::command]
-pub async fn file_change_propose(
-    state: State<'_, Persistence>,
-    input: serde_json::Value,
-) -> Result<FileChange, CommandError> {
-    let proposal: FileChangeProposal =
-        serde_json::from_value(input).map_err(|_| CommandError::InvalidInput)?;
-    let persistence = state.inner().clone();
-    blocking(move || file_changes::propose(&persistence, &default_blocked_roots(), proposal)).await
 }
 
 /// Approves a pending change, which writes its content into the project. The argument is the change id.

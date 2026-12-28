@@ -13,7 +13,6 @@ use lume_core::brain_memory::{
 use lume_core::contracts::{Conversation, Message, Role, Workspace, WorkspaceAvailability};
 use lume_core::ipc::ReplyRequest;
 use lume_core::ipc::ai::SaveAssistantRequest;
-use lume_core::ipc::artifacts::{ArtifactDeleteRequest, ArtifactDeletion};
 use lume_core::ipc::brain::{
     BrainMemoryCreateRequest, BrainMemoryDeleteRequest, BrainMemoryExtraction,
     BrainMemoryUpdateRequest,
@@ -466,24 +465,6 @@ pub fn suggestions_status(
         .map_err(|_| CommandError::Persistence)
 }
 
-/// Stores the model bindings of a project and returns them. The bindings are validated first, and then the project is
-/// checked as in a conversation write: it must be saved, authorized and available. A write replaces the bindings the
-/// project had.
-pub fn models_set_bindings(
-    store: &Store,
-    blocked: &[PathBuf],
-    bindings: WorkspaceModelBindings,
-) -> Result<WorkspaceModelBindings, CommandError> {
-    let bindings = bindings
-        .validated()
-        .map_err(|_| CommandError::InvalidInput)?;
-    authorized_workspace(store, blocked, &bindings.workspace_id)?;
-    store
-        .workspace_model_bindings()
-        .set(bindings)
-        .map_err(|_| CommandError::Persistence)
-}
-
 /// The model bindings of an authorized project, or none when the project has none.
 pub fn models_bindings(
     store: &Store,
@@ -631,31 +612,6 @@ pub fn brain_delete(
         Ok(())
     } else {
         Err(CommandError::UnknownMemory)
-    }
-}
-
-/// Deletes an artifact of a conversation. The conversation and its project are checked first. The row is removed; a
-/// file the artifact names is left in the project folder. An artifact that is not in the conversation, or was already
-/// removed, is `unknown-artifact`.
-pub fn artifact_delete(
-    store: &Store,
-    blocked: &[PathBuf],
-    request: &ArtifactDeleteRequest,
-) -> Result<ArtifactDeletion, CommandError> {
-    let conversation = store
-        .conversations()
-        .get(&request.conversation_id)
-        .map_err(|_| CommandError::Persistence)?
-        .ok_or(CommandError::UnknownConversation)?;
-    authorized_workspace(store, blocked, &conversation.workspace)?;
-    let removed = store
-        .artifacts()
-        .delete(&request.artifact_id, &request.conversation_id)
-        .map_err(|_| CommandError::Persistence)?;
-    if removed {
-        Ok(ArtifactDeletion { deleted: true })
-    } else {
-        Err(CommandError::UnknownArtifact)
     }
 }
 

@@ -36,8 +36,6 @@ pub enum CommandError {
     /// The request moves a suggestion to a status its lifecycle does not allow. Unlike the memory message, this one
     /// names the area, but not the two statuses.
     InvalidSuggestionTransition,
-    /// The request names an artifact that is not in the conversation, or was already removed.
-    UnknownArtifact,
     /// The provider chat is switched off in this version. Nothing is read or sent.
     ChatDisabled,
     /// The project has no consent for the provider. Nothing is read or sent.
@@ -97,7 +95,6 @@ impl CommandError {
             Self::VaultInsecure => "vault-insecure",
             Self::UnknownSuggestion => "unknown-suggestion",
             Self::InvalidSuggestionTransition => "invalid-suggestion-transition",
-            Self::UnknownArtifact => "unknown-artifact",
             Self::ChatDisabled => "chat-disabled",
             Self::ConsentRequired => "consent-required",
             Self::ModelNotSet => "model-not-set",
@@ -145,7 +142,6 @@ impl CommandError {
             }
             Self::UnknownSuggestion => "Sugestão não pertence a esta conversa.",
             Self::InvalidSuggestionTransition => "Transição de sugestão inválida.",
-            Self::UnknownArtifact => "Artefato não encontrado ou já removido.",
             Self::ChatDisabled => {
                 "O chat com o provedor está desligado nesta versão. Nada foi enviado."
             }
