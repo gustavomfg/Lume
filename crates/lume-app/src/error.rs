@@ -79,6 +79,8 @@ pub enum CommandError {
     ModelsBusy,
     SuggestionNotAccepted,
     SuggestionWithoutFiles,
+    /// A project is already being indexed. The new run is not started.
+    IndexBusy,
 }
 
 impl CommandError {
@@ -119,6 +121,7 @@ impl CommandError {
             Self::ModelsBusy => "models-busy",
             Self::SuggestionNotAccepted => "suggestion-not-accepted",
             Self::SuggestionWithoutFiles => "suggestion-without-files",
+            Self::IndexBusy => "index-busy",
         }
     }
 
@@ -189,6 +192,7 @@ impl CommandError {
             Self::SuggestionWithoutFiles => {
                 "A sugestão não indica arquivos do projeto que possam ser alterados. Nada foi enviado."
             }
+            Self::IndexBusy => "Já existe uma indexação em andamento.",
         }
     }
 }
