@@ -7,6 +7,7 @@ pub mod brain_memory;
 pub mod change_control;
 pub mod code_intelligence;
 pub mod contracts;
+pub mod data_backup;
 pub mod engineering_intelligence;
 pub mod file_change;
 pub mod ipc;

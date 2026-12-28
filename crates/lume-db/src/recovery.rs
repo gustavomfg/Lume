@@ -25,17 +25,24 @@ const STAGING_PREFIX: &str = "lume.db.recovery-";
 const SUPPORTED_SCHEMA: u32 = DATABASE_SCHEMA_VERSION as u32;
 const RECOVERY_FAILED: &str = "A recuperação do banco falhou; o arquivo original foi preservado";
 /// Texts that mark a damaged file when the error carries no SQLite code.
-const CORRUPTION_MESSAGES: [&str; 3] = [
+const CORRUPTION_MESSAGES: [&str; 5] = [
     "database disk image is malformed",
     "file is not a database",
     "falha de integridade",
+    // The scheduled check and the check before an upgrade (`runtime.rs`).
+    "banco de dados corrompido",
+    "falhou na verificação de integridade",
 ];
+/// The prefix of the settings that record the consent of a project to send its files to a provider. A restored copy loses
+/// them: a consent that was revoked after the copy was made must not come back.
+pub const CONSENT_SETTING_PREFIX: &str = "maintenance.consent.";
 
 /// A copy that can replace the database.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecoveryCandidate {
     pub path: PathBuf,
     pub schema_version: u32,
+    pub bytes: u64,
     /// The modification time, UTC, in the `toISOString` format.
     pub modified_at: String,
 }
@@ -96,13 +103,15 @@ pub fn list_recovery_candidates(data_directory: &Path) -> Vec<RecoveryCandidate>
                 continue;
             }
             let path = entry.path();
-            let Ok(schema_version) = inspect_database_file(&path) else {
+            let Ok(schema_version) = inspect_copy(&path) else {
                 continue;
             };
             if !(1..=SUPPORTED_SCHEMA).contains(&schema_version) {
                 continue;
             }
-            let Ok(modified) = fs::metadata(&path).and_then(|metadata| metadata.modified()) else {
+            let Ok((bytes, modified)) =
+                fs::metadata(&path).and_then(|metadata| Ok((metadata.len(), metadata.modified()?)))
+            else {
                 continue;
             };
             let Ok(modified_at) = clock::iso_at(OffsetDateTime::from(modified)) else {
@@ -113,6 +122,7 @@ pub fn list_recovery_candidates(data_directory: &Path) -> Vec<RecoveryCandidate>
                 RecoveryCandidate {
                     path,
                     schema_version,
+                    bytes,
                     modified_at,
                 },
             ));
@@ -124,7 +134,8 @@ pub fn list_recovery_candidates(data_directory: &Path) -> Vec<RecoveryCandidate>
 
 /// Replaces `lume.db` with `source`, once the copy passes the integrity check. The damaged
 /// database and its `-wal` and `-shm` files move first to a new quarantine directory, which is
-/// returned. A failed restore moves them back. The database must be closed.
+/// returned. A failed restore moves them back. The projects of the copy are left unauthorized and without consent, so each
+/// one must be chosen again. The database must be closed.
 pub fn restore_database_file(data_directory: &Path, source: &Path) -> Result<PathBuf> {
     let database_path = data_directory.join(DATABASE_FILE_NAME);
     let timestamp = clock::iso_now()?.replace([':', '.'], "-");
@@ -141,6 +152,21 @@ pub fn restore_database_file(data_directory: &Path, source: &Path) -> Result<Pat
         return Err(Error::Message(format!("{RECOVERY_FAILED}: {error}")));
     }
     Ok(quarantine)
+}
+
+/// Checks a copy, and removes the empty `-wal` and `-shm` files that a read-only connection leaves beside a file in WAL
+/// mode. Files that were there before the check stay.
+fn inspect_copy(path: &Path) -> Result<u32> {
+    let created: Vec<PathBuf> = ["-wal", "-shm"]
+        .iter()
+        .map(|suffix| sidecar(path, suffix))
+        .filter(|sidecar| !sidecar.exists())
+        .collect();
+    let inspected = inspect_database_file(path);
+    for sidecar in created {
+        let _ = fs::remove_file(sidecar);
+    }
+    inspected
 }
 
 /// A directory that can hold recovery copies, with the test for the names accepted in it.
@@ -199,8 +225,32 @@ fn install(
     stage_copy(source, staging)?;
     progress.staged = true;
     inspect_database_file(staging)?;
+    revoke_permissions(staging)?;
     fs::rename(staging, database_path)?;
     Ok(())
+}
+
+/// Clears what the projects of a staged copy may do, before the copy becomes the database: the authorization of each folder
+/// and the consents. Closing the connection writes the log back into the file and removes the sidecars.
+fn revoke_permissions(staging: &Path) -> Result<()> {
+    let connection = Connection::open(staging)?;
+    for (table, sql) in [
+        (
+            "workspaces",
+            "UPDATE workspaces SET authorized=0".to_string(),
+        ),
+        (
+            "settings",
+            format!("DELETE FROM settings WHERE key LIKE '{CONSENT_SETTING_PREFIX}%'"),
+        ),
+    ] {
+        if connection.table_exists(None, table)? {
+            connection.execute(&sql, [])?;
+        }
+    }
+    connection
+        .close()
+        .map_err(|(_, error)| Error::Sqlite(error))
 }
 
 /// Moves `lume.db` and its sidecars into the quarantine. A file that does not exist is
