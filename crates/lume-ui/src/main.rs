@@ -27,6 +27,7 @@ mod sidebar;
 mod suggestion_form;
 mod suggestions_panel;
 mod theme;
+mod undo_control;
 mod workspaces;
 
 fn main() {
