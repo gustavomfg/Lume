@@ -69,7 +69,7 @@ const SHELL_ERROR = { code: 'persistence', message: 'Não foi possível acessar 
 const PROJECTS_UNAVAILABLE = 'A pasta não existe.'
 const NEEDS_AUTHORIZATION = 'Não autorizado. Escolha a pasta de novo para usá-la.'
 const MORE_PROJECTS = 'Há mais projetos do que esta lista mostra.'
-const READ_COMMANDS = ['settings_get', 'workspaces_list', 'provider_key_status', 'vault_status', 'provider_consent_status', 'models_bindings_get', 'provider_chat_status', 'models_list', 'file_changes_list', 'suggestions_list', 'context_tree', 'agents_list']
+const READ_COMMANDS = ['settings_get', 'workspaces_list', 'provider_key_status', 'vault_status', 'provider_consent_status', 'models_bindings_get', 'provider_chat_status', 'models_list', 'file_changes_list', 'suggestions_list', 'context_tree', 'agents_list', 'local_providers_list']
 // The provider commands that change something. The provider flow checks each one; the strict list below allows them.
 const PROVIDER_WRITES = ['provider_key_save', 'provider_key_remove', 'provider_consent_grant', 'provider_consent_revoke', 'models_set_default_model', 'provider_chat_set_enabled', 'workspace_add', 'file_change_approve', 'file_change_reject', 'file_change_undo']
 // The shell's refusal of an identifier that is not an OpenRouter model id, as the interface shows it.
@@ -79,6 +79,9 @@ const CHAT_COMMANDS = ['provider_chat_send', 'provider_chat_cancel', 'conversati
 const AGENT_WRITES = ['agents_set', 'agents_restore']
 // The vault's only write: the reset, sent after its confirmation in Ajustes.
 const VAULT_WRITES = ['vault_reset']
+// The local providers: the switch, and the read of a server's models, which is also the connection test.
+const LOCAL_COMMANDS = ['local_provider_set_enabled', 'local_provider_models']
+const LOCAL_UNREACHABLE = { code: 'local-unreachable', message: 'O servidor local não respondeu. Abra o programa neste computador e teste de novo.' }
 // The words of the vault, copied from crates/lume-ui/src/provider.rs and crates/lume-app/src/error.rs.
 const VAULT_LOST_WORDS = 'Não consigo abrir as chaves guardadas, provavelmente o chaveiro anterior foi removido.'
 const LOCAL_FILE_WARNING = 'Seu sistema não tem chaveiro. A chave será guardada cifrada em um arquivo na sua pasta pessoal: protege contra vazamento acidental e outros usuários, mas não contra programas maliciosos na sua conta.'
@@ -150,7 +153,7 @@ const CONSENT_PAYLOAD = /^\{"input":\{"workspace":"\/work\/[a-z]+"\}\}$/
 const CONTEXT_PAYLOAD = /^\{"input":\{"workspace":"\/work\/[a-z]+","agents":\["(review|build|docs)"(,"(review|build|docs)"){0,2}\]\}\}$/
 const EXAMPLE_NAMES = ['frx', 'ovra']
 // The payload of each read: `settings_get` takes none; `workspaces_list` takes the first page at the largest limit.
-const PAYLOAD_OF = { settings_get: '{}', workspaces_list: '{"input":{"limit":500}}', provider_key_status: '{}', vault_status: '{}', provider_chat_status: '{}', models_list: '{}', agents_list: '{}', file_changes_list: '{"input":"/work/alpha"}' }
+const PAYLOAD_OF = { settings_get: '{}', workspaces_list: '{"input":{"limit":500}}', provider_key_status: '{}', vault_status: '{}', provider_chat_status: '{}', models_list: '{}', agents_list: '{}', local_providers_list: '{}', file_changes_list: '{"input":"/work/alpha"}' }
 // The changes of the Construir scenario: one edit and one new file, both waiting for a decision.
 const CHANGES = [
   { id: 'c1', workspace: '/work/alpha', path: 'src/main.rs', status: 'pending', base: 'título\nlinha antiga\nfim\n', content: 'título\nlinha nova\nfim\n' },
@@ -372,6 +375,14 @@ const SCENARIOS = [
     },
     expectTheme: 'light',
   },
+  {
+    name: 'local-model-answers-without-key-or-permission',
+    mode: 'chat',
+    theme: 'light',
+    local: true,
+    chat: { kind: 'local', sequence: [[0, delta('Resposta local.')], [1, DONE]] },
+    expectTheme: 'light',
+  },
 ]
 
 const TYPES = {
@@ -443,6 +454,26 @@ function installMock(config) {
     change.status = status
     return { ...change }
   }
+  // The local providers, both off when the window opens. A model of one is written `preset@model`.
+  const localState = [
+    { preset: 'ollama', name: 'Ollama', address: '127.0.0.1:11434', enabled: false },
+    { preset: 'lm-studio', name: 'LM Studio', address: '127.0.0.1:1234', enabled: false },
+  ]
+  const bindingOf = (modelId) => {
+    const at = modelId.indexOf('@')
+    return at < 0 ? { providerId: 'openrouter', modelId } : { providerId: modelId.slice(0, at), modelId: modelId.slice(at + 1) }
+  }
+  // Where a question goes, as the shell plans it: each agent's own model, or the project's.
+  const destinationOf = (workspace, agents) => {
+    const destination = { remote: false, local: [] }
+    for (const mode of agents) {
+      const own = agentsState.find((agent) => agent.mode === mode)?.model
+      const binding = own ? bindingOf(own) : providerState.models[workspace]?.defaultBinding
+      if (binding?.providerId === 'openrouter') destination.remote = true
+      else if (localState.some((item) => item.preset === binding?.providerId && item.enabled)) destination.local.push(binding.providerId)
+    }
+    return { remote: destination.remote, local: [...new Set(destination.local)] }
+  }
   // The chat is on unless the scenario turned it off; Ajustes and the line over the composer change it.
   const chatState = { enabled: config.scenario.chatEnabled !== false }
   // The projects the folder picker added.
@@ -506,10 +537,19 @@ function installMock(config) {
       return agentsState.map((item) => ({ ...item }))
     }
     if (command === 'suggestions_list') return []
+    if (command === 'local_providers_list') return localState.map((item) => ({ ...item }))
+    if (command === 'local_provider_set_enabled') {
+      localState.find((item) => item.preset === payload.input.preset).enabled = payload.input.enabled
+      return localState.map((item) => ({ ...item }))
+    }
+    if (command === 'local_provider_models') {
+      return ['llama3.2:3b', 'qwen3:8b'].map((name) => ({ id: `${payload.input.preset}@${name}`, name }))
+    }
     if (command === 'context_tree') {
       // The plan as the shell computes it: one file, the tree, a known 128k window, and what stayed out.
       const agents = Math.max(1, (payload.input.agents ?? []).length)
       return {
+        destination: destinationOf(payload.input.workspace, payload.input.agents ?? []),
         entries: [{ path: 'README.md', bytes: 2048, blocked: false }, { path: 'src/main.rs', bytes: 40960, blocked: false }, { path: '.env', bytes: 12, blocked: true }],
         truncated: false,
         selected: ['README.md', 'src/main.rs'],
@@ -537,7 +577,7 @@ function installMock(config) {
       const { workspace, modelId } = payload.input
       const next = { workspaceId: workspace, ...providerState.models[workspace] }
       if (modelId === null) delete next.defaultBinding
-      else next.defaultBinding = { providerId: 'openrouter', modelId }
+      else next.defaultBinding = bindingOf(modelId)
       providerState.models[workspace] = next
       return next
     }
@@ -606,11 +646,13 @@ function installMock(config) {
       if (command === 'models_list' && config.scenario.modelsFail) return Promise.reject(config.modelsFailure)
       // The first approval of the Construir scenario meets a file that changed since the proposal.
       if (command === 'file_change_approve' && config.scenario.changes && attempt === 1) return Promise.reject(config.conflict)
+      // The local server is not running at the first test.
+      if (command === 'local_provider_models' && attempt === 1) return Promise.reject(config.localUnreachable)
       if (command === 'provider_chat_send') return startChat(payload)
       if (command === 'provider_chat_cancel') return cancelChat()
       if (command === 'ai_save_assistant' && config.scenario.chat?.saveFails) return Promise.reject(config.scenario.chat.saveFails)
       // The shell refuses an identifier with no vendor, as the core does.
-      if (command === 'models_set_default_model' && typeof payload.input.modelId === 'string' && !payload.input.modelId.includes('/')) {
+      if (command === 'models_set_default_model' && typeof payload.input.modelId === 'string' && !/[/@]/.test(payload.input.modelId)) {
         return Promise.reject(config.modelRefused)
       }
       return new Promise((resolve, reject) => {
@@ -859,6 +901,57 @@ async function providerFlow(page, scenario, check) {
 // is sent. With the switch on, the question goes with its project and its text only; the answer streams in order; a cancel
 // keeps the text so far and ignores what follows; a save keeps the answer in a conversation of the project, and only when
 // the person asks; each failure says what happened and that nothing was saved.
+// A local provider, with no OpenRouter key: it is turned on in Ajustes, the first test fails and the second lists the models,
+// one becomes the project's, and a question is answered with no permission asked. Turned off, it holds the next question back.
+async function localFlow(page, check) {
+  const calls = () => page.evaluate(() => window.__lumeCalls ?? [])
+  const group = page.getByTestId('local-group')
+  const ollama = group.getByTestId('local-switch-ollama')
+  await ollama.waitFor({ timeout: 8000 })
+  check((await ollama.getAttribute('aria-checked')) === 'false', 'a local provider is off until the person turns it on')
+  check(!(await calls()).some((call) => call.command === 'local_provider_models'), 'no server is asked while its provider is off')
+  await ollama.click()
+  await group.getByText(LOCAL_UNREACHABLE.message, { exact: true }).waitFor({ timeout: 8000 })
+  await group.getByTestId('local-test').click()
+  await group.getByText('Conectado · 2 modelos', { exact: true }).waitFor({ timeout: 8000 })
+  await group.getByRole('button', { name: 'llama3.2:3b', exact: true }).click()
+  await group.getByTestId('local-saved').waitFor({ timeout: 8000 })
+  const chosen = await group.getByRole('button', { name: 'llama3.2:3b', exact: true }).getAttribute('aria-pressed')
+  check(chosen === 'true', 'the chosen local model is marked')
+  const card = page.locator('.sidebar')
+  await card.getByText('Ollama · neste computador', { exact: true }).waitFor({ timeout: 8000 })
+  for (const size of SIZES) {
+    await page.setViewportSize(size)
+    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    check(fits, `the local group fits the window at ${size.width}x${size.height}`)
+  }
+
+  await page.getByRole('button', { name: 'Revisar', exact: true }).click()
+  const indicator = page.getByTestId('context-indicator')
+  await indicator.getByText('para Ollama, neste computador', { exact: false }).waitFor({ timeout: 8000 })
+  check(!(await indicator.textContent())?.includes('OpenRouter'), 'the context line never names OpenRouter for a local model')
+  check((await page.getByTestId('composer-model').textContent())?.trim() === 'llama3.2:3b · Ollama', 'the pill names the model and its provider')
+  await page.locator('#chat-question').fill('O que mudou?')
+  await page.getByTestId('chat-send').click()
+  await page.getByText('Resposta local.', { exact: true }).waitFor({ timeout: 8000 })
+  const sent = await calls()
+  check(sent.filter((call) => call.command === 'provider_chat_send').length === 1, 'the question is sent once, with no permission card')
+  check(!sent.some((call) => call.command === 'provider_consent_grant'), 'no permission is granted for a local model')
+  const local = sent.filter((call) => call.command.startsWith('local_provider_')).map((call) => JSON.stringify(call.payload))
+  check(
+    local.every((payload) => /^\{"input":\{"preset":"ollama"(,"enabled":true)?\}\}$/.test(payload)),
+    'the window names the preset and sends no address',
+  )
+
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  await ollama.click()
+  await page.getByRole('button', { name: 'Revisar', exact: true }).click()
+  await page.getByTestId('chat-need').getByText('O provedor local deste modelo está desligado.', { exact: true }).waitFor({ timeout: 8000 })
+  await page.locator('#chat-question').fill('E agora?')
+  check(await page.getByTestId('chat-send').isDisabled(), 'nothing can be sent while the local provider is off')
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+}
+
 async function chatFlow(page, scenario, check) {
   // A proposal comes from a question in Construir: a Revisão answer records no change, so the others ask in Revisar.
   const asksInBuild = scenario.chat?.kind === 'proposes'
@@ -1382,6 +1475,7 @@ try {
       changes: CHANGES,
       conflict: CONFLICT,
       vaultLost: VAULT_LOST_ERROR,
+      localUnreachable: LOCAL_UNREACHABLE,
     })
     page.on('pageerror', (error) => result.pageErrors.push(error.message))
     const check = (condition, message) => { if (!condition) result.failures.push(message) }
@@ -1399,7 +1493,8 @@ try {
       if (scenario.provider) await providerFlow(page, scenario, check)
       if (scenario.vault) await vaultFlow(page, check)
       if (scenario.provider && scenario.mode === 'ready') await agentsFlow(page, check)
-      if (scenario.mode === 'chat') await chatFlow(page, scenario, check)
+      if (scenario.local) await localFlow(page, check)
+      else if (scenario.mode === 'chat') await chatFlow(page, scenario, check)
       const values = page.getByTestId('settings-values')
       const themeButton = page.getByRole('button', { name: /^Usar tema (escuro|claro)$/ })
       const html = page.locator('html')
@@ -1748,10 +1843,10 @@ try {
         const count = (command) => calls.filter((call) => call.command === command).length
         check(calls.length >= 2, 'the interface calls the shell for settings and projects')
         check(
-          calls.every((call) => [...READ_COMMANDS, 'settings_set', ...PROVIDER_WRITES, ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES].includes(call.command)),
+          calls.every((call) => [...READ_COMMANDS, 'settings_set', ...PROVIDER_WRITES, ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES, ...LOCAL_COMMANDS].includes(call.command)),
           'only the read commands, the setting saves, the provider writes and the chat commands are called',
         )
-        const reads = calls.filter((call) => ![...PROVIDER_WRITES, 'settings_set', ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES].includes(call.command))
+        const reads = calls.filter((call) => ![...PROVIDER_WRITES, 'settings_set', ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES, ...LOCAL_COMMANDS].includes(call.command))
         check(
           reads.every((call) =>
             call.command === 'context_tree'
