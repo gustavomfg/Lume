@@ -505,7 +505,7 @@ fn extract_button(conversation: String, content: String) -> impl IntoView {
 
 fn extracted_words(count: usize) -> String {
     match count {
-        0 => "Nenhuma memória válida neste bloco.".to_string(),
+        0 => "Nenhuma memória nova neste bloco.".to_string(),
         1 => "1 memória espera sua aprovação em Memória.".to_string(),
         n => format!("{n} memórias esperam sua aprovação em Memória."),
     }
