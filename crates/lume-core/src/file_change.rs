@@ -58,9 +58,8 @@ pub struct FileChange {
     pub agent: Option<crate::agent::AgentMode>,
 }
 
-/// What the interface sends to propose a change.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+/// A change an answer proposes, before the shell reads the file it changes. The window never sends one.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileChangeProposal {
     pub workspace: String,
     pub path: String,

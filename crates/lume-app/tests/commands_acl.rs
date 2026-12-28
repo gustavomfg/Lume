@@ -688,66 +688,6 @@ fn suggestions_status_is_granted_and_checks_its_request() {
     }
 }
 
-/// The bindings command is granted to the main window. It stores the bindings of a saved project and refuses an unknown
-/// field, an explicit null and a project that is not saved.
-#[test]
-fn models_set_bindings_is_granted_and_checks_its_request() {
-    let scratch = Scratch::new("models-set-bindings-acl");
-    let app = app_with_commands(&scratch);
-    let main = window(&app, "main");
-    let project = scratch.path().join("project");
-    std::fs::create_dir(&project).expect("the folder is created");
-    let saved = project.to_string_lossy().into_owned();
-    app.state::<Persistence>()
-        .store
-        .lock()
-        .expect("the store is not poisoned")
-        .workspaces()
-        .touch(&saved)
-        .expect("the project is saved");
-
-    let stored = ok_json(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "models_set_bindings",
-            json!({ "input": {
-                "workspaceId": saved.clone(),
-                "defaultBinding": { "providerId": "openai", "modelId": "gpt-model" },
-                "remoteEmbeddingAllowed": false,
-            } }),
-        ),
-    ));
-    assert_eq!(stored["workspaceId"], saved);
-    assert_eq!(stored["defaultBinding"]["modelId"], "gpt-model");
-    assert!(
-        stored.get("embeddingBinding").is_none(),
-        "an absent binding is not written as null"
-    );
-
-    for input in [
-        json!({ "input": { "workspaceId": saved.clone(), "priority": 1 } }),
-        json!({ "input": { "workspaceId": saved.clone(), "embeddingBinding": null } }),
-        json!({ "input": { "workspaceId": saved.clone(), "defaultBinding": { "providerId": "openai", "modelId": "m", "extra": 1 } } }),
-    ] {
-        let error = error_of(get_ipc_response(
-            &main,
-            request(&main, "models_set_bindings", input.clone()),
-        ));
-        assert_eq!(error["code"], "invalid-input", "{input} is refused");
-    }
-
-    let unsaved = error_of(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "models_set_bindings",
-            json!({ "input": { "workspaceId": scratch.path().join("elsewhere").to_string_lossy() } }),
-        ),
-    ));
-    assert_eq!(unsaved["code"], "unknown-workspace");
-}
-
 /// The assistant save command is granted to the main window. It stores a reply of a saved project with its artifacts, and
 /// refuses a reply with a null content, and a project that is not saved.
 #[test]
@@ -1005,87 +945,6 @@ fn brain_delete_is_granted_and_checks_its_request() {
     assert_eq!(gone["code"], "unknown-memory");
 }
 
-/// The artifact delete command is granted to the main window. It deletes an artifact of a conversation, refuses an extra
-/// field, and reports a second delete as `unknown-artifact`.
-#[test]
-fn artifacts_delete_is_granted_and_checks_its_request() {
-    let scratch = Scratch::new("artifacts-delete-acl");
-    let app = app_with_commands(&scratch);
-    let main = window(&app, "main");
-    let project = scratch.path().join("project");
-    std::fs::create_dir(&project).expect("the folder is created");
-    let saved = project.to_string_lossy().into_owned();
-    app.state::<Persistence>()
-        .store
-        .lock()
-        .expect("the store is not poisoned")
-        .workspaces()
-        .touch(&saved)
-        .expect("the project is saved");
-    let conversation = ok_json(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "conversations_create",
-            json!({ "input": saved.clone() }),
-        ),
-    ));
-    let conversation_id = conversation["id"].as_str().expect("an id").to_string();
-    ok_json(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "ai_save_assistant",
-            json!({ "input": {
-                "conversationId": conversation_id.clone(),
-                "content": "Pronto.",
-                "metadata": { "files": [{ "path": "src/app.ts" }] },
-            } }),
-        ),
-    ));
-    let artifact_id = app
-        .state::<Persistence>()
-        .store
-        .lock()
-        .expect("the store is not poisoned")
-        .artifacts()
-        .list(&conversation_id)
-        .expect("listed")[0]
-        .id
-        .clone();
-
-    let extra = error_of(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "artifacts_delete",
-            json!({ "input": { "conversationId": conversation_id.clone(), "artifactId": artifact_id.clone(), "force": true } }),
-        ),
-    ));
-    assert_eq!(extra["code"], "invalid-input");
-
-    let reply = ok_json(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "artifacts_delete",
-            json!({ "input": { "conversationId": conversation_id.clone(), "artifactId": artifact_id.clone() } }),
-        ),
-    ));
-    assert_eq!(reply["deleted"], true);
-
-    let gone = error_of(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "artifacts_delete",
-            json!({ "input": { "conversationId": conversation_id, "artifactId": artifact_id } }),
-        ),
-    ));
-    assert_eq!(gone["code"], "unknown-artifact");
-    assert_eq!(gone["message"], "Artefato não encontrado ou já removido.");
-}
-
 #[test]
 fn settings_set_changes_the_diagnostic_gate_the_shell_holds() {
     let scratch = Scratch::new("gate");
@@ -1335,14 +1194,20 @@ fn the_model_commands_keep_the_other_bindings_and_refuse_a_bad_identifier() {
     );
 
     let embedding = json!({ "providerId": "local-embeddings", "modelId": "nomic-embed" });
-    ok_json(call(
-        "models_set_bindings",
-        json!({ "input": {
-            "workspaceId": project,
-            "embeddingBinding": embedding,
-            "remoteEmbeddingAllowed": false
-        } }),
-    ));
+    app.state::<Persistence>()
+        .store
+        .lock()
+        .expect("the store is not poisoned")
+        .workspace_model_bindings()
+        .set(
+            serde_json::from_value(json!({
+                "workspaceId": project,
+                "embeddingBinding": embedding,
+                "remoteEmbeddingAllowed": false
+            }))
+            .expect("the bindings are in the contract"),
+        )
+        .expect("the bindings are stored");
 
     let saved = ok_json(call(
         "models_set_default_model",
