@@ -67,6 +67,8 @@ pub fn propose_by(
         base,
         content: proposal.content,
         agent,
+        undo: None,
+        retained: Vec::new(),
     };
     let mut journal = load(&persistence.data_directory)?;
     journal.add(change.clone()).map_err(journal_refusal)?;
