@@ -31,6 +31,7 @@ use lume_db::repositories::conversations::NEW_CONVERSATION_TITLE;
 use lume_db::repositories::workspaces::WorkspaceRow;
 use lume_db::store::{AssistantTurn, Store, TurnArtifact};
 
+use crate::consent;
 use crate::error::CommandError;
 use crate::logging::DiagnosticGate;
 use crate::workspace_scope;
@@ -509,13 +510,15 @@ pub fn conversation_delete(
 
 /// Removes a project's record. The store's foreign keys remove what is tied to the project's path: its model
 /// bindings, index, executions, checkpoints, brain memories and evidence. The conversations, their messages and their
-/// artifacts are not tied to the path, so they stay in the store. The path must not be empty. This does not check
+/// artifacts are not tied to the path, so they stay in the store. Its consent is removed first: a project added again asks
+/// for it again, and a removal that then fails leaves the project without consent, not the other way. The path must not be empty. This does not check
 /// that the project is saved or authorized, and removing a path that is not saved is not an error. Nothing is removed
 /// from the folder itself.
 pub fn workspace_remove(store: &Store, workspace: &str) -> Result<(), CommandError> {
     if workspace.is_empty() {
         return Err(CommandError::InvalidInput);
     }
+    consent::forget(store, workspace)?;
     store
         .workspaces()
         .remove(workspace)
