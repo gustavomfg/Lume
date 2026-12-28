@@ -340,3 +340,21 @@ was not. Newest first at the top, then in order of date. Names are the current o
 - An evaluation is refused while the project is indexed, and checks the authorization again before it saves.
 - Limits: tests, CI, licence and lock files are recognized by name; an edited file is noticed only by the next evaluation; old
   evaluations are not pruned. Not checked in the real window.
+
+## Validation runs, prototype (2026-12-28) [security-review]
+
+- Construir has a "Validar" area: it offers the checks that the manifests of the project have, from a fixed list
+  (`lume_core::validation_checks`), and runs one at a time after a confirmation of the exact command and folder. This is the
+  first time Lume starts a program of the person's system. Details and limits are in [validation-runs.md](validation-runs.md).
+- Trust boundary: a run executes the project's own code with the permissions of the person. It is not isolated, and the window
+  says so. The window sends an authorized project and the identifier of a check; a command, argument, folder or environment is
+  refused. No answer of a model, suggestion or agent starts a run. The confirmation is a step of the window, as an approval is.
+- The program is found outside the project and starts without a shell, with a short environment (no Lume variable, proxy or
+  credential), no input and its own process group. The group is ended when the check ends, on a cancel, after 15 minutes, when the
+  project is removed and when Lume closes or gets SIGTERM, SIGINT or SIGHUP.
+- The output is bounded, loses its terminal sequences, is redacted and is drawn as text. The execution, its command, its error,
+  the validation run and their link are recorded. A backup import waits for the check.
+- A notice lists what this start found interrupted. Nothing is repeated or undone.
+- Known limits: a process that leaves the group survives, and so does a check when Lume gets SIGKILL; Windows runs no check; tools
+  inside a virtual environment of the project are not used; a run is not tied to the approved changes.
+- Not checked: real cargo, npm and pytest through the area, the real window, macOS, and a build for Windows.

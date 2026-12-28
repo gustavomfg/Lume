@@ -68,6 +68,10 @@ pub const FILE_CHANGE_UNDO_UNPROTECTED: &str = "file_change_undo_unprotected";
 pub const PROJECT_HEALTH_REPORT: &str = "project_health_report";
 pub const PROJECT_HEALTH_EVALUATE: &str = "project_health_evaluate";
 pub const PROJECT_HEALTH_RESOLVE_INSIGHT: &str = "project_health_resolve_insight";
+pub const VALIDATION_OVERVIEW: &str = "validation_overview";
+pub const VALIDATION_START: &str = "validation_start";
+pub const VALIDATION_CANCEL: &str = "validation_cancel";
+pub const OPERATIONS_INTERRUPTED: &str = "operations_interrupted";
 
 pub const ALL: &[&str] = &[
     SETTINGS_GET,
@@ -136,4 +140,8 @@ pub const ALL: &[&str] = &[
     PROJECT_HEALTH_REPORT,
     PROJECT_HEALTH_EVALUATE,
     PROJECT_HEALTH_RESOLVE_INSIGHT,
+    VALIDATION_OVERVIEW,
+    VALIDATION_START,
+    VALIDATION_CANCEL,
+    OPERATIONS_INTERRUPTED,
 ];

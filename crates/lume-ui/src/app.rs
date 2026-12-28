@@ -25,6 +25,7 @@ use crate::settings_panel;
 use crate::sidebar::{self, Shared};
 use crate::suggestions_panel;
 use crate::theme::Theme;
+use crate::validation_panel;
 use crate::workspaces::{self, WorkspacesView};
 
 /// The three modes of the window.
@@ -111,6 +112,7 @@ pub fn App() -> impl IntoView {
     suggestions.watch();
     let index = index_panel::IndexState::new(shared);
     let health = health_panel::HealthState::new(shared);
+    let validation = validation_panel::ValidationState::new(shared);
     // The question is asked in the mode on screen, so its agent and its rule are that mode's.
     Effect::new(move |_| chat.set_mode(mode_key(mode.get())));
     // The findings line under an answer opens Sugestões.
@@ -420,6 +422,7 @@ pub fn App() -> impl IntoView {
                 >
                     <div class="stack">
                         {data_panel::notice()}
+                        {validation_panel::interrupted_notice(shared)}
                         {move || {
                             if settings_open.get() {
                                 settings_panel::settings_panel(settings_view, saving, save_error, save_setting, read_settings, shared, theme, choose_theme, glass, flat_layers).into_any()
@@ -438,7 +441,10 @@ pub fn App() -> impl IntoView {
                                     },
                                     Mode::Build => match work_tab.get() {
                                         WorkTab::Conversation => chat_panel::thread(chat).into_any(),
-                                        WorkTab::Changes => changes_panel::panel(shared, changes_panel::Scope::Build).into_any(),
+                                        WorkTab::Changes => view! {
+                                            {changes_panel::panel(shared, changes_panel::Scope::Build)}
+                                            {validation_panel::panel(validation)}
+                                        }.into_any(),
                                     },
                                     Mode::Docs => match work_tab.get() {
                                         WorkTab::Conversation => chat_panel::thread(chat).into_any(),

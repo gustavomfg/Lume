@@ -29,6 +29,7 @@ mod suggestion_form;
 mod suggestions_panel;
 mod theme;
 mod undo_control;
+mod validation_panel;
 mod workspaces;
 
 fn main() {

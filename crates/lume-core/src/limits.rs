@@ -271,3 +271,22 @@ pub mod project_health {
     /// The longest identifier of an insight a request may name.
     pub const MAXIMUM_IDENTIFIER_CHARACTERS: usize = 512;
 }
+
+/// Limits of "Validar": how long a check of the project runs, and how much of its output is kept.
+pub mod validation_run {
+    /// The longest a check runs, in minutes. Its whole process group is ended after it.
+    pub const TIME_LIMIT_MINUTES: u64 = 15;
+    /// The most bytes of a manifest the shell reads to offer the checks.
+    pub const MAXIMUM_MANIFEST_BYTES: u64 = 256 * 1024;
+    /// The most characters shown of a script of `package.json`.
+    pub const MAXIMUM_SCRIPT_CHARACTERS: usize = 300;
+    /// The most bytes of one line of the output; the rest of the line is dropped.
+    pub const MAXIMUM_LINE_BYTES: usize = 8 * 1024;
+    /// The most bytes kept of the start and of the end of the output.
+    pub const MAXIMUM_HEAD_BYTES: usize = 12 * 1024;
+    pub const MAXIMUM_TAIL_BYTES: usize = 36 * 1024;
+    /// The most runs the window lists.
+    pub const LISTED_RUNS: usize = 10;
+    /// How many runs of a project keep their output; an older run keeps only how it ended.
+    pub const RUNS_WITH_OUTPUT: usize = 20;
+}

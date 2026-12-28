@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-operations-interrupted"
+description = "Enables the operations_interrupted command without any pre-configured scope."
+commands.allow = ["operations_interrupted"]
+
+[[permission]]
+identifier = "deny-operations-interrupted"
+description = "Denies the operations_interrupted command without any pre-configured scope."
+commands.deny = ["operations_interrupted"]

@@ -113,7 +113,11 @@ fn the_first_slice_is_the_commands_of_the_contract() {
             "file_change_undo_unprotected",
             "project_health_report",
             "project_health_evaluate",
-            "project_health_resolve_insight"
+            "project_health_resolve_insight",
+            "validation_overview",
+            "validation_start",
+            "validation_cancel",
+            "operations_interrupted"
         ]
     );
 }

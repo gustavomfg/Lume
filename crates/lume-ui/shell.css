@@ -2984,3 +2984,56 @@ button {
   background: var(--sel);
   color: var(--muted);
 }
+
+/* Validar: the confirmation of a command and the output of a run. */
+.validate .group__title {
+  margin: 0;
+}
+
+.validate .actions {
+  align-items: center;
+}
+
+.error-card summary {
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.validate__confirm {
+  flex: 1 1 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.validate__facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.validate__facts dt {
+  color: var(--muted);
+}
+
+.validate__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.validate__output {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-height: 420px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  white-space: pre;
+}
