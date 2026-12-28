@@ -69,7 +69,7 @@ const SHELL_ERROR = { code: 'persistence', message: 'Não foi possível acessar 
 const PROJECTS_UNAVAILABLE = 'A pasta não existe.'
 const NEEDS_AUTHORIZATION = 'Não autorizado. Escolha a pasta de novo para usá-la.'
 const MORE_PROJECTS = 'Há mais projetos do que esta lista mostra.'
-const READ_COMMANDS = ['settings_get', 'workspaces_list', 'provider_key_status', 'vault_status', 'provider_consent_status', 'models_bindings_get', 'provider_chat_status', 'models_list', 'file_changes_list', 'suggestions_list', 'context_tree', 'agents_list']
+const READ_COMMANDS = ['settings_get', 'workspaces_list', 'provider_key_status', 'vault_status', 'provider_consent_status', 'models_bindings_get', 'provider_chat_status', 'models_list', 'file_changes_list', 'suggestions_list', 'context_tree', 'agents_list', 'recovery_status', 'data_copies_list']
 // The provider commands that change something. The provider flow checks each one; the strict list below allows them.
 const PROVIDER_WRITES = ['provider_key_save', 'provider_key_remove', 'provider_consent_grant', 'provider_consent_revoke', 'models_set_default_model', 'provider_chat_set_enabled', 'workspace_add', 'file_change_approve', 'file_change_reject', 'file_change_undo']
 // The shell's refusal of an identifier that is not an OpenRouter model id, as the interface shows it.
@@ -79,6 +79,11 @@ const CHAT_COMMANDS = ['provider_chat_send', 'provider_chat_cancel', 'conversati
 const AGENT_WRITES = ['agents_set', 'agents_restore']
 // The vault's only write: the reset, sent after its confirmation in Ajustes.
 const VAULT_WRITES = ['vault_reset']
+// The commands of Ajustes › Dados that write or open a dialog, and the restore of the recovery screen.
+const DATA_WRITES = ['data_export', 'data_import_open', 'data_import_confirm', 'data_import_cancel', 'data_copy_create', 'recovery_restore']
+const DATA_COUNTS = { projects: 1, conversations: 2, messages: 3, artifacts: 0, memories: 1, suggestions: 0, settings: 4 }
+const DATA_COPY = { name: 'lume-before-restore-1.db', kind: 'recovery', bytes: 1536, modifiedAt: '2026-01-02T12:00:00.000Z' }
+const DATABASE_DAMAGED = { code: 'database-damaged', message: 'O banco de dados está danificado. Restaure uma cópia para continuar.' }
 // The words of the vault, copied from crates/lume-ui/src/provider.rs and crates/lume-app/src/error.rs.
 const VAULT_LOST_WORDS = 'Não consigo abrir as chaves guardadas, provavelmente o chaveiro anterior foi removido.'
 const LOCAL_FILE_WARNING = 'Seu sistema não tem chaveiro. A chave será guardada cifrada em um arquivo na sua pasta pessoal: protege contra vazamento acidental e outros usuários, mas não contra programas maliciosos na sua conta.'
@@ -150,7 +155,7 @@ const CONSENT_PAYLOAD = /^\{"input":\{"workspace":"\/work\/[a-z]+"\}\}$/
 const CONTEXT_PAYLOAD = /^\{"input":\{"workspace":"\/work\/[a-z]+","agents":\["(review|build|docs)"(,"(review|build|docs)"){0,2}\]\}\}$/
 const EXAMPLE_NAMES = ['frx', 'ovra']
 // The payload of each read: `settings_get` takes none; `workspaces_list` takes the first page at the largest limit.
-const PAYLOAD_OF = { settings_get: '{}', workspaces_list: '{"input":{"limit":500}}', provider_key_status: '{}', vault_status: '{}', provider_chat_status: '{}', models_list: '{}', agents_list: '{}', file_changes_list: '{"input":"/work/alpha"}' }
+const PAYLOAD_OF = { settings_get: '{}', workspaces_list: '{"input":{"limit":500}}', provider_key_status: '{}', vault_status: '{}', provider_chat_status: '{}', models_list: '{}', agents_list: '{}', recovery_status: '{}', data_copies_list: '{}', file_changes_list: '{"input":"/work/alpha"}' }
 // The changes of the Construir scenario: one edit and one new file, both waiting for a decision.
 const CHANGES = [
   { id: 'c1', workspace: '/work/alpha', path: 'src/main.rs', status: 'pending', base: 'título\nlinha antiga\nfim\n', content: 'título\nlinha nova\nfim\n' },
@@ -372,6 +377,8 @@ const SCENARIOS = [
     },
     expectTheme: 'light',
   },
+  { name: 'data-exports-previews-and-imports', mode: 'ready', theme: 'light', data: true, expectTheme: 'light' },
+  { name: 'damaged-database-restores-a-chosen-copy', mode: 'ready', theme: 'dark', damaged: true, expectTheme: 'dark' },
 ]
 
 const TYPES = {
@@ -447,6 +454,11 @@ function installMock(config) {
   const chatState = { enabled: config.scenario.chatEnabled !== false }
   // The projects the folder picker added.
   const added = []
+  // The local copies. A damaged database starts with eight, and stays damaged until it is restored, over a page reload.
+  const copies = config.scenario.damaged
+    ? Array.from({ length: 8 }, (_, index) => ({ ...config.dataCopy, name: `lume-before-restore-${index + 1}.db` }))
+    : []
+  const damaged = () => config.scenario.damaged === true && window.sessionStorage.getItem('mock.restored') !== 'yes'
   // `workspaces_list` answers with a page: the items, and whether more follow them.
   // The cursor of a page with more is the key of its last project, as the shell writes it.
   const cursorOf = (items) => {
@@ -506,6 +518,15 @@ function installMock(config) {
       return agentsState.map((item) => ({ ...item }))
     }
     if (command === 'suggestions_list') return []
+    if (command === 'data_copies_list') return copies.map((copy) => ({ ...copy }))
+    if (command === 'data_copy_create') {
+      copies.unshift({ ...config.dataCopy })
+      return copies.map((copy) => ({ ...copy }))
+    }
+    if (command === 'data_export') return { fileName: 'meu-backup.json', bytes: 2048, counts: config.dataCounts }
+    if (command === 'data_import_open') return { id: 'preview-1', fileName: 'antigo.json', bytes: 2048, exportedAt: '2026-01-01T12:00:00.000Z', counts: config.dataCounts }
+    if (command === 'data_import_confirm') return config.dataCounts
+    if (command === 'data_import_cancel') return null
     if (command === 'context_tree') {
       // The plan as the shell computes it: one file, the tree, a known 128k window, and what stayed out.
       const agents = Math.max(1, (payload.input.agents ?? []).length)
@@ -598,6 +619,14 @@ function installMock(config) {
       window.__lumeCalls.push({ command, payload })
       const attempt = (window.__lumeAttempts[command] = (window.__lumeAttempts[command] ?? 0) + 1)
       const mode = modeOf(command)
+      // The state of the start is answered in every scenario; while the database is damaged only the recovery works.
+      if (command === 'recovery_status') return Promise.resolve({ needed: damaged() })
+      if (damaged() && !['data_copies_list', 'recovery_restore'].includes(command)) return Promise.reject(config.databaseDamaged)
+      if (command === 'recovery_restore') {
+        window.sessionStorage.setItem('mock.restored', 'yes')
+        window.sessionStorage.setItem('mock.restoredName', payload.input)
+        return Promise.resolve(null)
+      }
       // A save the scenario refuses gets the shell's own error, as a refused read does.
       if (command === 'settings_set' && config.scenario.saveFails) return Promise.reject(config.shellError)
       if (command === 'provider_key_save' && config.scenario.keyFails) return Promise.reject(config.scenario.keyFails)
@@ -715,6 +744,80 @@ async function vaultFlow(page, check) {
   await warning.waitFor({ timeout: 8000 })
   check((await warning.textContent())?.includes(LOCAL_FILE_WARNING), 'the key field warns that the key goes to a local file')
   check((await warning.textContent())?.includes(SPEND_LIMIT_TIP), 'the key field suggests a spending limit')
+}
+
+// Ajustes › Dados: the export says what was written, a preview is imported only after its confirmation, and the page is
+// loaded again after an import.
+async function dataFlow(page, check) {
+  const sent = async (command) => (await page.evaluate(() => window.__lumeCalls ?? [])).filter((call) => call.command === command)
+  const data = page.getByTestId('data')
+  await data.getByTestId('data-copies-empty').waitFor({ timeout: 8000 })
+  check((await data.getByTestId('data-not-included').textContent())?.includes('a chave do provedor e o cofre'), 'the export says what stays out')
+  await data.getByTestId('data-export').click()
+  const exported = data.getByTestId('data-exported')
+  await exported.waitFor({ timeout: 8000 })
+  check((await exported.textContent())?.includes('meu-backup.json (2,0 KiB)'), 'the export names its file and its size')
+  check((await exported.textContent())?.includes('1 projeto, 2 conversas, 3 mensagens'), 'the export counts what it wrote')
+  await data.getByTestId('data-copy-create').click()
+  await data.getByTestId('data-copy').waitFor({ timeout: 8000 })
+  check((await data.getByTestId('data-copy').textContent())?.includes('Cópia local, 1,5 KiB'), 'a new copy is listed with its size')
+
+  const preview = data.getByTestId('data-preview')
+  await data.getByTestId('data-import-open').click()
+  await preview.waitFor({ timeout: 8000 })
+  check((await preview.textContent())?.includes('antigo.json'), 'the preview names the file')
+  check((await preview.textContent())?.includes('sem autorização'), 'the preview says that the projects lose their authorization')
+  await page.waitForFunction(() => document.activeElement?.id === 'data-import-cancel')
+  for (const size of SIZES) {
+    await page.setViewportSize(size)
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `Dados has no horizontal scroll at ${size.width}`)
+  }
+  await preview.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  await preview.waitFor({ state: 'detached', timeout: 8000 })
+  check((await sent('data_import_confirm')).length === 0, 'a cancelled preview imports nothing')
+  check((await sent('data_import_cancel')).length === 1, 'a cancelled preview is dropped by the shell')
+
+  // Leaving Ajustes drops the preview too.
+  await data.getByTestId('data-import-open').click()
+  await preview.waitFor({ timeout: 8000 })
+  await page.getByRole('button', { name: 'Revisar', exact: true }).click()
+  await page.waitForFunction(() => window.__lumeCalls.filter((call) => call.command === 'data_import_cancel').length === 2)
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+
+  await data.getByTestId('data-import-open').click()
+  await preview.waitFor({ timeout: 8000 })
+  await page.evaluate(() => { window.__beforeImport = true })
+  await data.getByTestId('data-import-confirm').click()
+  const notice = page.getByTestId('data-notice')
+  await notice.waitFor({ timeout: 8000 })
+  check((await page.evaluate(() => window.__beforeImport)) === undefined, 'the page is loaded again after an import')
+  check((await notice.textContent())?.includes('escolha a pasta dele de novo'), 'the notice says how a project is used again')
+  await notice.getByRole('button', { name: 'Fechar', exact: true }).click()
+  check((await notice.count()) === 0, 'the notice closes')
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+}
+
+// A damaged database: the recovery takes the place of the application, and restores only the copy that is confirmed.
+async function recoveryFlow(page, check) {
+  await page.getByTestId('recovery').waitFor({ timeout: 8000 })
+  const called = await page.evaluate(() => window.__lumeCalls.map((call) => call.command))
+  check(called.every((command) => ['recovery_status', 'data_copies_list'].includes(command)), 'the application asks for nothing while the database is damaged')
+  check((await page.getByRole('button', { name: 'Ajustes', exact: true }).count()) === 0, 'the application is not shown')
+  const restore = page.getByRole('button', { name: /^Restaurar a cópia de / }).first()
+  await page.setViewportSize(minimum)
+  await restore.waitFor({ timeout: 8000 })
+  check(
+    await page.locator('#main').evaluate((main) => main.getBoundingClientRect().bottom <= window.innerHeight && main.scrollHeight > main.clientHeight),
+    'a long list of copies scrolls inside the window at its minimum size',
+  )
+  await restore.click()
+  const confirm = page.getByTestId('recovery-confirm')
+  await confirm.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  check((await page.evaluate(() => window.__lumeCalls.some((call) => call.command === 'recovery_restore'))) === false, 'nothing is restored before the confirmation')
+  await restore.click()
+  await page.getByTestId('recovery-restore').click()
+  await page.getByTestId('data-notice').waitFor({ timeout: 8000 })
+  check((await page.evaluate(() => window.sessionStorage.getItem('mock.restoredName'))) === 'lume-before-restore-1.db', 'the restore names the chosen copy')
 }
 
 async function providerFlow(page, scenario, check) {
@@ -1382,6 +1485,9 @@ try {
       changes: CHANGES,
       conflict: CONFLICT,
       vaultLost: VAULT_LOST_ERROR,
+      dataCounts: DATA_COUNTS,
+      dataCopy: DATA_COPY,
+      databaseDamaged: DATABASE_DAMAGED,
     })
     page.on('pageerror', (error) => result.pageErrors.push(error.message))
     const check = (condition, message) => { if (!condition) result.failures.push(message) }
@@ -1394,10 +1500,12 @@ try {
         })
       }
       await page.goto(`http://127.0.0.1:${server.address().port}/`)
+      if (scenario.damaged) await recoveryFlow(page, check)
       // The states of the settings read are shown in Ajustes, so it is opened first.
       await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
       if (scenario.provider) await providerFlow(page, scenario, check)
       if (scenario.vault) await vaultFlow(page, check)
+      if (scenario.data) await dataFlow(page, check)
       if (scenario.provider && scenario.mode === 'ready') await agentsFlow(page, check)
       if (scenario.mode === 'chat') await chatFlow(page, scenario, check)
       const values = page.getByTestId('settings-values')
@@ -1748,10 +1856,10 @@ try {
         const count = (command) => calls.filter((call) => call.command === command).length
         check(calls.length >= 2, 'the interface calls the shell for settings and projects')
         check(
-          calls.every((call) => [...READ_COMMANDS, 'settings_set', ...PROVIDER_WRITES, ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES].includes(call.command)),
+          calls.every((call) => [...READ_COMMANDS, 'settings_set', ...PROVIDER_WRITES, ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES, ...DATA_WRITES].includes(call.command)),
           'only the read commands, the setting saves, the provider writes and the chat commands are called',
         )
-        const reads = calls.filter((call) => ![...PROVIDER_WRITES, 'settings_set', ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES].includes(call.command))
+        const reads = calls.filter((call) => ![...PROVIDER_WRITES, 'settings_set', ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES, ...DATA_WRITES].includes(call.command))
         check(
           reads.every((call) =>
             call.command === 'context_tree'
