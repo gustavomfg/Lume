@@ -11,6 +11,7 @@ pub mod engineering_intelligence;
 pub mod file_change;
 pub mod ipc;
 pub mod json;
+pub mod library;
 pub mod limits;
 pub mod log_redaction;
 pub mod operation_recovery;

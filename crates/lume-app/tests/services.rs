@@ -251,22 +251,29 @@ fn conversations_are_listed_with_their_workspace() {
     let scratch = Scratch::new("conversations");
     let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
     let store = persistence.store.lock().expect("not poisoned");
+    let project = scratch.path().to_string_lossy().into_owned();
+    store.workspaces().touch(&project).expect("saved");
+    store
+        .conversations()
+        .create("/work/elsewhere")
+        .expect("the conversation of another project is created");
     let created = store
         .conversations()
-        .create("/work/project")
+        .create(&project)
         .expect("the conversation is created");
 
     let request = ConversationPageRequest {
+        workspace: project.clone(),
         limit: 10,
         cursor: None,
     };
-    let page = services::conversations_page(&store, &request).expect("conversations are read");
+    let page = services::conversations_page(&store, &[], &request).expect("conversations are read");
 
     assert!(!page.has_more);
     assert_eq!(page.next_cursor, None);
     assert_eq!(page.items.len(), 1);
     assert_eq!(page.items[0].id, created.id);
-    assert_eq!(page.items[0].workspace, "/work/project");
+    assert_eq!(page.items[0].workspace, project);
     assert_eq!(page.items[0].created_at, created.created_at);
     assert_eq!(page.items[0].updated_at, created.updated_at);
 }
@@ -278,11 +285,17 @@ fn conversation_pages_follow_the_cursor_and_report_more() {
     let scratch = Scratch::new("conversation-pages");
     let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
     let store = persistence.store.lock().expect("not poisoned");
+    let project = scratch.path().to_string_lossy().into_owned();
+    store.workspaces().touch(&project).expect("saved");
+    store
+        .conversations()
+        .create("/work/elsewhere")
+        .expect("the conversation of another project is created");
     let created: Vec<_> = (0..3)
         .map(|_| {
             store
                 .conversations()
-                .create("/work/project")
+                .create(&project)
                 .expect("the conversation is created")
         })
         .collect();
@@ -291,9 +304,16 @@ fn conversation_pages_follow_the_cursor_and_report_more() {
     let mut cursor = None;
     let mut pages = 0;
     loop {
-        let page =
-            services::conversations_page(&store, &ConversationPageRequest { limit: 1, cursor })
-                .expect("a page is read");
+        let page = services::conversations_page(
+            &store,
+            &[],
+            &ConversationPageRequest {
+                workspace: project.clone(),
+                limit: 1,
+                cursor,
+            },
+        )
+        .expect("a page is read");
         pages += 1;
         assert_eq!(page.items.len(), 1, "one conversation per page");
         assert_eq!(
