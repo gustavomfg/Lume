@@ -1159,7 +1159,7 @@ fn lock(store: &Mutex<Store>) -> Result<MutexGuard<'_, Store>, CommandError> {
     store.lock().map_err(|_| CommandError::Internal)
 }
 
-async fn blocking<T, F>(work: F) -> Result<T, CommandError>
+pub(crate) async fn blocking<T, F>(work: F) -> Result<T, CommandError>
 where
     T: Send + 'static,
     F: FnOnce() -> Result<T, CommandError> + Send + 'static,

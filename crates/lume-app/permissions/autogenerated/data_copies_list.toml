@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-data-copies-list"
+description = "Enables the data_copies_list command without any pre-configured scope."
+commands.allow = ["data_copies_list"]
+
+[[permission]]
+identifier = "deny-data-copies-list"
+description = "Denies the data_copies_list command without any pre-configured scope."
+commands.deny = ["data_copies_list"]
