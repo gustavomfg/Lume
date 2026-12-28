@@ -9,6 +9,7 @@ mod chat_panel;
 mod context_picker;
 mod diff;
 mod dom;
+mod index_panel;
 mod ipc;
 mod markdown;
 mod model_picker;
