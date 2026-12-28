@@ -952,7 +952,7 @@ pub(crate) fn persistence(_: lume_db::Error) -> CommandError {
     CommandError::Persistence
 }
 
-fn lock(store: &Mutex<Store>) -> Result<MutexGuard<'_, Store>, CommandError> {
+pub(crate) fn lock(store: &Mutex<Store>) -> Result<MutexGuard<'_, Store>, CommandError> {
     store.lock().map_err(|_| CommandError::Internal)
 }
 

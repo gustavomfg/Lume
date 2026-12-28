@@ -70,6 +70,10 @@
     "allow-file-change-undo-unprotected",
     "allow-project-health-report",
     "allow-project-health-evaluate",
-    "allow-project-health-resolve-insight"
+    "allow-project-health-resolve-insight",
+    "allow-validation-overview",
+    "allow-validation-start",
+    "allow-validation-cancel",
+    "allow-operations-interrupted"
   ]
 }

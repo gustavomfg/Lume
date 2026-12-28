@@ -21,6 +21,7 @@ pub mod model_catalog;
 pub mod navigation;
 pub mod project_health;
 pub mod project_index;
+pub mod project_validation;
 pub mod protected_undo;
 pub mod provider_chat;
 pub mod provider_transport;
@@ -29,10 +30,14 @@ pub mod services;
 pub mod startup_recovery;
 pub mod suggestion_analysis;
 pub mod updater;
+pub mod validation_process;
 pub mod window;
 pub mod workspace_scope;
 
 use tauri::{Manager, Runtime};
+
+/// How long the end of the application waits for a check to be ended and recorded.
+const SHUT_DOWN_PATIENCE: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// The commands of the first slice, as one handler. The same list is the one the
 /// build script grants to the capabilities, in `command_names::ALL`.
@@ -104,6 +109,10 @@ fn every_command<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send 
         project_health::project_health_report,
         project_health::project_health_evaluate,
         project_health::project_health_resolve_insight,
+        project_validation::validation_overview,
+        project_validation::validation_start,
+        project_validation::validation_cancel,
+        project_validation::operations_interrupted,
     ]
 }
 
@@ -148,6 +157,7 @@ pub fn run() {
                     std::env::var_os("HOME"),
                 )
             };
+            let validation = project_validation::ValidationControl::starting_now();
             match startup_recovery::open_or_recover(&directory, keys)? {
                 startup_recovery::Startup::Ready(persistence) => {
                     app.manage(persistence);
@@ -163,6 +173,7 @@ pub fn run() {
             app.manage(std::sync::Arc::new(
                 rollback_worker::RollbackService::beside_application(),
             ));
+            app.manage(std::sync::Arc::new(validation));
             window::create_main_window(app)?;
             Ok(())
         });
@@ -174,9 +185,16 @@ pub fn run() {
         .build(context)
         .expect("error while running the Lume shell")
         .run(|app, event| {
-            if let tauri::RunEvent::Exit = event
-                && let Some(undo) =
-                    app.try_state::<std::sync::Arc<rollback_worker::RollbackService>>()
+            if !matches!(event, tauri::RunEvent::Exit) {
+                return;
+            }
+            // Neither a check of the project nor an undo outlives the window. The check is ended and recorded first.
+            if let Some(validation) =
+                app.try_state::<std::sync::Arc<project_validation::ValidationControl>>()
+            {
+                validation.shut_down(SHUT_DOWN_PATIENCE);
+            }
+            if let Some(undo) = app.try_state::<std::sync::Arc<rollback_worker::RollbackService>>()
             {
                 undo.shutdown();
             }

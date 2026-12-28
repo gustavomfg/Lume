@@ -18,6 +18,7 @@ pub mod schema;
 mod statistics;
 pub mod store;
 pub mod transaction;
+pub mod validation_store;
 
 pub use runtime::{Database, OpenOptions};
 pub use statistics::StatisticsOutcome;

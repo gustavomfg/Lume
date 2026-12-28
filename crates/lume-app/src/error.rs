@@ -109,6 +109,14 @@ pub enum CommandError {
     IndexBusy,
     /// The request names an insight that is not open in the project.
     UnknownInsight,
+    /// A check of a project is already running. The new one is not started.
+    ValidationBusy,
+    /// The manifests of the project do not offer the check. Nothing runs.
+    CheckUnavailable,
+    /// The program of the check was not found outside the project. Nothing runs.
+    CheckProgramMissing,
+    /// This system does not let the shell end a whole process tree. Nothing runs.
+    ValidationUnsupported,
 }
 
 impl CommandError {
@@ -164,6 +172,10 @@ impl CommandError {
             Self::RecoveryNotNeeded => "recovery-not-needed",
             Self::IndexBusy => "index-busy",
             Self::UnknownInsight => "unknown-insight",
+            Self::ValidationBusy => "validation-busy",
+            Self::CheckUnavailable => "check-unavailable",
+            Self::CheckProgramMissing => "check-program-missing",
+            Self::ValidationUnsupported => "validation-unsupported",
         }
     }
 
@@ -267,6 +279,16 @@ impl CommandError {
             Self::RecoveryNotNeeded => "O banco de dados está aberto. Não há o que recuperar.",
             Self::IndexBusy => "Já existe uma indexação em andamento.",
             Self::UnknownInsight => "Este ponto não está mais aberto.",
+            Self::ValidationBusy => "Já existe uma verificação em andamento.",
+            Self::CheckUnavailable => {
+                "O projeto não oferece mais esta verificação. Nada foi executado."
+            }
+            Self::CheckProgramMissing => {
+                "O programa desta verificação não foi encontrado fora da pasta do projeto. Nada foi executado."
+            }
+            Self::ValidationUnsupported => {
+                "O Lume ainda não executa verificações neste sistema. Nada foi executado."
+            }
         }
     }
 }
