@@ -9,7 +9,8 @@ use lume_app::{library, services};
 use lume_core::brain_memory::{BrainMemoryKind, BrainMemoryStatus};
 use lume_core::ipc::ai::SaveAssistantRequest;
 use lume_core::ipc::brain::{BrainMemoryCreateRequest, BrainMemoryUpdateRequest};
-use lume_core::library::{MemoryListRequest, MessagesRequest};
+use lume_core::library::{ManualSuggestionRequest, MemoryListRequest, MessagesRequest};
+use lume_core::suggestions::{SuggestionCategory, SuggestionSeverity, SuggestionStatus};
 use lume_db::store::Store;
 use serde_json::{Value, json};
 
@@ -171,4 +172,34 @@ fn the_memories_of_a_project_are_read_in_pages_and_by_status() {
         library::memories_page(&store, &[], &request(0, 5, None)),
         Err(CommandError::UnknownWorkspace)
     );
+}
+
+#[test]
+fn a_written_suggestion_joins_the_latest_ones_and_is_not_repeated_while_it_is_open() {
+    let (_scratch, persistence, path) = opened("library-suggestion");
+    let store = persistence.store.lock().expect("not poisoned");
+    let add = |title: &str| {
+        let (workspace, input) = ManualSuggestionRequest {
+            workspace: path.clone(),
+            title: title.to_string(),
+            description: "Falta um teste".to_string(),
+            category: SuggestionCategory::Testing,
+            severity: SuggestionSeverity::Low,
+            affected_files: vec!["src/lib.rs".to_string()],
+        }
+        .into_input()
+        .expect("inside the contract");
+        library::suggestion_add(&store, &[], &workspace, &input)
+    };
+    let first = add("Testar o parser").expect("stored");
+    assert_eq!(first.status, SuggestionStatus::New);
+    assert!(first.evidence.is_empty(), "nothing was verified");
+    let second = add("Testar a leitura").expect("stored");
+    assert_eq!(second.conversation_id, first.conversation_id);
+    assert_eq!(add("testar  o PARSER"), Err(CommandError::SuggestionExists));
+    store
+        .suggestions()
+        .set_status(&first.id, SuggestionStatus::Resolved, None)
+        .expect("resolved");
+    add("Testar o parser").expect("a closed one can be written again");
 }
