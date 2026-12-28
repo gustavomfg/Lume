@@ -50,6 +50,14 @@ pub const AGENTS_SET: &str = "agents_set";
 pub const AGENTS_RESTORE: &str = "agents_restore";
 pub const VAULT_STATUS: &str = "vault_status";
 pub const VAULT_RESET: &str = "vault_reset";
+pub const DATA_EXPORT: &str = "data_export";
+pub const DATA_IMPORT_OPEN: &str = "data_import_open";
+pub const DATA_IMPORT_CONFIRM: &str = "data_import_confirm";
+pub const DATA_IMPORT_CANCEL: &str = "data_import_cancel";
+pub const DATA_COPIES_LIST: &str = "data_copies_list";
+pub const DATA_COPY_CREATE: &str = "data_copy_create";
+pub const RECOVERY_STATUS: &str = "recovery_status";
+pub const RECOVERY_RESTORE: &str = "recovery_restore";
 
 pub const ALL: &[&str] = &[
     SETTINGS_GET,
@@ -100,4 +108,12 @@ pub const ALL: &[&str] = &[
     AGENTS_RESTORE,
     VAULT_STATUS,
     VAULT_RESET,
+    DATA_EXPORT,
+    DATA_IMPORT_OPEN,
+    DATA_IMPORT_CONFIRM,
+    DATA_IMPORT_CANCEL,
+    DATA_COPIES_LIST,
+    DATA_COPY_CREATE,
+    RECOVERY_STATUS,
+    RECOVERY_RESTORE,
 ];

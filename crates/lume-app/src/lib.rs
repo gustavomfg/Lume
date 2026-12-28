@@ -11,6 +11,7 @@ pub mod commands;
 pub mod consent;
 pub mod context_files;
 pub mod credentials;
+pub mod data_backup;
 pub mod error;
 pub mod file_changes;
 pub mod logging;
@@ -19,6 +20,7 @@ pub mod navigation;
 pub mod provider_chat;
 pub mod provider_transport;
 pub mod services;
+pub mod startup_recovery;
 pub mod suggestion_analysis;
 pub mod updater;
 pub mod window;
@@ -26,10 +28,9 @@ pub mod workspace_scope;
 
 use tauri::{Manager, Runtime};
 
-/// The commands of the first slice, as a handler for the application builder. The same list is the one the
+/// The commands of the first slice, as one handler. The same list is the one the
 /// build script grants to the capabilities, in `command_names::ALL`.
-pub fn command_handler<R: Runtime>()
--> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
+fn every_command<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
     tauri::generate_handler![
         commands::settings_get,
         commands::settings_set,
@@ -79,7 +80,29 @@ pub fn command_handler<R: Runtime>()
         commands::agents_list,
         commands::agents_set,
         commands::agents_restore,
+        data_backup::data_export,
+        data_backup::data_import_open,
+        data_backup::data_import_confirm,
+        data_backup::data_import_cancel,
+        data_backup::data_copies_list,
+        data_backup::data_copy_create,
+        startup_recovery::recovery_status,
+        startup_recovery::recovery_restore,
     ]
+}
+
+/// The handler of the application: every command, behind the check of a damaged database. Without a database there is no
+/// persistence to hand to the commands, so only the recovery ones run.
+pub fn command_handler<R: Runtime>()
+-> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send + Sync + 'static {
+    let run = every_command();
+    move |invoke| {
+        if startup_recovery::refuses(invoke.message.webview_ref(), invoke.message.command()) {
+            invoke.resolver.reject(error::CommandError::DatabaseDamaged);
+            return true;
+        }
+        run(invoke)
+    }
 }
 
 /// The context of the shell, generated from `tauri.conf.json`. Every caller takes it from here, and only this
@@ -100,17 +123,24 @@ pub fn run() {
             let configured = std::env::var_os(bootstrap::DATA_DIRECTORY_VARIABLE);
             let isolated = configured.is_some();
             let directory = bootstrap::resolve_data_directory(configured, default)?;
-            let mut persistence = bootstrap::open(&directory)?;
             // With `--data-dir` the local master key stays inside that folder, apart from the real installation.
-            if !isolated
-                && let Some(keys) = credentials::user_key_directory(
+            let keys = if isolated {
+                None
+            } else {
+                credentials::user_key_directory(
                     std::env::var_os("XDG_DATA_HOME"),
                     std::env::var_os("HOME"),
                 )
-            {
-                persistence.key_directory = keys;
+            };
+            match startup_recovery::open_or_recover(&directory, keys)? {
+                startup_recovery::Startup::Ready(persistence) => {
+                    app.manage(persistence);
+                }
+                startup_recovery::Startup::Damaged(recovery) => {
+                    app.manage(std::sync::Arc::new(recovery));
+                }
             }
-            app.manage(persistence);
+            app.manage(std::sync::Arc::new(data_backup::PendingImport::default()));
             app.manage(std::sync::Arc::new(provider_chat::ChatControl::default()));
             app.manage(std::sync::Arc::new(model_catalog::ModelCatalog::default()));
             window::create_main_window(app)?;

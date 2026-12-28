@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-data-import-open"
+description = "Enables the data_import_open command without any pre-configured scope."
+commands.allow = ["data_import_open"]
+
+[[permission]]
+identifier = "deny-data-import-open"
+description = "Denies the data_import_open command without any pre-configured scope."
+commands.deny = ["data_import_open"]

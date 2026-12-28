@@ -52,6 +52,14 @@
     "allow-agents-set",
     "allow-agents-restore",
     "allow-vault-status",
-    "allow-vault-reset"
+    "allow-vault-reset",
+    "allow-data-export",
+    "allow-data-import-open",
+    "allow-data-import-confirm",
+    "allow-data-import-cancel",
+    "allow-data-copies-list",
+    "allow-data-copy-create",
+    "allow-recovery-status",
+    "allow-recovery-restore"
   ]
 }
