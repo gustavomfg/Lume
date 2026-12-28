@@ -2834,7 +2834,8 @@ button {
 }
 
 .form__files {
-  width: 100%;
+  padding: 10px 12px;
+  resize: vertical;
 }
 
 .picker__cancel {
