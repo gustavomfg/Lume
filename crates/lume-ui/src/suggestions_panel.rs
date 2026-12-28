@@ -27,6 +27,8 @@ use lume_core::suggestion_analysis::{EXTERNAL_DETAIL, EXTERNAL_SOURCE, VERIFIED_
 const REASON_ID: &str = "sugg-reason";
 use crate::select::{self, Choice};
 use crate::sidebar::{self, Shared};
+use crate::suggestion_form;
+use lume_core::library::MANUAL_SOURCE;
 
 const LIST: &str = "suggestions_list";
 const ANALYZE: &str = "suggestions_analyze";
@@ -514,6 +516,7 @@ pub fn panel(state: SuggestionsState, context: ContextState) -> impl IntoView {
                     }}
                 </div>
             </div>
+            {suggestion_form::form(state.shared)}
             {move || match state.run.get() {
                 RunView::Idle => ().into_any(),
                 RunView::Running { target, characters } => {
@@ -654,7 +657,9 @@ fn row(state: SuggestionsState, suggestion: Suggestion) -> impl IntoView {
                     {title}
                 </div>
                 <div class="item__desc">{meta}</div>
-                {if external {
+                {if suggestion.source == MANUAL_SOURCE {
+                    Some(view! { <div class="item__desc">"Escrita por você"</div> }.into_any())
+                } else if external {
                     Some(view! { <div class="item__desc sugg-row__unverified" data-testid="suggestion-external">"Afirmação externa, não verificada"</div> }.into_any())
                 } else {
                     (!verified).then(|| view! { <div class="item__desc sugg-row__unverified">"Evidência não verificada"</div> }.into_any())
@@ -796,7 +801,9 @@ fn details(
         })}
         <div class="eyebrow">"Evidência"</div>
         {external.then(|| view! { <p class="note" data-testid="suggestion-external-note">"Afirmação externa, não verificada. "{EXTERNAL_DETAIL}</p> })}
-        {if evidence.is_empty() {
+        {if suggestion.source == MANUAL_SOURCE {
+            view! { <p class="note">"Escrita por você, sem trecho conferido."</p> }.into_any()
+        } else if evidence.is_empty() {
             view! { <p class="note">"Evidência não verificada: nenhum trecho citado pelo modelo bateu com os arquivos enviados."</p> }.into_any()
         } else {
             evidence

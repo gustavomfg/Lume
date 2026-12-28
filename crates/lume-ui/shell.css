@@ -2815,3 +2815,24 @@ button {
 .sugg-row__actions[hidden] {
   display: none;
 }
+
+/* A short form in the page: the suggestion a person writes, and a memory. */
+.form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.form__wide,
+.form__files {
+  width: 100%;
+}
+
+.form__files {
+  width: 100%;
+}
