@@ -25,7 +25,7 @@ use crate::workspaces::WorkspacesView;
 fn saved_model_id(bindings: Option<&ModelBindingsView>) -> String {
     bindings
         .and_then(|bindings| bindings.default_binding.as_ref())
-        .map(|model| model.model_id.clone())
+        .map(|model| model.choice())
         .unwrap_or_default()
 }
 
@@ -37,10 +37,14 @@ enum Chooser {
     Fallback(String),
 }
 
-/// The id of the model saved for the current project, or empty.
+/// The model saved for the current project as the person reads it, or empty.
 fn model_picker_saved(shared: Shared) -> String {
     shared.bindings.with(|view| match view {
-        Some(ProviderView::Ready(bindings)) => saved_model_id(bindings.as_ref()),
+        Some(ProviderView::Ready(Some(bindings))) => bindings
+            .default_binding
+            .as_ref()
+            .map(|model| model.label())
+            .unwrap_or_default(),
         _ => String::new(),
     })
 }
@@ -598,14 +602,14 @@ pub fn model_group(shared: Shared) -> impl IntoView {
                 }}
                 <div class="item">
                     <div class="item__txt">
-                        <div class="item__name">"Chat com o OpenRouter"</div>
+                        <div class="item__name">"Chat com o modelo"</div>
                         <div class="item__desc">{move || chat::switch_words(chat_on())}</div>
                     </div>
                     <button
                         class="switch"
                         type="button"
                         role="switch"
-                        aria-label="Chat com o OpenRouter"
+                        aria-label="Chat com o modelo"
                         data-testid="chat-switch"
                         aria-checked=move || chat_on().to_string()
                         disabled=move || chat_busy.get() || !matches!(shared.chat.get(), ProviderView::Ready(_))

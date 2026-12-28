@@ -9,8 +9,15 @@ use crate::browser_guard;
 use crate::changes_panel;
 use crate::chat_panel;
 use crate::context_picker;
+use crate::conversations_panel;
+use crate::data_panel;
 use crate::dom;
+use crate::health_panel;
+use crate::index_panel;
 use crate::ipc;
+use crate::library_panel::Area;
+use crate::local_panel;
+use crate::memory_panel;
 use crate::model_picker;
 use crate::provider::ProviderView;
 use crate::settings::{self, SettingsView};
@@ -18,6 +25,7 @@ use crate::settings_panel;
 use crate::sidebar::{self, Shared};
 use crate::suggestions_panel;
 use crate::theme::Theme;
+use crate::validation_panel;
 use crate::workspaces::{self, WorkspacesView};
 
 /// The three modes of the window.
@@ -68,6 +76,9 @@ pub fn App() -> impl IntoView {
         suggestions_requests: RwSignal::new(0),
         suggestions_version: RwSignal::new(0),
         agent_edit: RwSignal::new(None),
+        local: local_panel::LocalState::new(),
+        library: RwSignal::new(None),
+        chat_requests: RwSignal::new(0),
     };
     let settings_open = shared.settings_open;
 
@@ -99,6 +110,9 @@ pub fn App() -> impl IntoView {
     // Construir and Documentar show their changes, and the conversation of the mode is one tab away.
     let work_tab = RwSignal::new(WorkTab::Changes);
     suggestions.watch();
+    let index = index_panel::IndexState::new(shared);
+    let health = health_panel::HealthState::new(shared);
+    let validation = validation_panel::ValidationState::new(shared);
     // The question is asked in the mode on screen, so its agent and its rule are that mode's.
     Effect::new(move |_| chat.set_mode(mode_key(mode.get())));
     // The findings line under an answer opens Sugestões.
@@ -111,8 +125,20 @@ pub fn App() -> impl IntoView {
         }
         count
     });
+    // A saved conversation that is continued opens the chat.
+    Effect::new(move |previous: Option<u64>| {
+        let count = shared.chat_requests.get();
+        if previous.is_some_and(|previous| previous != count) {
+            set_mode.set(Mode::Review);
+            review_tab.set(ReviewTab::Conversation);
+            shared.close_settings();
+        }
+        count
+    });
+    // Whether the mode is on screen, and not Ajustes or an area of the library.
+    let in_mode = move || !settings_open.get() && shared.library.get().is_none();
     let in_chat = move || {
-        !settings_open.get()
+        in_mode()
             && match mode.get() {
                 Mode::Review => review_tab.get() == ReviewTab::Conversation,
                 Mode::Build | Mode::Docs => work_tab.get() == WorkTab::Conversation,
@@ -194,7 +220,7 @@ pub fn App() -> impl IntoView {
         count
     });
 
-    let pressed = move |target: Mode| (!settings_open.get() && mode.get() == target).to_string();
+    let pressed = move |target: Mode| (in_mode() && mode.get() == target).to_string();
     let open_mode = move |chosen: Mode| {
         work_tab.set(WorkTab::Changes);
         set_mode.set(chosen);
@@ -268,10 +294,10 @@ pub fn App() -> impl IntoView {
                     </div>
                     </div>
                     <div class=move || {
-                        if settings_open.get() {
-                            "topbar__end is-hidden"
-                        } else {
+                        if in_mode() {
                             "topbar__end"
+                        } else {
+                            "topbar__end is-hidden"
                         }
                     }>
                         <button
@@ -312,6 +338,56 @@ pub fn App() -> impl IntoView {
                                 })}
                             </button>
                         })}
+                        {move || (mode.get() == Mode::Review).then(|| view! {
+                            <button
+                                class=move || {
+                                    if review_tab.get() == ReviewTab::Index {
+                                        "icon-btn row lamp is-active"
+                                    } else {
+                                        "icon-btn row lamp"
+                                    }
+                                }
+                                type="button"
+                                aria-label="Índice do projeto"
+                                title="Índice do projeto"
+                                data-testid="open-index"
+                                aria-pressed=move || (review_tab.get() == ReviewTab::Index).to_string()
+                                on:click=move |_| review_tab.update(|tab| {
+                                    *tab = if *tab == ReviewTab::Index {
+                                        ReviewTab::Conversation
+                                    } else {
+                                        ReviewTab::Index
+                                    }
+                                })
+                            >
+                                {search_icon()}
+                            </button>
+                        })}
+                        {move || (mode.get() == Mode::Review).then(|| view! {
+                            <button
+                                class=move || {
+                                    if review_tab.get() == ReviewTab::Health {
+                                        "icon-btn row lamp is-active"
+                                    } else {
+                                        "icon-btn row lamp"
+                                    }
+                                }
+                                type="button"
+                                aria-label="Saúde do projeto"
+                                title="Saúde do projeto"
+                                data-testid="open-health"
+                                aria-pressed=move || (review_tab.get() == ReviewTab::Health).to_string()
+                                on:click=move |_| review_tab.update(|tab| {
+                                    *tab = if *tab == ReviewTab::Health {
+                                        ReviewTab::Conversation
+                                    } else {
+                                        ReviewTab::Health
+                                    }
+                                })
+                            >
+                                {pulse_icon()}
+                            </button>
+                        })}
                         {move || (mode.get() != Mode::Review).then(|| view! {
                             <button
                                 class=move || {
@@ -345,18 +421,30 @@ pub fn App() -> impl IntoView {
                     id="main"
                 >
                     <div class="stack">
+                        {data_panel::notice()}
+                        {validation_panel::interrupted_notice(shared)}
                         {move || {
                             if settings_open.get() {
                                 settings_panel::settings_panel(settings_view, saving, save_error, save_setting, read_settings, shared, theme, choose_theme, glass, flat_layers).into_any()
+                            } else if let Some(area) = shared.library.get() {
+                                match area {
+                                    Area::Conversations => conversations_panel::panel(shared, chat).into_any(),
+                                    Area::Memory => memory_panel::panel(shared).into_any(),
+                                }
                             } else {
                                 match mode.get() {
                                     Mode::Review => match review_tab.get() {
                                         ReviewTab::Conversation => chat_panel::thread(chat).into_any(),
                                         ReviewTab::Suggestions => suggestions_panel::panel(suggestions, context).into_any(),
+                                        ReviewTab::Index => index_panel::panel(index).into_any(),
+                                        ReviewTab::Health => health_panel::panel(health, move || review_tab.set(ReviewTab::Index)).into_any(),
                                     },
                                     Mode::Build => match work_tab.get() {
                                         WorkTab::Conversation => chat_panel::thread(chat).into_any(),
-                                        WorkTab::Changes => changes_panel::panel(shared, changes_panel::Scope::Build).into_any(),
+                                        WorkTab::Changes => view! {
+                                            {changes_panel::panel(shared, changes_panel::Scope::Build)}
+                                            {validation_panel::panel(validation)}
+                                        }.into_any(),
                                     },
                                     Mode::Docs => match work_tab.get() {
                                         WorkTab::Conversation => chat_panel::thread(chat).into_any(),
@@ -368,7 +456,7 @@ pub fn App() -> impl IntoView {
                     </div>
                 </main>
                 {move || in_chat().then(|| view! {
-                    <div class="ctx-dock">{context_picker::summary(context, "ctx-open-chat")}</div>
+                    <div class="ctx-dock">{context_picker::summary(context, context_picker::CHAT_SUMMARY_ID)}</div>
                     {chat_panel::composer(chat)}
                 })}
             </div>
@@ -399,6 +487,10 @@ fn mode_key(mode: Mode) -> &'static str {
 enum ReviewTab {
     Conversation,
     Suggestions,
+    /// The project's local index, which the magnifier in the top bar opens.
+    Index,
+    /// The evaluation of the project from local data, which the pulse in the top bar opens.
+    Health,
 }
 
 fn lamp_icon() -> impl IntoView {
@@ -411,12 +503,15 @@ fn lamp_icon() -> impl IntoView {
     }
 }
 
-/// The trail of the top bar: the current project and the mode, or only Ajustes while they are open.
+/// The trail of the top bar: the current project and the mode or the area of the library, or only Ajustes while they are open.
 fn crumb_view(shared: Shared, mode: Mode, settings_open: bool) -> AnyView {
     if settings_open {
         return view! { <b>"Ajustes"</b> }.into_any();
     }
     let project = sidebar::current_name(shared).unwrap_or_else(|| "Nenhum projeto".to_string());
+    if let Some(area) = shared.library.get() {
+        return view! { <b>{project}</b> " · " {area.label()} }.into_any();
+    }
     let mode_label = match mode {
         Mode::Review => "Revisar",
         Mode::Build => "Construir",
@@ -455,6 +550,23 @@ fn sun_icon() -> impl IntoView {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4" />
             <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+        </svg>
+    }
+}
+
+fn search_icon() -> impl IntoView {
+    view! {
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.8-3.8" />
+        </svg>
+    }
+}
+
+fn pulse_icon() -> impl IntoView {
+    view! {
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12h4l3-8 4 16 3-8h4" />
         </svg>
     }
 }

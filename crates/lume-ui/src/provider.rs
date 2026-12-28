@@ -4,6 +4,8 @@
 //! reply. The replies carry no key, and each reply is checked with `deny_unknown_fields`, so a reply that carried one
 //! would be refused as an invalid response rather than shown.
 
+use lume_core::ai::local::ModelRoute;
+use lume_core::ai::model::ModelReference;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
@@ -21,7 +23,7 @@ pub const CONSENT_GRANT: &str = "provider_consent_grant";
 pub const CONSENT_REVOKE: &str = "provider_consent_revoke";
 /// The model bindings of a project, read for the model field. The reply is the bindings, or `null`.
 pub const MODEL_READ: &str = "models_bindings_get";
-/// The default OpenRouter model of a project, set or cleared.
+/// The default model of a project, set or cleared.
 pub const MODEL_SET: &str = "models_set_default_model";
 
 /// The commands of the credential vault. Neither takes an argument, and neither reply carries a secret.
@@ -101,6 +103,28 @@ pub struct ConsentStatus {
 pub struct ModelRef {
     pub provider_id: String,
     pub model_id: String,
+}
+
+impl ModelRef {
+    /// The provider that answers with this model, or `None` when it does not answer the chat.
+    pub fn route(&self) -> Option<ModelRoute> {
+        ModelRoute::from_reference(&ModelReference {
+            provider_id: self.provider_id.clone(),
+            model_id: self.model_id.clone(),
+        })
+    }
+
+    /// The model as one text, as the pickers and the shell exchange it.
+    pub fn choice(&self) -> String {
+        self.route()
+            .map_or_else(|| self.model_id.clone(), |route| route.choice())
+    }
+
+    /// The model as the person reads it: a local one names its provider.
+    pub fn label(&self) -> String {
+        self.route()
+            .map_or_else(|| self.model_id.clone(), |route| route.label())
+    }
 }
 
 /// The bindings of a project, as the model field reads them. Every field the shell can send is listed, so a reply with

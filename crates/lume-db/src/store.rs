@@ -5,7 +5,7 @@
 //! records the operations that the last run left running, and the two workflows that span several repositories run in
 //! one transaction or in a fixed order.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
 use serde_json::Value;
@@ -83,6 +83,11 @@ impl Store {
 
     pub fn connection(&self) -> &Connection {
         self.database.connection()
+    }
+
+    /// Copies the database to a recovery point. See [`Database::create_recovery_snapshot`].
+    pub fn create_recovery_snapshot(&self, retain: usize) -> Result<PathBuf> {
+        self.database.create_recovery_snapshot(retain)
     }
 
     /// Checkpoints the write-ahead log and closes the database.

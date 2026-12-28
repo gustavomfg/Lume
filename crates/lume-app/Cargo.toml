@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 lume-core = { path = "../lume-core" }
 lume-db = { path = "../lume-db" }
+lume-native = { path = "../lume-native" }
 lume-secrets = { path = "../lume-secrets" }
 serde.workspace = true
 serde_json.workspace = true
@@ -20,6 +21,10 @@ thiserror.workspace = true
 uuid.workspace = true
 reqwest.workspace = true
 rustls.workspace = true
+
+# Ends the process group of a check ("Validar"). The other systems have no such group, and run no check.
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
 
 [features]
 # Serves the interface from the embedded frontend instead of the dev URL. Tauri's own CLI enables it for

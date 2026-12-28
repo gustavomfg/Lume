@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::limits::file_change::{
     MAXIMUM_CLOSED_CHANGES, MAXIMUM_FILE_BYTES, MAXIMUM_OPEN_CHANGES, MAXIMUM_PATH_BYTES,
 };
+use crate::undo::{self, UndoAttempt, UndoMoved, UndoOutcome};
 
 /// The state of a change. A change is created pending; approving it applies it; undoing an applied change undoes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,11 +57,28 @@ pub struct FileChange {
     /// a change of a journal written before agents were recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<crate::agent::AgentMode>,
+    /// How the last protected undo ended, when it did not undo the change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undo: Option<UndoAttempt>,
+    /// The relative paths of the files that protected undos moved aside in the project, or may have moved. They are never
+    /// deleted by the shell.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub retained: Vec<String>,
 }
 
-/// What the interface sends to propose a change.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+impl FileChange {
+    /// Whether the undo without the worker may be offered: the change is applied, and the last protected undo could not
+    /// run and certainly moved nothing.
+    pub fn allows_unprotected_undo(&self) -> bool {
+        self.status == FileChangeStatus::Applied
+            && self
+                .undo
+                .is_some_and(|attempt| attempt.allows_unprotected())
+    }
+}
+
+/// A change an answer proposes, before the shell reads the file it changes. The window never sends one.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileChangeProposal {
     pub workspace: String,
     pub path: String,
@@ -124,6 +142,58 @@ impl FileChangeJournal {
         }
         change.status = next;
         Ok(())
+    }
+
+    /// Records that a protected undo is about to start, before anything moves. If the shell stops before the end is known,
+    /// the journal already says that the result is unknown and names the file that may remain.
+    pub fn begin_undo(&mut self, id: &str, retained: &str) -> Result<(), JournalRefusal> {
+        let change = self.applied_mut(id)?;
+        change.undo = Some(UndoAttempt {
+            outcome: UndoOutcome::Unknown,
+            moved: UndoMoved::Possibly,
+        });
+        change.retained.push(retained.to_string());
+        let excess = change.retained.len().saturating_sub(undo::MAXIMUM_RETAINED);
+        change.retained.drain(..excess);
+        Ok(())
+    }
+
+    /// Records a protected undo that did not undo the change. The change stays applied. `retained` leaves the list only
+    /// when the attempt certainly moved nothing.
+    pub fn fail_undo(
+        &mut self,
+        id: &str,
+        attempt: UndoAttempt,
+        retained: Option<&str>,
+    ) -> Result<(), JournalRefusal> {
+        let change = self.applied_mut(id)?;
+        change.undo = Some(attempt);
+        if attempt.moved == UndoMoved::No {
+            change
+                .retained
+                .retain(|path| Some(path.as_str()) != retained);
+        }
+        Ok(())
+    }
+
+    /// Records a protected undo that the worker verified.
+    pub fn finish_undo(&mut self, id: &str) -> Result<(), JournalRefusal> {
+        let change = self.applied_mut(id)?;
+        change.status = FileChangeStatus::Undone;
+        change.undo = None;
+        Ok(())
+    }
+
+    fn applied_mut(&mut self, id: &str) -> Result<&mut FileChange, JournalRefusal> {
+        let change = self
+            .changes
+            .iter_mut()
+            .find(|change| change.id == id)
+            .ok_or(JournalRefusal::Unknown)?;
+        if change.status != FileChangeStatus::Applied {
+            return Err(JournalRefusal::InvalidTransition);
+        }
+        Ok(change)
     }
 
     fn drop_oldest_closed(&mut self) {
@@ -287,7 +357,7 @@ pub fn is_sensitive_name(name: &str) -> bool {
 /// Checks the relative path of a change and returns its names. The path must be relative, use `/`, have no empty, `.` or
 /// `..` name, no NUL or other control character, no backslash, no colon, no character that looks like a dot or a slash,
 /// no percent escape, and no name that Windows would read differently (a trailing dot or space, a device name such as
-/// `NUL` or `COM1`). No name may be sensitive, and the path may not reach a file that runs by itself (`runs_by_itself`).
+/// `NUL` or `COM1`). No name may be one that a protected undo keeps (`undo::is_retained_name`). No name may be sensitive, and the path may not reach a file that runs by itself (`runs_by_itself`).
 pub fn check_relative_path(path: &str) -> Result<Vec<String>, PathRefusal> {
     if path.is_empty() {
         return Err(PathRefusal::Empty);
@@ -316,6 +386,9 @@ pub fn check_relative_path(path: &str) -> Result<Vec<String>, PathRefusal> {
             return Err(PathRefusal::Forbidden);
         }
         if is_windows_reserved(&name.to_ascii_lowercase()) {
+            return Err(PathRefusal::Forbidden);
+        }
+        if undo::is_retained_name(name) {
             return Err(PathRefusal::Forbidden);
         }
         if is_sensitive_name(name) {

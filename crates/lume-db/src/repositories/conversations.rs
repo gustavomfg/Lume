@@ -9,10 +9,12 @@ use uuid::Uuid;
 
 use super::Page;
 use crate::clock::iso_now;
+use crate::validation_store::VALIDATION_CONVERSATION_TITLE;
 use crate::{Error, Result, transaction};
 use lume_core::text::{collapse_js_whitespace, utf16_prefix};
 
-const NEW_CONVERSATION_TITLE: &str = "Nova conversa";
+/// The title of a conversation that has not been named from a question.
+pub const NEW_CONVERSATION_TITLE: &str = "Nova conversa";
 /// Titles derived from a prompt keep this many UTF-16 code units, as `String#slice` does.
 const TITLE_UTF16_UNITS: usize = 52;
 const RECENT_MESSAGES_MIN: i64 = 1;
@@ -95,12 +97,14 @@ impl<'a> Conversations<'a> {
         })
     }
 
-    /// The rows that come after `after` in the order `updated_at DESC, id DESC`, at most `limit` of them.
+    /// The conversations of `workspace` that come after `after` in the order `updated_at DESC, id DESC`, at most `limit` of them.
     /// `after` is the key of the last row of the previous page, or `None` for the first page. Keys are
     /// compared as text, so they are ordered the way the stored ISO timestamps sort. The order is total,
     /// because `id` is unique, so a walk through the pages visits every row once even when timestamps tie.
+    /// The conversation that only holds the checks of the project (`validation_store`) is left out.
     pub fn page_after(
         &self,
+        workspace: &str,
         after: Option<(&str, &str)>,
         limit: usize,
     ) -> Result<Vec<ConversationRow>> {
@@ -112,10 +116,19 @@ impl<'a> Conversations<'a> {
             self.conn,
             &format!(
                 "SELECT {CONVERSATION_COLUMNS} FROM conversations \
-                 WHERE ?1 IS NULL OR updated_at < ?1 OR (updated_at = ?1 AND id < ?2) \
+                 WHERE workspace = ?4 \
+                 AND (?1 IS NULL OR updated_at < ?1 OR (updated_at = ?1 AND id < ?2)) \
+                 AND NOT (title = ?5 AND NOT EXISTS \
+                     (SELECT 1 FROM messages m WHERE m.conversation_id = conversations.id)) \
                  ORDER BY updated_at DESC, id DESC LIMIT ?3"
             ),
-            params![updated_at, id, to_i64(limit)],
+            params![
+                updated_at,
+                id,
+                to_i64(limit),
+                workspace,
+                VALIDATION_CONVERSATION_TITLE
+            ],
         )
     }
 

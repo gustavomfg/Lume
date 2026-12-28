@@ -23,11 +23,13 @@ use lume_core::ai::context::{
     self, ContextFile, Exclusion, ProjectFile, TreeEntry, is_sendable_path,
 };
 use lume_core::ai::gitignore::IgnoreRules;
+use lume_core::ai::local::Destination;
 use lume_core::file_change::check_relative_path;
 use lume_core::limits::provider_context::{
     DEFAULT_MODEL_CONTEXT_TOKENS, MAXIMUM_FILE_BYTES, MAXIMUM_IGNORE_FILE_BYTES,
     MAXIMUM_LISTED_EXCLUSIONS, MAXIMUM_SELECTED_FILES, MAXIMUM_TREE_ENTRIES,
 };
+use lume_core::undo::is_retained_name;
 use lume_db::store::Store;
 use serde::{Deserialize, Serialize};
 
@@ -86,6 +88,8 @@ pub struct Walk {
     pub truncated: bool,
     /// How many files and folders the `.gitignore` files and the ignored folders left out. They are not listed.
     pub ignored: usize,
+    /// The paths of the first of them, at most as many as the entries.
+    pub ignored_paths: Vec<String>,
 }
 
 /// The size the context is fitted to: the context window of the smallest model among the agents, and how many agents
@@ -199,6 +203,8 @@ pub struct ContextTree {
     /// Whether the choice is the person's, not the automatic one.
     pub custom: bool,
     pub plan: ContextPlan,
+    /// Where a question of these agents goes, which the window names.
+    pub destination: Destination,
 }
 
 /// What one call carries.
@@ -216,12 +222,27 @@ impl Gathered {
 /// Walks the project: files only, in name order, folder by folder, no link followed, ignored folders and what the
 /// `.gitignore` files ignore skipped.
 pub fn walk(root: &Path) -> Result<Walk, CommandError> {
+    let walked = walk_within(root, MAXIMUM_TREE_ENTRIES, &|| false)?;
+    walked.ok_or(CommandError::Internal)
+}
+
+/// Walks the project as [`walk`] does, up to `maximum` files. `stopped` is asked before each folder; once it is true, the
+/// walk ends with nothing.
+pub fn walk_within(
+    root: &Path,
+    maximum: usize,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Option<Walk>, CommandError> {
     let mut entries = Vec::new();
+    let mut ignored_paths = Vec::new();
     let mut folders = vec![String::new()];
     let mut truncated = false;
     let mut ignored = 0;
     let mut rules = IgnoreRules::default();
     while let Some(folder) = folders.pop() {
+        if stopped() {
+            return Ok(None);
+        }
         let directory = if folder.is_empty() {
             root.to_path_buf()
         } else {
@@ -252,21 +273,29 @@ pub fn walk(root: &Path) -> Result<Walk, CommandError> {
             } else {
                 format!("{folder}/{name}")
             };
-            if metadata.file_type().is_symlink() {
+            // What a protected undo moved aside is not part of the project: it is neither listed nor counted.
+            let retained = path.rsplit('/').next().is_some_and(is_retained_name);
+            if metadata.file_type().is_symlink() || retained {
                 continue;
             }
             if metadata.is_dir() {
                 if context::is_ignored_relative_path(&path) || rules.is_ignored(&path, true) {
                     ignored += 1;
+                    if ignored_paths.len() < maximum {
+                        ignored_paths.push(path);
+                    }
                 } else {
                     subfolders.push(path);
                 }
             } else if metadata.is_file() {
                 if rules.is_ignored(&path, false) {
                     ignored += 1;
+                    if ignored_paths.len() < maximum {
+                        ignored_paths.push(path);
+                    }
                     continue;
                 }
-                if entries.len() >= MAXIMUM_TREE_ENTRIES {
+                if entries.len() >= maximum {
                     truncated = true;
                     break;
                 }
@@ -290,11 +319,12 @@ pub fn walk(root: &Path) -> Result<Walk, CommandError> {
         // The stack takes the last folder first, so the folders are pushed in reverse to be walked in name order.
         folders.extend(subfolders.into_iter().rev());
     }
-    Ok(Walk {
+    Ok(Some(Walk {
         entries,
         truncated,
         ignored,
-    })
+        ignored_paths,
+    }))
 }
 
 /// The text of a `.gitignore`: a regular file within its cap, read without following a link. Anything else is not read.
@@ -428,6 +458,7 @@ fn tree_of(store: &Store, workspace: &str, sizing: Sizing) -> Result<ContextTree
         entries: walk.entries,
         truncated: walk.truncated,
         plan,
+        destination: Destination::default(),
     })
 }
 

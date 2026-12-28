@@ -26,6 +26,7 @@ use lume_core::agent::AgentMode;
 use lume_core::ai::ProviderSource;
 use lume_core::ai::bindings::WorkspaceModelBindings;
 use lume_core::ai::consent::ProjectConsentRequest;
+use lume_core::ai::local::ModelRoute;
 use lume_core::ai::model::ModelReference;
 use lume_core::ai::network::{Approval, EndpointError};
 use lume_core::ai::openrouter::ChatFailure;
@@ -159,10 +160,11 @@ fn a_ready_question_passes_with_its_model_and_key_reference_and_its_text_trimmed
     let prepared = check(&persistence, &workspace, "  o que mudou?  ", true).expect("ready");
     assert_eq!(prepared.question, "o que mudou?");
     assert_eq!(
-        prepared.model_id, MODEL,
+        prepared.route.model_id(),
+        MODEL,
         "the default model is named, free variant included"
     );
-    assert_eq!(prepared.key_reference, KEY_REFERENCE);
+    assert_eq!(prepared.key_reference.as_deref(), Some(KEY_REFERENCE));
     assert_eq!(prepared.workspace, workspace);
 }
 
@@ -297,7 +299,7 @@ fn run_for(server: &FakeServer, request_body: String) -> ChatRun {
         })),
         source: ProviderSource::Local,
         url: local_url(server.port),
-        key: SecretString::from(KEY.to_string()),
+        key: Some(SecretString::from(KEY.to_string())),
         body: request_body,
         limits: limits(),
     }
@@ -833,8 +835,8 @@ fn an_agent_with_its_own_model_is_asked_with_that_model() {
         Some("vendor/own"),
     )
     .expect("the agent's model passes");
-    assert_eq!(project.model_id, MODEL);
-    assert_eq!(own.model_id, "vendor/own");
+    assert_eq!(project.route.model_id(), MODEL);
+    assert_eq!(own.route.model_id(), "vendor/own");
 }
 
 fn with_agents(workspace: &str, agents: &[AgentMode]) -> ChatRequest {
@@ -862,7 +864,7 @@ fn a_question_takes_at_most_three_agents_each_once_and_one_by_default() {
     let default = prepare_with(&persistence, with_agents(&workspace, &[])).expect("ready");
     assert_eq!(
         default.agents,
-        vec![(Review, Ok(MODEL.to_string()))],
+        vec![(Review, Ok(ModelRoute::OpenRouter(MODEL.to_string())))],
         "with no list, the mode's agent answers alone"
     );
     let three = prepare_with(
@@ -934,7 +936,10 @@ fn the_consent_of_the_project_holds_for_every_agent_and_an_agent_without_a_model
         prepared.agents,
         vec![
             (Review, Err(CommandError::ModelNotSet)),
-            (Build, Ok("openai/gpt-4o".to_string())),
+            (
+                Build,
+                Ok(ModelRoute::OpenRouter("openai/gpt-4o".to_string()))
+            ),
         ],
         "the agent without a model fails alone"
     );

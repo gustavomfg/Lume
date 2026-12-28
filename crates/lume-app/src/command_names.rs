@@ -10,14 +10,12 @@ pub const BRAIN_EXTRACT: &str = "brain_extract";
 pub const BRAIN_UPDATE: &str = "brain_update";
 pub const SUGGESTIONS_CREATE: &str = "suggestions_create";
 pub const SUGGESTIONS_STATUS: &str = "suggestions_status";
-pub const MODELS_SET_BINDINGS: &str = "models_set_bindings";
 pub const MODELS_BINDINGS_GET: &str = "models_bindings_get";
 pub const MODELS_SET_DEFAULT_MODEL: &str = "models_set_default_model";
 pub const AI_SAVE_ASSISTANT: &str = "ai_save_assistant";
 pub const CONVERSATIONS_DELETE: &str = "conversations_delete";
 pub const WORKSPACE_REMOVE: &str = "workspace_remove";
 pub const BRAIN_DELETE: &str = "brain_delete";
-pub const ARTIFACTS_DELETE: &str = "artifacts_delete";
 pub const CONVERSATIONS_CREATE: &str = "conversations_create";
 pub const CONVERSATIONS_LIST: &str = "conversations_list";
 pub const WORKSPACE_SET_FAVORITE: &str = "workspace_set_favorite";
@@ -31,7 +29,6 @@ pub const PROVIDER_CHAT_STATUS: &str = "provider_chat_status";
 pub const PROVIDER_CHAT_SEND: &str = "provider_chat_send";
 pub const PROVIDER_CHAT_CANCEL: &str = "provider_chat_cancel";
 pub const FILE_CHANGES_LIST: &str = "file_changes_list";
-pub const FILE_CHANGE_PROPOSE: &str = "file_change_propose";
 pub const FILE_CHANGE_APPROVE: &str = "file_change_approve";
 pub const FILE_CHANGE_REJECT: &str = "file_change_reject";
 pub const FILE_CHANGE_UNDO: &str = "file_change_undo";
@@ -50,6 +47,31 @@ pub const AGENTS_SET: &str = "agents_set";
 pub const AGENTS_RESTORE: &str = "agents_restore";
 pub const VAULT_STATUS: &str = "vault_status";
 pub const VAULT_RESET: &str = "vault_reset";
+pub const LOCAL_PROVIDERS_LIST: &str = "local_providers_list";
+pub const LOCAL_PROVIDER_SET_ENABLED: &str = "local_provider_set_enabled";
+pub const LOCAL_PROVIDER_MODELS: &str = "local_provider_models";
+pub const DATA_EXPORT: &str = "data_export";
+pub const DATA_IMPORT_OPEN: &str = "data_import_open";
+pub const DATA_IMPORT_CONFIRM: &str = "data_import_confirm";
+pub const DATA_IMPORT_CANCEL: &str = "data_import_cancel";
+pub const DATA_COPIES_LIST: &str = "data_copies_list";
+pub const DATA_COPY_CREATE: &str = "data_copy_create";
+pub const RECOVERY_STATUS: &str = "recovery_status";
+pub const RECOVERY_RESTORE: &str = "recovery_restore";
+pub const PROJECT_INDEX_SUMMARY: &str = "project_index_summary";
+pub const PROJECT_INDEX_START: &str = "project_index_start";
+pub const PROJECT_INDEX_CANCEL: &str = "project_index_cancel";
+pub const PROJECT_INDEX_SEARCH: &str = "project_index_search";
+pub const CONVERSATION_MESSAGES: &str = "conversation_messages";
+pub const BRAIN_LIST: &str = "brain_list";
+pub const FILE_CHANGE_UNDO_UNPROTECTED: &str = "file_change_undo_unprotected";
+pub const PROJECT_HEALTH_REPORT: &str = "project_health_report";
+pub const PROJECT_HEALTH_EVALUATE: &str = "project_health_evaluate";
+pub const PROJECT_HEALTH_RESOLVE_INSIGHT: &str = "project_health_resolve_insight";
+pub const VALIDATION_OVERVIEW: &str = "validation_overview";
+pub const VALIDATION_START: &str = "validation_start";
+pub const VALIDATION_CANCEL: &str = "validation_cancel";
+pub const OPERATIONS_INTERRUPTED: &str = "operations_interrupted";
 
 pub const ALL: &[&str] = &[
     SETTINGS_GET,
@@ -60,14 +82,12 @@ pub const ALL: &[&str] = &[
     BRAIN_UPDATE,
     SUGGESTIONS_CREATE,
     SUGGESTIONS_STATUS,
-    MODELS_SET_BINDINGS,
     MODELS_BINDINGS_GET,
     MODELS_SET_DEFAULT_MODEL,
     AI_SAVE_ASSISTANT,
     CONVERSATIONS_DELETE,
     WORKSPACE_REMOVE,
     BRAIN_DELETE,
-    ARTIFACTS_DELETE,
     CONVERSATIONS_CREATE,
     CONVERSATIONS_LIST,
     WORKSPACE_SET_FAVORITE,
@@ -81,7 +101,6 @@ pub const ALL: &[&str] = &[
     PROVIDER_CHAT_SEND,
     PROVIDER_CHAT_CANCEL,
     FILE_CHANGES_LIST,
-    FILE_CHANGE_PROPOSE,
     FILE_CHANGE_APPROVE,
     FILE_CHANGE_REJECT,
     FILE_CHANGE_UNDO,
@@ -100,4 +119,29 @@ pub const ALL: &[&str] = &[
     AGENTS_RESTORE,
     VAULT_STATUS,
     VAULT_RESET,
+    LOCAL_PROVIDERS_LIST,
+    LOCAL_PROVIDER_SET_ENABLED,
+    LOCAL_PROVIDER_MODELS,
+    DATA_EXPORT,
+    DATA_IMPORT_OPEN,
+    DATA_IMPORT_CONFIRM,
+    DATA_IMPORT_CANCEL,
+    DATA_COPIES_LIST,
+    DATA_COPY_CREATE,
+    RECOVERY_STATUS,
+    RECOVERY_RESTORE,
+    PROJECT_INDEX_SUMMARY,
+    PROJECT_INDEX_START,
+    PROJECT_INDEX_CANCEL,
+    PROJECT_INDEX_SEARCH,
+    CONVERSATION_MESSAGES,
+    BRAIN_LIST,
+    FILE_CHANGE_UNDO_UNPROTECTED,
+    PROJECT_HEALTH_REPORT,
+    PROJECT_HEALTH_EVALUATE,
+    PROJECT_HEALTH_RESOLVE_INSIGHT,
+    VALIDATION_OVERVIEW,
+    VALIDATION_START,
+    VALIDATION_CANCEL,
+    OPERATIONS_INTERRUPTED,
 ];

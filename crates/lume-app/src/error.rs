@@ -33,11 +33,11 @@ pub enum CommandError {
     VaultInsecure,
     /// The request names a suggestion that does not belong to the conversation.
     UnknownSuggestion,
+    /// The person writes a suggestion that is open already in the project, with the same title and category.
+    SuggestionExists,
     /// The request moves a suggestion to a status its lifecycle does not allow. Unlike the memory message, this one
     /// names the area, but not the two statuses.
     InvalidSuggestionTransition,
-    /// The request names an artifact that is not in the conversation, or was already removed.
-    UnknownArtifact,
     /// The provider chat is switched off in this version. Nothing is read or sent.
     ChatDisabled,
     /// The project has no consent for the provider. Nothing is read or sent.
@@ -79,6 +79,44 @@ pub enum CommandError {
     ModelsBusy,
     SuggestionNotAccepted,
     SuggestionWithoutFiles,
+    /// The model belongs to a local provider that is turned off. Nothing is read or sent.
+    LocalProviderOff,
+    /// The local server did not answer: it is not running, or it took too long.
+    LocalUnreachable,
+    /// The local server answered something that is not a model list, or a list over its caps.
+    LocalInvalid,
+    /// The chosen file is not a backup, or one of its rows would not be accepted. Nothing is written.
+    BackupInvalid,
+    /// The backup was written for another version of the schema. Nothing is written.
+    BackupVersion,
+    /// The backup file is over the limit, or the data would not fit in one. Nothing is written.
+    BackupTooLarge,
+    /// The chosen file could not be read or written.
+    BackupFile,
+    /// The chosen file is inside the data folder of the application. Nothing is written.
+    BackupDestination,
+    /// The confirmation names a preview that is no longer held. Nothing is written.
+    BackupPreviewGone,
+    /// The database is damaged, and only the recovery commands run.
+    DatabaseDamaged,
+    /// The request names a local copy that the shell does not list. Nothing is restored.
+    UnknownCopy,
+    /// The copy could not be put in the place of the damaged database, or could not be opened after it.
+    RestoreFailed,
+    /// The database is open, so there is nothing to recover.
+    RecoveryNotNeeded,
+    /// A project is already being indexed. The new run is not started.
+    IndexBusy,
+    /// The request names an insight that is not open in the project.
+    UnknownInsight,
+    /// A check of a project is already running. The new one is not started.
+    ValidationBusy,
+    /// The manifests of the project do not offer the check. Nothing runs.
+    CheckUnavailable,
+    /// The program of the check was not found outside the project. Nothing runs.
+    CheckProgramMissing,
+    /// This system does not let the shell end a whole process tree. Nothing runs.
+    ValidationUnsupported,
 }
 
 impl CommandError {
@@ -96,8 +134,8 @@ impl CommandError {
             Self::VaultUnrecoverable => "vault-unrecoverable",
             Self::VaultInsecure => "vault-insecure",
             Self::UnknownSuggestion => "unknown-suggestion",
+            Self::SuggestionExists => "suggestion-exists",
             Self::InvalidSuggestionTransition => "invalid-suggestion-transition",
-            Self::UnknownArtifact => "unknown-artifact",
             Self::ChatDisabled => "chat-disabled",
             Self::ConsentRequired => "consent-required",
             Self::ModelNotSet => "model-not-set",
@@ -119,6 +157,25 @@ impl CommandError {
             Self::ModelsBusy => "models-busy",
             Self::SuggestionNotAccepted => "suggestion-not-accepted",
             Self::SuggestionWithoutFiles => "suggestion-without-files",
+            Self::LocalProviderOff => "local-provider-off",
+            Self::LocalUnreachable => "local-unreachable",
+            Self::LocalInvalid => "local-invalid",
+            Self::BackupInvalid => "backup-invalid",
+            Self::BackupVersion => "backup-version",
+            Self::BackupTooLarge => "backup-too-large",
+            Self::BackupFile => "backup-file",
+            Self::BackupDestination => "backup-destination",
+            Self::BackupPreviewGone => "backup-preview-gone",
+            Self::DatabaseDamaged => "database-damaged",
+            Self::UnknownCopy => "unknown-copy",
+            Self::RestoreFailed => "restore-failed",
+            Self::RecoveryNotNeeded => "recovery-not-needed",
+            Self::IndexBusy => "index-busy",
+            Self::UnknownInsight => "unknown-insight",
+            Self::ValidationBusy => "validation-busy",
+            Self::CheckUnavailable => "check-unavailable",
+            Self::CheckProgramMissing => "check-program-missing",
+            Self::ValidationUnsupported => "validation-unsupported",
         }
     }
 
@@ -144,8 +201,10 @@ impl CommandError {
                 "O arquivo da chave do cofre está aberto a outros usuários ou não pertence a você, então não foi usado. Deixe a pasta com permissão 0700 e o arquivo com 0600, ou redefina o cofre."
             }
             Self::UnknownSuggestion => "Sugestão não pertence a esta conversa.",
+            Self::SuggestionExists => {
+                "Já existe uma sugestão aberta com este título e esta categoria."
+            }
             Self::InvalidSuggestionTransition => "Transição de sugestão inválida.",
-            Self::UnknownArtifact => "Artefato não encontrado ou já removido.",
             Self::ChatDisabled => {
                 "O chat com o provedor está desligado nesta versão. Nada foi enviado."
             }
@@ -188,6 +247,47 @@ impl CommandError {
             }
             Self::SuggestionWithoutFiles => {
                 "A sugestão não indica arquivos do projeto que possam ser alterados. Nada foi enviado."
+            }
+            Self::LocalProviderOff => {
+                "O provedor local deste modelo está desligado em Ajustes. Nada foi enviado."
+            }
+            Self::LocalUnreachable => {
+                "O servidor local não respondeu. Abra o programa neste computador e teste de novo."
+            }
+            Self::LocalInvalid => "O servidor local respondeu algo que não é uma lista de modelos.",
+            Self::BackupInvalid => {
+                "Este arquivo não é um backup válido do Lume. Nada foi alterado."
+            }
+            Self::BackupVersion => {
+                "Este backup foi feito por uma versão diferente do Lume, que esta não lê. Nada foi alterado."
+            }
+            Self::BackupTooLarge => "O backup passa do limite de 64 MiB. Nada foi alterado.",
+            Self::BackupFile => "Não foi possível ler ou gravar o arquivo escolhido.",
+            Self::BackupDestination => {
+                "Escolha uma pasta fora da pasta de dados do Lume. Nada foi gravado."
+            }
+            Self::BackupPreviewGone => {
+                "Esta prévia não vale mais. Escolha o arquivo de novo. Nada foi alterado."
+            }
+            Self::DatabaseDamaged => {
+                "O banco de dados está danificado. Restaure uma cópia para continuar."
+            }
+            Self::UnknownCopy => "Cópia não encontrada. Nada foi alterado.",
+            Self::RestoreFailed => {
+                "Não foi possível restaurar esta cópia. Os arquivos danificados foram preservados."
+            }
+            Self::RecoveryNotNeeded => "O banco de dados está aberto. Não há o que recuperar.",
+            Self::IndexBusy => "Já existe uma indexação em andamento.",
+            Self::UnknownInsight => "Este ponto não está mais aberto.",
+            Self::ValidationBusy => "Já existe uma verificação em andamento.",
+            Self::CheckUnavailable => {
+                "O projeto não oferece mais esta verificação. Nada foi executado."
+            }
+            Self::CheckProgramMissing => {
+                "O programa desta verificação não foi encontrado fora da pasta do projeto. Nada foi executado."
+            }
+            Self::ValidationUnsupported => {
+                "O Lume ainda não executa verificações neste sistema. Nada foi executado."
             }
         }
     }

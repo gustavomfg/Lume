@@ -8,6 +8,7 @@
 
 use leptos::prelude::*;
 use leptos::web_sys::KeyboardEvent;
+use lume_core::contracts::Conversation;
 use lume_core::limits::agents::MAXIMUM_AGENTS_PER_QUESTION;
 use lume_core::limits::provider_chat::MAXIMUM_QUESTION_CHARACTERS;
 
@@ -16,6 +17,7 @@ use crate::chat::{self, CreatedConversation, Phase, Session};
 use crate::context_picker;
 use crate::dom;
 use crate::ipc;
+use crate::local_panel;
 use crate::markdown;
 use crate::model_picker;
 use crate::provider::{self, ConsentStatus, ProviderView};
@@ -91,6 +93,8 @@ pub struct ChatState {
     /// The plan of the current project's context, with whether it is the person's choice. The consent card shows its
     /// numbers; the context line writes it.
     plan: RwSignal<Option<(context_picker::Plan, bool)>>,
+    /// The title of the saved conversation that is being continued. `conversation` holds which one it is.
+    resumed: RwSignal<Option<String>>,
 }
 
 impl ChatState {
@@ -121,6 +125,7 @@ impl ChatState {
             consent_busy: RwSignal::new(false),
             consent_error: RwSignal::new(None),
             plan: RwSignal::new(None),
+            resumed: RwSignal::new(None),
         }
     }
 
@@ -139,6 +144,11 @@ impl ChatState {
         ipc::call(chat::STATUS, move |outcome| {
             chat.set(provider::settle(outcome));
         });
+    }
+
+    /// Whether the permission card is asked for. A question that turned local meanwhile needs no permission.
+    fn asks_permission(self) -> bool {
+        self.awaiting.with(Option::is_some) && local_panel::leaves_the_machine(self.shared)
     }
 
     fn enabled(self) -> bool {
@@ -186,8 +196,32 @@ impl ChatState {
             && !self.busy()
     }
 
+    /// The local provider of the project's model: ready when it is on, or when the model is not a local one. When the agents
+    /// asked have another provider that answers, the project's one does not hold the question back.
+    fn local_gate(self) -> Gate {
+        if local_panel::is_planned(self.shared) {
+            return Gate::Ready;
+        }
+        let preset = self
+            .shared
+            .bindings
+            .with(|bindings| local_panel::project_route(bindings).and_then(|route| route.preset()));
+        match preset.map(|preset| self.shared.local.enabled(preset)) {
+            None | Some(Some(true)) => Gate::Ready,
+            Some(Some(false)) => Gate::Missing,
+            Some(None) => self.shared.local.providers.with(|view| match view {
+                ProviderView::Failed(_) => Gate::Failed,
+                _ => Gate::Loading,
+            }),
+        }
+    }
+
     /// The OpenRouter key, as the shell last said it. The chat sends only when a key is configured.
+    /// A question that only local models answer needs none.
     fn key_gate(self) -> Gate {
+        if !local_panel::leaves_the_machine(self.shared) {
+            return Gate::Ready;
+        }
         self.shared.key.with(|key| match key {
             ProviderView::Ready(status) if status.configured => Gate::Ready,
             ProviderView::Ready(_) => Gate::Missing,
@@ -225,7 +259,11 @@ impl ChatState {
 
     /// The permission of a project, as the shell last said it. A project whose reply has not come, or whose reply is for
     /// another project, is loading.
+    /// Nothing of the project leaves this machine for a local model, so no permission is needed.
     fn permission_of(self, path: &str) -> Gate {
+        if !local_panel::leaves_the_machine(self.shared) {
+            return Gate::Ready;
+        }
         self.consent.with(|consent| match consent {
             Some((known, ProviderView::Ready(status))) if known.as_str() == path => {
                 if status.granted {
@@ -244,6 +282,7 @@ impl ChatState {
     fn may_send(self, path: &str) -> bool {
         self.key_gate() == Gate::Ready
             && self.model_gate() == Gate::Ready
+            && self.local_gate() == Gate::Ready
             && matches!(self.permission_of(path), Gate::Ready | Gate::Missing)
     }
 
@@ -292,7 +331,7 @@ impl ChatState {
         if !self.enabled() || !chat::question_is_sendable(&question) || self.busy() {
             return;
         }
-        if self.key_gate() != Gate::Ready || self.model_gate() != Gate::Ready {
+        if [self.key_gate(), self.model_gate(), self.local_gate()] != [Gate::Ready; 3] {
             return;
         }
         match self.permission_of(&workspace) {
@@ -443,8 +482,32 @@ impl ChatState {
         }
         self.turns.set(Vec::new());
         self.conversation.set(None);
+        self.resumed.set(None);
         self.question.set(String::new());
         self.save_error.set(None);
+    }
+
+    /// Continues a saved conversation: the chat opens empty, and the next save goes into that conversation. The model does
+    /// not receive the earlier messages, as it does not receive the earlier turns of a live conversation.
+    pub fn resume(self, conversation: &Conversation) {
+        self.new_conversation();
+        self.conversation.set(Some((
+            conversation.workspace.clone(),
+            conversation.id.clone(),
+        )));
+        self.resumed.set(Some(conversation.title.clone()));
+        self.shared.chat_requests.update(|count| *count += 1);
+    }
+
+    /// Forgets a conversation that was deleted, so the next save creates one.
+    pub fn forget(self, id: &str) {
+        let current = self
+            .conversation
+            .with_untracked(|known| known.as_ref().is_some_and(|(_, known)| known == id));
+        if current {
+            self.conversation.set(None);
+            self.resumed.set(None);
+        }
     }
 
     /// Keeps the answers of one question in a conversation of its project: one message, with each agent's answer apart in its
@@ -481,7 +544,7 @@ impl ChatState {
         if answers.is_empty() {
             return;
         }
-        let (content, metadata) = chat::saved_message(&answers);
+        let (content, metadata) = chat::saved_message(&turn.question, &answers);
         self.save_busy.set(true);
         self.save_error.set(None);
         let known = self
@@ -498,6 +561,7 @@ impl ChatState {
                     Ok(text) => match serde_json::from_str::<CreatedConversation>(&text) {
                         Ok(created) => {
                             self.conversation.set(Some((workspace, created.id.clone())));
+                            self.resumed.set(None);
                             self.write_answer(marks, created.id, content, metadata);
                         }
                         Err(_) => self.fail_save(ipc::invalid_response().message),
@@ -531,6 +595,7 @@ impl ChatState {
                         // A conversation that was removed is created again on the next save.
                         if failure.code == "unknown-conversation" {
                             self.conversation.set(None);
+                            self.resumed.set(None);
                         }
                         self.save_error.set(Some(failure.message));
                     }
@@ -550,7 +615,7 @@ impl ChatState {
             Some(ProviderView::Ready(Some(bindings))) => bindings
                 .default_binding
                 .as_ref()
-                .map(|model| model.model_id.clone())
+                .map(|model| model.label())
                 .unwrap_or_else(|| "Sem modelo".to_string()),
             _ => "Sem modelo".to_string(),
         })
@@ -573,7 +638,7 @@ pub fn thread(state: ChatState) -> impl IntoView {
                     .sum::<usize>()
             })
         });
-        let awaiting = state.awaiting.with(Option::is_some);
+        let awaiting = state.asks_permission();
         let force = previous != Some(count) || awaiting;
         // The blocks of the answer are drawn by their own effects, after this one: the heights are read in the next frame.
         dom::next_frame(move || {
@@ -585,6 +650,7 @@ pub fn thread(state: ChatState) -> impl IntoView {
     });
     view! {
         <section class="thread" aria-label="Conversa" data-testid="chat">
+            {move || resumed_view(state)}
             {move || empty_state(state)}
             <For
                 each=move || state.turns.get()
@@ -1125,7 +1191,7 @@ pub fn composer(state: ChatState) -> impl IntoView {
                     >
                         <span
                             class=move || {
-                                if state.model_gate() == Gate::Ready && state.key_gate() == Gate::Ready {
+                                if [state.model_gate(), state.key_gate(), state.local_gate()] == [Gate::Ready; 3] {
                                     "dot"
                                 } else {
                                     "dot dot--off"
@@ -1221,7 +1287,7 @@ pub fn consent_card(state: ChatState) -> impl IntoView {
         let (Some(path), Some(asked)) = (state.shared.current.get(), state.awaiting.get()) else {
             return ().into_any();
         };
-        if path != asked {
+        if path != asked || !state.asks_permission() {
             return ().into_any();
         }
         let granted = state.permission_of(&path) == Gate::Ready;
@@ -1312,6 +1378,7 @@ fn files_line(plan: Option<(context_picker::Plan, bool)>) -> String {
 enum Need {
     Project,
     ChatOff,
+    LocalOff,
     Key,
     Model,
     Permission,
@@ -1323,6 +1390,7 @@ fn need_of(state: ChatState) -> Option<Need> {
     let path = state.shared.current.get()?;
     let gates = [
         (state.chat_gate(), Need::ChatOff),
+        (state.local_gate(), Need::LocalOff),
         (state.key_gate(), Need::Key),
         (state.model_gate(), Need::Model),
         (state.permission_of(&path), Need::Permission),
@@ -1364,6 +1432,10 @@ fn need_view(state: ChatState) -> AnyView {
         Need::ChatOff => (
             "O chat está desligado. Nada é enviado.",
             Some(("Ligar", Box::new(move || state.turn_on()))),
+        ),
+        Need::LocalOff => (
+            "O provedor local deste modelo está desligado.",
+            Some(("Abrir Ajustes", Box::new(move || shared.open_settings()))),
         ),
         Need::Key => (
             "Falta a chave do OpenRouter.",
@@ -1409,10 +1481,25 @@ fn shield_icon() -> impl IntoView {
     }
 }
 
+/// The line over a continued conversation: where the answers go, and that the earlier ones are not sent. It is shown only for
+/// the conversation's own project, as the save uses it only there.
+fn resumed_view(state: ChatState) -> Option<impl IntoView> {
+    let current = state.shared.current.get()?;
+    let (workspace, _) = state.conversation.get()?;
+    let title = state.resumed.get()?;
+    (workspace == current).then(|| {
+        view! {
+            <p class="note" role="status" data-testid="chat-resumed">
+                {format!("Continuando “{title}”. As respostas que você salvar entram nesta conversa. O modelo não recebe as mensagens anteriores.")}
+            </p>
+        }
+    })
+}
+
 /// What the conversation shows before its first question: the step that is missing first, or the project's own start.
 fn empty_state(state: ChatState) -> AnyView {
     // The permission card takes the place of the start, so the card is in view with the composer under it.
-    if state.turns.with(|turns| !turns.is_empty()) || state.awaiting.with(Option::is_some) {
+    if state.turns.with(|turns| !turns.is_empty()) || state.asks_permission() {
         return ().into_any();
     }
     if state.shared.current.with(Option::is_none) {
@@ -1521,7 +1608,7 @@ fn no_key_view(shared: Shared) -> impl IntoView {
         <section class="empty" data-testid="empty-no-key">
             <div class="empty__icon" aria-hidden="true">{key_icon()}</div>
             <h1 class="empty__title">"Conecte um modelo para começar"</h1>
-            <p class="empty__lead">"Cole a sua chave do OpenRouter. Ela fica no cofre do sistema e nunca volta para a tela."</p>
+            <p class="empty__lead">"Cole a sua chave do OpenRouter. Ela fica no cofre do sistema e nunca volta para a tela. Para usar um modelo deste computador, ligue o Ollama ou o LM Studio em Ajustes."</p>
             <div class="actions">
                 <button class="btn btn--primary" type="button" on:click=move |_| shared.open_settings()>
                     "Adicionar chave"

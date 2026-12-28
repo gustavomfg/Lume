@@ -3,11 +3,14 @@
 //! here sends a question or changes a setting; the card opens Ajustes, where the settings are changed.
 
 use leptos::prelude::*;
+use lume_core::ai::local::LocalPreset;
 use lume_core::contracts::Workspace;
 
 use crate::chat::ChatStatus;
 use crate::dom;
 use crate::ipc;
+use crate::library_panel::{self, Area};
+use crate::local_panel::{self, LocalState};
 use crate::model_picker::CatalogView;
 use crate::provider::{self, KeyStatus, ModelBindingsView, ProviderView, VaultStatus};
 use crate::workspaces::{self, WorkspacesView};
@@ -46,12 +49,21 @@ pub struct Shared {
     pub suggestions_version: RwSignal<u64>,
     /// The agent whose editor Ajustes opens next, from the chip over the composer: `review`, `build` or `docs`.
     pub agent_edit: RwSignal<Option<&'static str>>,
+    /// The local providers, their models, and where the next question goes.
+    pub local: LocalState,
+    /// The area of the project's library on screen, in place of the mode. `None` shows the mode, or Ajustes.
+    pub library: RwSignal<Option<Area>>,
+    /// Counts the requests to show the chat, from a saved conversation that is continued.
+    pub chat_requests: RwSignal<u64>,
 }
 
 impl Shared {
     /// Opens Ajustes. A value that is already open is not written again, so the panel is not rebuilt, and the shell is not
     /// asked for the key a second time.
     pub fn open_settings(self) {
+        if self.library.get_untracked().is_some() {
+            self.library.set(None);
+        }
         if !self.settings_open.get_untracked() {
             self.settings_open.set(true);
         }
@@ -92,8 +104,17 @@ impl Shared {
         });
     }
 
-    /// Leaves Ajustes, if they are open.
+    /// Opens an area of the project's library, in place of the mode or of Ajustes.
+    pub fn open_library(self, area: Area) {
+        self.close_settings();
+        self.library.set(Some(area));
+    }
+
+    /// Leaves Ajustes and the library, if one of them is open.
     pub fn close_settings(self) {
+        if self.library.get_untracked().is_some() {
+            self.library.set(None);
+        }
         if self.settings_open.get_untracked() {
             self.settings_open.set(false);
         }
@@ -110,6 +131,7 @@ pub fn sidebar(shared: Shared) -> impl IntoView {
     ipc::call(provider::VAULT_STATUS, move |outcome| {
         shared.vault.set(provider::settle(outcome));
     });
+    shared.local.read();
 
     // The model of the current project is read when the project changes. `None` means no project is chosen.
     Effect::new(move |_| {
@@ -190,16 +212,17 @@ pub fn sidebar(shared: Shared) -> impl IntoView {
                 title=move || model_name(&shared.bindings.get(), shared.current.get().is_some())
                 on:click=move |_| shared.open_settings()
             >
-                <span class=move || dot_class(&shared.key.get(), &shared.bindings.get())></span>
+                <span class=move || dot_class(shared)></span>
                 <span class="model-card__txt">
                     <span class="model-card__name" data-testid="model-card-name">
                         {move || model_name(&shared.bindings.get(), shared.current.get().is_some())}
                     </span>
                     <span class="model-card__sub" data-testid="model-card-sub">
-                        {move || key_words(&shared.key.get())}
+                        {move || source_words(shared)}
                     </span>
                 </span>
             </button>
+            {library_panel::entries(shared)}
             <button
                 type="button"
                 class="nav__item"
@@ -213,20 +236,38 @@ pub fn sidebar(shared: Shared) -> impl IntoView {
     }
 }
 
-/// The dot of the card: green when the key is configured and the current project has a model, grey otherwise.
-fn dot_class(
-    key: &ProviderView<KeyStatus>,
-    bindings: &Option<ProviderView<Option<ModelBindingsView>>>,
-) -> &'static str {
-    let configured = matches!(key, ProviderView::Ready(status) if status.configured);
-    let has_model = matches!(
-        bindings,
-        Some(ProviderView::Ready(Some(bindings))) if bindings.default_binding.is_some()
-    );
-    if configured && has_model {
-        "dot"
-    } else {
-        "dot dot--off"
+/// Whether the local provider of the project's model is on, or `None` when that model is not a local one.
+fn local_source(shared: Shared) -> Option<(LocalPreset, Option<bool>)> {
+    let preset = shared.bindings.with(local_panel::project_route)?.preset()?;
+    Some((preset, shared.local.enabled(preset)))
+}
+
+/// The dot of the card: green when the project's model can be asked, grey otherwise. An OpenRouter model needs the key, and
+/// a local one needs its provider on.
+fn dot_class(shared: Shared) -> &'static str {
+    let ready = match local_source(shared) {
+        Some((_, enabled)) => enabled == Some(true),
+        None => {
+            let configured = shared
+                .key
+                .with(|key| matches!(key, ProviderView::Ready(status) if status.configured));
+            configured && shared.bindings.with(|bindings| {
+                matches!(
+                    bindings,
+                    Some(ProviderView::Ready(Some(bindings))) if bindings.default_binding.is_some()
+                )
+            })
+        }
+    };
+    if ready { "dot" } else { "dot dot--off" }
+}
+
+/// The line under the model's name: where the model runs. A local model never mentions OpenRouter.
+fn source_words(shared: Shared) -> String {
+    match local_source(shared) {
+        Some((preset, Some(false))) => format!("{} desligado em Ajustes", preset.name()),
+        Some((preset, _)) => format!("{} · neste computador", preset.name()),
+        None => key_words(&shared.key.get()),
     }
 }
 
@@ -351,6 +392,7 @@ fn project_item(shared: Shared, workspace: &Workspace) -> impl IntoView {
                     {workspaces::short_path(&workspace.path)}
                 </span>
             </button>
+            {library_panel::project_controls(shared, workspace)}
         </li>
     }
 }

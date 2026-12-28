@@ -13,7 +13,6 @@ use lume_core::brain_memory::{
 use lume_core::contracts::{Conversation, Message, Role, Workspace, WorkspaceAvailability};
 use lume_core::ipc::ReplyRequest;
 use lume_core::ipc::ai::SaveAssistantRequest;
-use lume_core::ipc::artifacts::{ArtifactDeleteRequest, ArtifactDeletion};
 use lume_core::ipc::brain::{
     BrainMemoryCreateRequest, BrainMemoryDeleteRequest, BrainMemoryExtraction,
     BrainMemoryUpdateRequest,
@@ -22,18 +21,17 @@ use lume_core::ipc::conversations::{
     ConversationCursor, ConversationPage, ConversationPageRequest,
 };
 use lume_core::ipc::settings::{AppSettings, SettingsUpdate, from_saved, to_saved};
-use lume_core::ipc::suggestions::{SuggestionCreation, SuggestionStatusRequest};
+use lume_core::ipc::suggestions::SuggestionStatusRequest;
 use lume_core::ipc::workspaces::{
     WorkspaceCursor, WorkspaceFavoriteRequest, WorkspacePage, WorkspacePageRequest,
 };
-use lume_core::suggestions::{
-    Suggestion, SuggestionSnapshot, allowed_suggestion_transition, extract_suggestions,
-    review_comparison_markdown,
-};
+use lume_core::suggestions::{Suggestion, allowed_suggestion_transition};
 use lume_core::validation::uuid_text;
+use lume_db::repositories::conversations::NEW_CONVERSATION_TITLE;
 use lume_db::repositories::workspaces::WorkspaceRow;
 use lume_db::store::{AssistantTurn, Store, TurnArtifact};
 
+use crate::consent;
 use crate::error::CommandError;
 use crate::logging::DiagnosticGate;
 use crate::workspace_scope;
@@ -176,7 +174,8 @@ pub fn workspaces_from_rows(rows: Vec<WorkspaceRow>, blocked: &[PathBuf]) -> Vec
 }
 
 /// Saves a folder the person chose as a project. The path must be absolute, an existing folder that can be read, outside
-/// the blocked roots, and not saved already. The checks run before the write, under the store lock the caller holds, so
+/// the blocked roots, and not saved already, unless the saved project is unauthorized: choosing its folder again is how a
+/// restored project is authorized, and its history stays. The checks run before the write, under the store lock the caller holds, so
 /// nothing is written when one fails. The project is saved as opened now and authorized, since the person chose it.
 pub fn workspace_add(
     store: &Store,
@@ -197,7 +196,10 @@ pub fn workspace_add(
                 .unwrap_or("Não foi possível validar a pasta do projeto."),
         ));
     }
-    if workspace_rows(store)?.iter().any(|row| row.path == path) {
+    if workspace_rows(store)?
+        .iter()
+        .any(|row| row.path == path && row.authorized)
+    {
         return Err(CommandError::WorkspaceExists);
     }
     store
@@ -259,27 +261,18 @@ pub fn conversation_create(
     })
 }
 
-/// Creates a candidate brain memory in the project of a conversation. The conversation must exist, and its project
-/// must pass the same check as a conversation write. A conversation-scoped memory keeps its conversation; a
-/// workspace-scoped one keeps none. The repository writes the memory and its history entry in one transaction.
+/// Creates a candidate memory of a project. The project must pass the same check as a conversation write. The memory belongs
+/// to the project and names no conversation. The repository writes it and its history entry in one transaction.
 pub fn brain_create(
     store: &Store,
     blocked: &[PathBuf],
     request: &BrainMemoryCreateRequest,
 ) -> Result<BrainMemory, CommandError> {
-    let conversation = store
-        .conversations()
-        .get(&request.conversation_id)
-        .map_err(|_| CommandError::Persistence)?
-        .ok_or(CommandError::UnknownConversation)?;
-    authorized_workspace(store, blocked, &conversation.workspace)?;
+    authorized_workspace(store, blocked, &request.workspace)?;
     let input = CreateBrainMemoryInput {
-        conversation_id: match request.scope {
-            BrainMemoryScope::Conversation => Some(request.conversation_id.clone()),
-            BrainMemoryScope::Workspace => None,
-        },
+        conversation_id: None,
         kind: request.kind,
-        scope: request.scope,
+        scope: BrainMemoryScope::Workspace,
         content: request.content.clone(),
         confidence: None,
         source_type: Some(BrainMemorySource::Manual),
@@ -288,30 +281,22 @@ pub fn brain_create(
     };
     store
         .brain_memories()
-        .create(&conversation.workspace, &input)
+        .create(&request.workspace, &input)
         .map_err(|_| CommandError::Persistence)
 }
 
-/// Changes a brain memory of a conversation's project. The conversation must exist, and its project must pass the check
-/// of a conversation write. The memory must exist in that project, and a status change must follow the lifecycle; a
-/// status that stays the same is not a change. The conversation of a conversation-scoped memory is the one of the
-/// request, and a workspace-scoped memory keeps none. The repository writes the change and its history entry in one
-/// transaction.
+/// Changes a memory of a project. The project must pass the check of a conversation write, the memory must exist in it, and a
+/// status change must follow the lifecycle; a status that stays the same is not a change. The scope and the conversation of
+/// the memory are kept. The repository writes the change and its history entry in one transaction.
 pub fn brain_update(
     store: &Store,
     blocked: &[PathBuf],
     request: &BrainMemoryUpdateRequest,
 ) -> Result<BrainMemory, CommandError> {
-    let conversation = store
-        .conversations()
-        .get(&request.conversation_id)
-        .map_err(|_| CommandError::Persistence)?
-        .ok_or(CommandError::UnknownConversation)?;
-    authorized_workspace(store, blocked, &conversation.workspace)?;
-    let workspace = conversation.workspace.as_str();
+    authorized_workspace(store, blocked, &request.workspace)?;
     let current = store
         .brain_memories()
-        .get(&request.memory_id, workspace)
+        .get(&request.memory_id, &request.workspace)
         .map_err(|_| CommandError::Persistence)?
         .ok_or(CommandError::UnknownMemory)?;
     if let Some(status) = request.status
@@ -322,25 +307,19 @@ pub fn brain_update(
     }
     let input = UpdateBrainMemoryInput {
         kind: request.kind,
-        scope: request.scope,
-        conversation_id: match request.scope {
-            Some(BrainMemoryScope::Conversation) => Some(Some(request.conversation_id.clone())),
-            Some(BrainMemoryScope::Workspace) => Some(None),
-            None => None,
-        },
         content: request.content.clone(),
-        confidence: request.confidence,
         status: request.status,
+        ..UpdateBrainMemoryInput::default()
     };
     store
         .brain_memories()
-        .update(&request.memory_id, workspace, &input)
+        .update(&request.memory_id, &request.workspace, &input)
         .map_err(|_| CommandError::Persistence)
 }
 
 /// The warning of a reply whose memories could not be stored. The reply itself is kept.
 const CANDIDATES_NOT_SAVED: &str =
-    "A resposta foi preservada, mas não foi possível salvar as candidatas do Segundo Cérebro.";
+    "A resposta foi preservada, mas não foi possível salvar as candidatas da memória do projeto.";
 
 /// Reads the memory blocks of an assistant reply and stores its candidates in the project of the conversation. The
 /// conversation and its project are checked as in a conversation write. A failure to store is not an error: the reply
@@ -373,63 +352,6 @@ pub fn brain_extract(
             warning: Some(CANDIDATES_NOT_SAVED.to_string()),
         }),
     }
-}
-
-/// The warnings of a reply without a usable review snapshot. The earlier suggestions are kept.
-const SNAPSHOT_INVALID: &str =
-    "O snapshot de sugestões é inválido ou incompleto; sugestões anteriores foram preservadas.";
-const SNAPSHOT_ABSENT: &str =
-    "A resposta não trouxe um snapshot estruturado; sugestões anteriores foram preservadas.";
-
-/// Reads the review snapshot of a reply and reconciles its suggestions with the conversation's history. The
-/// conversation and its project are checked as in a conversation write. A reply without a usable snapshot stores
-/// nothing: it comes back with the warning and its text. The comparison with the previous review is appended to the
-/// text.
-pub fn suggestions_create(
-    store: &Store,
-    blocked: &[PathBuf],
-    request: &ReplyRequest,
-) -> Result<SuggestionCreation, CommandError> {
-    let conversation = store
-        .conversations()
-        .get(&request.conversation_id)
-        .map_err(|_| CommandError::Persistence)?
-        .ok_or(CommandError::UnknownConversation)?;
-    authorized_workspace(store, blocked, &conversation.workspace)?;
-    let extracted = extract_suggestions(&request.content);
-    if !extracted.structured {
-        let warning = match extracted.snapshot {
-            SuggestionSnapshot::Invalid => SNAPSHOT_INVALID,
-            SuggestionSnapshot::Valid | SuggestionSnapshot::Absent => SNAPSHOT_ABSENT,
-        };
-        return Ok(SuggestionCreation {
-            suggestions: Vec::new(),
-            comparison: None,
-            content: extracted.content,
-            warning: Some(warning.to_string()),
-        });
-    }
-    let reconciliation = store
-        .suggestions()
-        .reconcile(
-            &request.conversation_id,
-            &conversation.workspace,
-            &extracted.suggestions,
-            false,
-        )
-        .map_err(|_| CommandError::Persistence)?;
-    let markdown = review_comparison_markdown(&reconciliation.comparison);
-    let content = [extracted.content.as_str(), markdown.as_str()]
-        .into_iter()
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n\n");
-    Ok(SuggestionCreation {
-        suggestions: reconciliation.suggestions,
-        comparison: Some(reconciliation.comparison),
-        content,
-        warning: None,
-    })
 }
 
 /// Moves a suggestion of a conversation to a new status. The conversation and its project are checked first, then the
@@ -466,24 +388,6 @@ pub fn suggestions_status(
         .map_err(|_| CommandError::Persistence)
 }
 
-/// Stores the model bindings of a project and returns them. The bindings are validated first, and then the project is
-/// checked as in a conversation write: it must be saved, authorized and available. A write replaces the bindings the
-/// project had.
-pub fn models_set_bindings(
-    store: &Store,
-    blocked: &[PathBuf],
-    bindings: WorkspaceModelBindings,
-) -> Result<WorkspaceModelBindings, CommandError> {
-    let bindings = bindings
-        .validated()
-        .map_err(|_| CommandError::InvalidInput)?;
-    authorized_workspace(store, blocked, &bindings.workspace_id)?;
-    store
-        .workspace_model_bindings()
-        .set(bindings)
-        .map_err(|_| CommandError::Persistence)
-}
-
 /// The model bindings of an authorized project, or none when the project has none.
 pub fn models_bindings(
     store: &Store,
@@ -497,7 +401,7 @@ pub fn models_bindings(
         .map_err(|_| CommandError::Persistence)
 }
 
-/// Sets the default OpenRouter model of an authorized project, or clears it with `null`. The identifier is checked
+/// Sets the default model of an authorized project, or clears it with `null`. The identifier is checked
 /// before the project is read. Every other binding of the project is kept by the repository in the same transaction.
 pub fn models_set_default(
     store: &Store,
@@ -507,7 +411,7 @@ pub fn models_set_default(
     let model = request
         .model_id()
         .map_err(|_| CommandError::InvalidInput)?
-        .map(lume_core::ai::bindings::openrouter_default)
+        .map(lume_core::ai::bindings::default_model)
         .transpose()
         .map_err(|_| CommandError::InvalidInput)?;
     authorized_workspace(store, blocked, &request.workspace)?;
@@ -530,7 +434,7 @@ fn reply_title() -> String {
 
 /// Stores an assistant reply with its metadata, and the artifacts the metadata names: one per listed file, and a report
 /// for a diff. The conversation and its project are checked as in a conversation write. The reply comes back as the
-/// stored message.
+/// stored message. A conversation without a name takes one from the question the metadata keeps.
 pub fn ai_save_assistant(
     store: &Store,
     blocked: &[PathBuf],
@@ -564,6 +468,14 @@ pub fn ai_save_assistant(
             artifacts: &artifacts,
         })
         .map_err(|_| CommandError::Persistence)?;
+    if conversation.title == NEW_CONVERSATION_TITLE
+        && let Some(question) = question_of(request.metadata.as_ref())
+    {
+        // The answer is stored already: a name that cannot be written leaves the default one, and is not a failed save.
+        let _ = store
+            .conversations()
+            .rename_from_prompt(&conversation.id, question);
+    }
     Ok(Message {
         id: stored.id,
         conversation_id: stored.conversation_id,
@@ -572,6 +484,11 @@ pub fn ai_save_assistant(
         metadata: stored.metadata,
         created_at: stored.created_at,
     })
+}
+
+/// The question a saved answer replies to, as the interface keeps it in the metadata.
+fn question_of(metadata: Option<&serde_json::Value>) -> Option<&str> {
+    metadata?.get("question")?.as_str()
 }
 
 /// Deletes a conversation with its messages and artifacts, which the store's foreign keys remove with it. The id must be a
@@ -597,35 +514,32 @@ pub fn conversation_delete(
 
 /// Removes a project's record. The store's foreign keys remove what is tied to the project's path: its model
 /// bindings, index, executions, checkpoints, brain memories and evidence. The conversations, their messages and their
-/// artifacts are not tied to the path, so they stay in the store. The path must not be empty. This does not check
+/// artifacts are not tied to the path, so they stay in the store. Its consent is removed first: a project added again asks
+/// for it again, and a removal that then fails leaves the project without consent, not the other way. The path must not be empty. This does not check
 /// that the project is saved or authorized, and removing a path that is not saved is not an error. Nothing is removed
 /// from the folder itself.
 pub fn workspace_remove(store: &Store, workspace: &str) -> Result<(), CommandError> {
     if workspace.is_empty() {
         return Err(CommandError::InvalidInput);
     }
+    consent::forget(store, workspace)?;
     store
         .workspaces()
         .remove(workspace)
         .map_err(|_| CommandError::Persistence)
 }
 
-/// Deletes a memory of the conversation's project. The conversation and its project are checked as in a memory write.
-/// A memory that is not in that project, or was already removed, is `unknown-memory`.
+/// Deletes a memory of a project. The project is checked as in a memory write. A memory that is not in that project, or was
+/// already removed, is `unknown-memory`.
 pub fn brain_delete(
     store: &Store,
     blocked: &[PathBuf],
     request: &BrainMemoryDeleteRequest,
 ) -> Result<(), CommandError> {
-    let conversation = store
-        .conversations()
-        .get(&request.conversation_id)
-        .map_err(|_| CommandError::Persistence)?
-        .ok_or(CommandError::UnknownConversation)?;
-    authorized_workspace(store, blocked, &conversation.workspace)?;
+    authorized_workspace(store, blocked, &request.workspace)?;
     let removed = store
         .brain_memories()
-        .delete(&request.memory_id, &conversation.workspace)
+        .delete(&request.memory_id, &request.workspace)
         .map_err(|_| CommandError::Persistence)?;
     if removed {
         Ok(())
@@ -634,44 +548,21 @@ pub fn brain_delete(
     }
 }
 
-/// Deletes an artifact of a conversation. The conversation and its project are checked first. The row is removed; a
-/// file the artifact names is left in the project folder. An artifact that is not in the conversation, or was already
-/// removed, is `unknown-artifact`.
-pub fn artifact_delete(
-    store: &Store,
-    blocked: &[PathBuf],
-    request: &ArtifactDeleteRequest,
-) -> Result<ArtifactDeletion, CommandError> {
-    let conversation = store
-        .conversations()
-        .get(&request.conversation_id)
-        .map_err(|_| CommandError::Persistence)?
-        .ok_or(CommandError::UnknownConversation)?;
-    authorized_workspace(store, blocked, &conversation.workspace)?;
-    let removed = store
-        .artifacts()
-        .delete(&request.artifact_id, &request.conversation_id)
-        .map_err(|_| CommandError::Persistence)?;
-    if removed {
-        Ok(ArtifactDeletion { deleted: true })
-    } else {
-        Err(CommandError::UnknownArtifact)
-    }
-}
-
-/// One page of conversations after the cursor of the request. The store is asked for one row more than the
+/// One page of the conversations of an authorized project, after the cursor of the request. The store is asked for one row more than the
 /// limit: that extra row says whether another page exists, and it is not returned.
 pub fn conversations_page(
     store: &Store,
+    blocked: &[PathBuf],
     request: &ConversationPageRequest,
 ) -> Result<ConversationPage, CommandError> {
+    authorized_workspace(store, blocked, &request.workspace)?;
     let after = request
         .cursor
         .as_ref()
         .map(|cursor| (cursor.updated_at.as_str(), cursor.id.as_str()));
     let mut rows = store
         .conversations()
-        .page_after(after, request.limit + 1)
+        .page_after(&request.workspace, after, request.limit + 1)
         .map_err(|_| CommandError::Persistence)?;
     let has_more = rows.len() > request.limit;
     rows.truncate(request.limit);

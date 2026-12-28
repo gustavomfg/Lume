@@ -10,12 +10,14 @@
 
 use leptos::ev::KeyboardEvent;
 use leptos::prelude::*;
+use lume_core::ai::local::Destination;
 use lume_core::limits::provider_context::{BYTES_PER_TOKEN, MAXIMUM_FILE_BYTES};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::dom;
 use crate::ipc;
+use crate::local_panel;
 use crate::sidebar::Shared;
 
 const TREE: &str = "context_tree";
@@ -25,6 +27,8 @@ const SHOWN_ROWS: usize = 300;
 
 const SEARCH_ID: &str = "ctx-search";
 const SAVE_ID: &str = "ctx-save";
+/// The id of the line over the composer; the other line heads Sugestões.
+pub const CHAT_SUMMARY_ID: &str = "ctx-open-chat";
 const LIST_CLOSE_ID: &str = "ctx-list-close";
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -80,6 +84,8 @@ pub struct Tree {
     pub selected: Vec<String>,
     pub custom: bool,
     pub plan: Plan,
+    #[serde(default)]
+    pub destination: Destination,
 }
 
 /// A count of tokens in thousands, as the line shows it: `0,8`, `9,6`, `48`.
@@ -178,7 +184,7 @@ impl Tree {
 enum TreeView {
     None,
     Loading,
-    Ready(Tree),
+    Ready(Box<Tree>),
     Failed(String),
 }
 
@@ -241,6 +247,10 @@ impl ContextState {
             let agents = self.agents.get();
             // A new model of the project changes the budget, so the plan is read again when the bindings arrive.
             self.shared.bindings.track();
+            // So does a local provider turned on or off, or an agent with a new model.
+            self.shared.local.version.track();
+            // Where the question goes is not known again until the shell answers; the old plan may name another provider.
+            self.shared.local.destination.set(None);
             self.of.set(current.clone());
             self.open.set(false);
             self.listing.set(false);
@@ -269,6 +279,10 @@ impl ContextState {
     fn accept(self, view: TreeView) {
         self.plan.set(match &view {
             TreeView::Ready(tree) => Some((tree.plan.clone(), tree.custom)),
+            _ => None,
+        });
+        self.shared.local.destination.set(match &view {
+            TreeView::Ready(tree) => Some(tree.destination.clone()),
             _ => None,
         });
         self.tree.set(view);
@@ -362,7 +376,7 @@ impl ContextState {
 fn settle(outcome: ipc::Outcome) -> TreeView {
     match ipc::reply(outcome) {
         Ok(text) => match serde_json::from_str::<Tree>(&text) {
-            Ok(tree) => TreeView::Ready(tree),
+            Ok(tree) => TreeView::Ready(Box::new(tree)),
             Err(_) => TreeView::Failed(ipc::UNEXPECTED_MESSAGE.to_string()),
         },
         Err(failure) => TreeView::Failed(failure.message),
@@ -372,7 +386,7 @@ fn settle(outcome: ipc::Outcome) -> TreeView {
 /// The line that says what a call carries, with the buttons of the list and of the dialog. `id` is the dialog button's id;
 /// the list button's id is derived from it.
 pub fn summary(state: ContextState, id: &'static str) -> impl IntoView {
-    let list_id: &'static str = if id == "ctx-open-chat" {
+    let list_id: &'static str = if id == CHAT_SUMMARY_ID {
         "ctx-list-chat"
     } else {
         "ctx-list-suggestions"
@@ -385,7 +399,25 @@ pub fn summary(state: ContextState, id: &'static str) -> impl IntoView {
                     TreeView::None => String::new(),
                     TreeView::Loading => "Lendo os arquivos do projeto…".to_string(),
                     TreeView::Failed(message) => format!("Não foi possível ler os arquivos. {message}"),
-                    TreeView::Ready(tree) => indicator_words(&tree.plan, tree.custom),
+                    TreeView::Ready(tree) => {
+                        let mut words = indicator_words(&tree.plan, tree.custom);
+                        // The conversation is answered by the agents' models, and the analysis by the project's.
+                        let destination = if id == CHAT_SUMMARY_ID {
+                            state
+                                .shared
+                                .local
+                                .destination
+                                .with(|plan| plan.as_ref().and_then(Destination::words))
+                        } else {
+                            state.shared.bindings.with(|bindings| {
+                                Destination::of(&local_panel::project_route(bindings)).words()
+                            })
+                        };
+                        if let Some(destination) = destination {
+                            words.push_str(&format!(" · {destination}"));
+                        }
+                        words
+                    }
                 })}
             </span>
             <button

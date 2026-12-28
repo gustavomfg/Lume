@@ -6,17 +6,8 @@
 /// Current SQLite schema version: the number of files in `lume-db/src/migrations`.
 pub const DATABASE_SCHEMA_VERSION: u64 = 1;
 
-pub mod renderer {
-    pub const ACTIVITIES: u64 = 300;
-    pub const ACTIVITY_DETAIL_CHARACTERS: u64 = 64_000;
-    pub const CHAT_MESSAGES: u64 = 200;
-    pub const STREAM_CHARACTERS: u64 = 2_000_000;
-}
-
 pub mod persistence {
     pub const ASSISTANT_CHARACTERS: u64 = 2_000_000;
-    pub const DOCUMENT_CHARACTERS: u64 = 2_000_000;
-    pub const DOCUMENT_NAME_CHARACTERS: u64 = 200;
     pub const METADATA_CHARACTERS: u64 = 500_000;
     /// The longest brain memory content, in UTF-16 units after trimming.
     pub const BRAIN_MEMORY_CHARACTERS: u64 = 8_000;
@@ -24,25 +15,8 @@ pub mod persistence {
     pub const SUGGESTION_RESULT_CHARACTERS: u64 = 20_000;
 }
 
-/// Byte limits for files read from an authorized workspace.
-pub mod workspace_read {
-    pub const ATTACHMENT_BYTES: u64 = 1_000_000;
-    pub const WORKSPACE_CONTEXT_BYTES: u64 = 256_000;
-    pub const PROJECT_METADATA_BYTES: u64 = 256_000;
-    pub const PACKAGE_METADATA_BYTES: u64 = 1_000_000;
-    pub const CODE_INDEX_BYTES: u64 = 8_000_000;
-    pub const SUGGESTION_HISTORY_BYTES: u64 = 1_000_000;
-    pub const DOCUMENT_BYTES: u64 = 2_000_000;
-}
-
 pub mod code_intelligence {
     pub const MAX_FILES: u64 = 50_000;
-    pub const MAX_EXCLUSIONS: u64 = 2_000;
-    pub const MAX_TRAVERSAL_ENTRIES: u64 = 250_000;
-    pub const MAX_INDEXED_FILE_BYTES: u64 = 8_000_000;
-    pub const MAX_PARSE_BYTES: u64 = 2_000_000;
-    pub const MAX_OUTPUT_CHARACTERS: u64 = 20_000;
-    pub const MAX_ERROR_CHARACTERS: u64 = 2_000;
     pub const MAX_QUERY_RESULTS: u64 = 100;
 }
 
@@ -67,21 +41,7 @@ pub mod engineering_intelligence {
     pub const MAX_EVIDENCE_DETAIL_CHARACTERS: u64 = 4_000;
 }
 
-pub mod ui_timing {
-    pub const STREAM_FLUSH_MS: u64 = 80;
-    pub const ACTIVITY_FLUSH_MS: u64 = 150;
-    pub const DIAGNOSTICS_INTERVAL_MS: u64 = 10_000;
-}
-
-pub mod renderer_performance_budgets {
-    pub const STARTUP_MS: u64 = 5_000;
-    pub const CONVERSATION_LOAD_MS: u64 = 2_000;
-    pub const LONG_TASK_MS: u64 = 50;
-}
-
 pub mod collection_page {
-    pub const CONVERSATIONS: u64 = 100;
-    pub const ARTIFACTS: u64 = 50;
     pub const SUGGESTIONS: u64 = 50;
     pub const BRAIN_MEMORIES: u64 = 50;
     pub const VALIDATION: u64 = 20;
@@ -232,4 +192,101 @@ pub mod file_change {
     pub const MAXIMUM_CLOSED_CHANGES: usize = 50;
     /// The most changes one answer of the assistant may propose. Blocks past it are refused.
     pub const MAXIMUM_PROPOSALS: usize = 5;
+}
+
+/// Limits of the model list of a local provider (`GET /v1/models` on this machine). The chat keeps the limits of
+/// `provider_network`.
+pub mod local_provider {
+    /// The longest a read of the list may take, in milliseconds. It is the timeout kept in the configuration.
+    pub const LIST_TIMEOUT_MS: u64 = 10_000;
+    /// The most bytes of the list that the shell reads.
+    pub const MAXIMUM_RESPONSE_BYTES: u64 = 1024 * 1024;
+    /// The most entries a list may hold. A longer list is refused, not cut.
+    pub const MAXIMUM_MODELS: usize = 500;
+}
+
+/// Limits of the backup file (Ajustes › Dados). The file is read whole and checked in memory, so one cap covers the export
+/// and the import: an export over it is refused, since it could not be imported again.
+pub mod data_backup {
+    pub const MAXIMUM_FILE_BYTES: u64 = 64 * 1024 * 1024;
+}
+
+/// Limits of "Índice do projeto": how much of a project one run reads, and how much one search returns.
+pub mod project_index {
+    /// The most files a walk lists. The files after it, in name order, are not indexed.
+    pub const MAXIMUM_FILES: usize = 20_000;
+    /// The most bytes of one file. A larger file is left out.
+    pub const MAXIMUM_FILE_BYTES: u64 = 256 * 1024;
+    /// The most bytes of all the files of one project. The files that do not fit are left out.
+    pub const MAXIMUM_TOTAL_BYTES: u64 = 32 * 1024 * 1024;
+    /// The most symbols kept of one file.
+    pub const MAXIMUM_SYMBOLS_PER_FILE: usize = 1_000;
+    /// The most characters of a symbol's name and of the line that declares it.
+    pub const MAXIMUM_NAME_CHARACTERS: usize = 200;
+    pub const MAXIMUM_SIGNATURE_CHARACTERS: usize = 200;
+    /// The longest line the symbol scanner reads, in bytes. A longer one is generated or data.
+    pub const MAXIMUM_SCANNED_LINE_BYTES: usize = 2_000;
+    /// The most lines and characters of one text unit.
+    pub const UNIT_LINES: usize = 40;
+    pub const MAXIMUM_UNIT_CHARACTERS: usize = 8_000;
+    /// The most manifests read for the stack of one project.
+    pub const MAXIMUM_MANIFESTS: usize = 50;
+    /// How many files are saved at one time, and the bytes that end a batch earlier. The store is locked for one batch.
+    pub const BATCH_FILES: usize = 32;
+    pub const BATCH_BYTES: u64 = 1024 * 1024;
+    /// The longest search text.
+    pub const MAXIMUM_QUERY_CHARACTERS: usize = 200;
+    /// The most symbols and the most text matches of one search.
+    pub const MAXIMUM_RESULTS: usize = 50;
+    /// The longest excerpt of a text match.
+    pub const MAXIMUM_EXCERPT_CHARACTERS: usize = 200;
+    /// The most failed files the summary names.
+    pub const MAXIMUM_LISTED_FAILURES: usize = 20;
+}
+
+/// Limits of the pages of the project's library.
+pub mod library {
+    /// The most messages one page of a conversation carries. A message holds every answer of its question, so a page is short.
+    pub const MESSAGE_PAGE: usize = 20;
+    /// The longest title of a suggestion the person writes, in characters.
+    pub const MANUAL_TITLE_CHARACTERS: usize = 200;
+}
+
+/// Limits of the client of the rollback worker (docs/native-rollback-v1.md).
+pub mod rollback_worker {
+    /// The longest one command may take. A later answer is not read, and the result is unknown.
+    pub const COMMAND_DEADLINE_MS: u64 = 15_000;
+    /// How long a worker may take to end, on its own and when the application closes, before it is killed.
+    pub const SHUTDOWN_GRACE_MS: u64 = 1_000;
+}
+
+/// Limits of "Saúde do projeto".
+pub mod project_health {
+    /// The size over which a source file is reported as very large, in bytes.
+    pub const LARGE_SOURCE_BYTES: i64 = 100 * 1024;
+    /// The most characters a signal keeps of the title of a suggestion.
+    pub const MAXIMUM_SUBJECT_CHARACTERS: usize = 200;
+    /// How many evaluations the window lists.
+    pub const HISTORY: usize = 10;
+    /// The longest identifier of an insight a request may name.
+    pub const MAXIMUM_IDENTIFIER_CHARACTERS: usize = 512;
+}
+
+/// Limits of "Validar": how long a check of the project runs, and how much of its output is kept.
+pub mod validation_run {
+    /// The longest a check runs, in minutes. Its whole process group is ended after it.
+    pub const TIME_LIMIT_MINUTES: u64 = 15;
+    /// The most bytes of a manifest the shell reads to offer the checks.
+    pub const MAXIMUM_MANIFEST_BYTES: u64 = 256 * 1024;
+    /// The most characters shown of a script of `package.json`.
+    pub const MAXIMUM_SCRIPT_CHARACTERS: usize = 300;
+    /// The most bytes of one line of the output; the rest of the line is dropped.
+    pub const MAXIMUM_LINE_BYTES: usize = 8 * 1024;
+    /// The most bytes kept of the start and of the end of the output.
+    pub const MAXIMUM_HEAD_BYTES: usize = 12 * 1024;
+    pub const MAXIMUM_TAIL_BYTES: usize = 36 * 1024;
+    /// The most runs the window lists.
+    pub const LISTED_RUNS: usize = 10;
+    /// How many runs of a project keep their output; an older run keeps only how it ended.
+    pub const RUNS_WITH_OUTPUT: usize = 20;
 }

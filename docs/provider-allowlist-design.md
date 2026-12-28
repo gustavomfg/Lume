@@ -1,6 +1,6 @@
 # Provider endpoint allowlist: design
 
-- **Status:** Partly implemented: OpenRouter only (section 13). The rest is a proposal.
+- **Status:** Partly implemented: OpenRouter (section 13) and the local presets Ollama and LM Studio (section 13.2). The rest is a proposal.
 - **Date:** 2026-11-17.
 - **Scope:** the endpoints of the Chat Completions adapter (built-in presets and "Other").
 - **Related:** [architecture](architecture.md), [the chat](provider-chat.md), [ADR 0002](adr/0002-envelope-provider-credentials.md).
@@ -14,7 +14,7 @@ From the maintainer's brief:
 - every resolved address and every redirect is checked, so no request reaches an internal network or a loopback service the user did not authorize;
 - provider keys stay in the main process, and the renderer sees only "configured: yes or no".
 
-For OpenRouter all four hold. Hosts approved by the person are not implemented.
+For OpenRouter and the local presets all four hold. Hosts approved by the person are not implemented.
 
 ## 2. Threat model
 
@@ -37,13 +37,14 @@ Out of scope: a malicious host the user approved; a compromised operating system
 
 ## 3. Current behavior
 
-OpenRouter is the only approved endpoint. Section 13 says how each open question is answered in the code
-(`crates/lume-core/src/ai/network.rs`, `crates/lume-app/src/provider_transport.rs`). There is no local endpoint, no
-endpoint typed by the person and no screen for approvals.
+OpenRouter is the only approved remote endpoint. The local endpoints are two presets on loopback, Ollama and LM Studio, off
+until the person turns one on (section 13.2). Section 13 says how each open question is answered in the code
+(`crates/lume-core/src/ai/network.rs`, `crates/lume-core/src/ai/local.rs`, `crates/lume-app/src/provider_transport.rs`). There
+is no endpoint typed by the person and no screen for approvals.
 
 ## 4. Gaps against the policy
 
-- **G1. Local endpoints.** When they are added, they must pass the address check like the remote ones.
+- **G1. Local endpoints.** Closed for the presets: they pass the address check like the remote ones (section 13.2). Private-network hosts are not implemented.
 - **G2. Per-host approval.** Hosts approved by the person are designed here and not implemented.
 
 ## 5. Built-in host list (proposal)
@@ -58,8 +59,8 @@ Each preset maps to one host on port 443 (loopback presets use their local port)
 | Groq | `api.groq.com` | `https://api.groq.com/openai/v1` | `https://console.groq.com/docs/openai`: "change the `base_url` to `https://api.groq.com/openai/v1`" | Confirmed |
 | Mistral | `api.mistral.ai` | `https://api.mistral.ai/v1` | `https://docs.mistral.ai/api/`. The page read was truncated. The only URL on it is the example `https://api.mistral.ai/v1/chat/completions`; no base URL is labelled. | **Not confirmed** as a base URL |
 | xAI | `api.x.ai` | `https://api.x.ai/v1` | `https://docs.x.ai/developers/rest-api-reference`, "Base URLs" table: `https://api.x.ai`, with no path. The page read also used a different name for the API in one sentence, which must be checked by hand before citing it. | Host confirmed; the `/v1` path is **not** confirmed. Read the Chat Completions reference first |
-| Ollama | `127.0.0.1`, port 11434 | `http://127.0.0.1:11434/v1` | Product default in `providerCatalog.ts`. No vendor page read. | **Unconfirmed** against the Ollama documentation |
-| LM Studio | `127.0.0.1`, port 1234 | `http://127.0.0.1:1234/v1` | Product default in `providerCatalog.ts`. No vendor page read. | **Unconfirmed** against the LM Studio documentation |
+| Ollama | `127.0.0.1`, port 11434 | `http://127.0.0.1:11434/v1` | `https://docs.ollama.com/openai`, read on 2026-12-28. Its examples use `http://localhost:11434/v1/`, and it lists `/v1/models` and `/v1/chat/completions` with streaming. | Port and paths confirmed on the page; not tried against a real server |
+| LM Studio | `127.0.0.1`, port 1234 | `http://127.0.0.1:1234/v1` | `https://lmstudio.ai/docs/developer/openai-compat`, read on 2026-12-28. Its examples assume port 1234, and it lists `/v1/models` and `/v1/chat/completions`. | Port and paths confirmed on the page; not tried against a real server |
 
 Not in the list: regional hosts such as `eu.openrouter.ai`. They need an explicit approval.
 
@@ -147,11 +148,11 @@ To write with the implementation:
 
 The owner's review of this proposal is pending. Until it is recorded, the code takes the most restrictive answer to each question, and the code enforces it. Each answer can be widened later by a new decision; none is widened silently.
 
-- **Q1.** Not applicable in beta 1: no loopback endpoint is in the list. The policy refuses any host or port that is not approved, so a loopback port that is not approved is refused.
+- **Q1.** Restrictive: the approval of a local preset covers `127.0.0.1` on that preset's own port. Any other loopback port is refused, and so is the port of another preset.
 - **Q2.** Restrictive: a local source reaches loopback only. The `private-network` scope is not implemented. See `check_addresses`, `allowed_class` and the tests in `crates/lume-core/tests/provider_network.rs`.
 - **Q3.** Restrictive: the approval is per host and port. A host approved on 443 does not reach 8443.
 - **Q4.** Restrictive: beta 1 adds no approval table and no migration. The approvals are the built-in list in `crates/lume-core/src/ai/network.rs`. The per-project consent of beta 1 is kept in the settings store under the `maintenance.consent.openrouter.` prefix, which both readers hide. `provider_consent_grant` and `provider_consent_revoke` write it (`crates/lume-app/src/consent.rs`), and the version string is `openrouter-v3`.
-- **Q5.** Restrictive: the built-in list holds OpenRouter alone. Mistral and xAI are not added until their base URLs are confirmed.
+- **Q5.** Restrictive: the built-in list holds OpenRouter alone; each local preset has its own approval, outside that list. Mistral and xAI are not added until their base URLs are confirmed.
 - **Q6.** Restrictive: beta 1 has no "Other" endpoints. The form that would accept one does not exist yet.
 
 Redirects are refused for every source (`check_status`). The connection timeout, the request timeout and the reply size limit are in `crates/lume-core/src/limits.rs`, module `provider_network`. `provider_transport.rs` applies them, and connects only to the addresses that were checked.
@@ -178,3 +179,33 @@ address scope, the redirect rule or the time caps changed. What is new:
   is not kept.
 - **Typed failures.** `models-network` (policy, DNS, connection, timeout, redirect or error status), `models-invalid` (not a
   list, or cut), `models-too-large`, `models-cancelled`, `models-busy`. No part of the reply is put in a message.
+
+### 13.2 The local presets (Ollama and LM Studio, 2026-12-28)
+
+The person can turn on a local provider in Ajustes › Modelo local and use its models beside OpenRouter's. The presets are in
+`crates/lume-core/src/ai/local.rs`, and the calls in `crates/lume-app/src/local_provider.rs`.
+
+- **Destination.** The window sends a preset identifier (`ollama` or `lm-studio`) and never an address; a request with any
+  other field is refused. The endpoint of a call is always the constant of the preset. The host is the address `127.0.0.1`,
+  so no name is resolved.
+- **Policy.** The source is local: loopback only, on the preset's own port, with the address checked and pinned, no proxy, no
+  redirect and the same time and size caps. The remote list (`BUILTIN_APPROVALS`) and its rules did not change.
+- **Storage.** The configuration is a row of `provider_configs`, written through `ProviderConfigurations`: local source, no
+  authentication, no credential. A row counts only when its address is exactly that of the preset, so a changed database cannot
+  point a call elsewhere. Turning a provider off keeps the row and the models chosen from it.
+- **No credential.** The OpenRouter key is not resolved for a local model, the vault is not opened, and `run_chat` drops a key
+  that is given with a local source. A test reads the requests the fake server received and finds no `Authorization` header.
+- **No consent.** A question that only local models answer needs no project consent and no key: nothing leaves this machine.
+  When one agent of the question uses OpenRouter, the whole question needs both. The context line names the real destination.
+- **Cloud models.** Ollama can offer models that run in its cloud through the local server, named with the tag `cloud` or
+  ending in `-cloud`. They are left out of the list and refused as a model, since the project would leave the machine. A model
+  that was copied under another name is not recognised.
+- **Model identity.** A binding stores the preset as its provider and the server's identifier as its model. Where a model is one
+  text (an agent's own model, the choice the window sends), it is `preset@model`. `@` is not valid in an OpenRouter identifier,
+  so every stored identifier keeps its meaning.
+- **Model list.** `GET /v1/models` is also the connection test. It has 10 seconds, 1 MiB and 500 entries; only `id` is read, and
+  an invalid one is dropped. The list is not cached by the shell.
+- **Failures.** `local-provider-off` (nothing is connected), `local-unreachable`, `local-invalid` and, in a chat,
+  `local-refused`. No part of a reply is put in a message.
+- **Not covered.** Another program that listens on the port of a preset receives what is sent to it: the policy proves the
+  address, not the program. LM Studio can be set to use models of another device, which Lume cannot see.

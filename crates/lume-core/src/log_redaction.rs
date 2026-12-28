@@ -25,19 +25,25 @@ const MAX_ITEMS: usize = 50;
 
 const SENSITIVE_FIELD_NAMES: &str = "token|authorization|api[_-]?key|apikey|password|secret|credential|auth_token|refresh_token|access_token|client_secret|private_key|privatekey|prompt|content|diff|stdout|stderr|message|stack|error|line";
 
+/// The names of [`SENSITIVE_FIELD_NAMES`] that hold a credential. The others hold text of the person, which the log must not
+/// keep and the output of a tool exists to show.
+const CREDENTIAL_NAMES: &str = "token|authorization|api[_-]?key|apikey|password|secret|credential|auth_token|refresh_token|access_token|client_secret|private_key|privatekey";
+
 /// The field-name test of `redactLogValue`: unanchored, so any key that contains one of the names is
 /// dropped. It is matched against the ASCII-lowercased key.
 static SENSITIVE_FIELD: LazyLock<Regex> =
     LazyLock::new(|| compile(&format!("(?:{fields})", fields = SENSITIVE_FIELD_NAMES)));
 
 /// `"name": "value"` in JSON text. The whole match becomes `"[REDACTED]"`.
-static JSON_SENSITIVE: LazyLock<Regex> = LazyLock::new(|| {
+static JSON_SENSITIVE: LazyLock<Regex> = LazyLock::new(|| json_pattern(SENSITIVE_FIELD_NAMES));
+static JSON_CREDENTIAL: LazyLock<Regex> = LazyLock::new(|| json_pattern(CREDENTIAL_NAMES));
+
+fn json_pattern(fields: &str) -> Regex {
     compile(&format!(
         r#"(["'])(?:{fields})["'][{ws}]*:[{ws}]*["'][^\n\r\x{{2028}}\x{{2029}}]*?["']"#,
-        fields = SENSITIVE_FIELD_NAMES,
         ws = JS_WHITESPACE_CLASS,
     ))
-});
+}
 
 /// `bearer <token>` and similar headers. The keyword is kept.
 static SENSITIVE_HEADER: LazyLock<Regex> = LazyLock::new(|| {
@@ -48,13 +54,17 @@ static SENSITIVE_HEADER: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// `name=value` or `name: "value"` with a quoted value. The name and the separator are kept.
-static KEY_VALUE_SENSITIVE: LazyLock<Regex> = LazyLock::new(|| {
+static KEY_VALUE_SENSITIVE: LazyLock<Regex> =
+    LazyLock::new(|| key_value_pattern(SENSITIVE_FIELD_NAMES));
+static KEY_VALUE_CREDENTIAL: LazyLock<Regex> =
+    LazyLock::new(|| key_value_pattern(CREDENTIAL_NAMES));
+
+fn key_value_pattern(fields: &str) -> Regex {
     compile(&format!(
         r#"(?-u:\b)({fields})([{ws}]*[=:][{ws}]*)(?:"[^"']+"|'[^"']+')"#,
-        fields = SENSITIVE_FIELD_NAMES,
         ws = JS_WHITESPACE_CLASS,
     ))
-});
+}
 
 /// Provider keys and private key headers, matched case-sensitively in the text as it is. The headers cover every
 /// algorithm and `ENCRYPTED PRIVATE KEY`.
@@ -71,14 +81,24 @@ fn compile(pattern: &str) -> Regex {
 
 /// Redacts a text line the way `redactLogText` does, then keeps at most [`MAX_TEXT_UNITS`] UTF-16 units.
 pub fn redact_text(value: &str) -> String {
-    let json = replace_ascii_insensitive(&JSON_SENSITIVE, value, |caps, text| {
+    redact_with(&JSON_SENSITIVE, &KEY_VALUE_SENSITIVE, value)
+}
+
+/// Redacts the credentials of a line that a tool printed, with the rules and the limit of [`redact_text`]. A field such as
+/// `error: 'name'` is kept, because it is what the person reads the output for.
+pub fn redact_credentials(value: &str) -> String {
+    redact_with(&JSON_CREDENTIAL, &KEY_VALUE_CREDENTIAL, value)
+}
+
+fn redact_with(json_fields: &Regex, key_values: &Regex, value: &str) -> String {
+    let json = replace_ascii_insensitive(json_fields, value, |caps, text| {
         let quote = original(text, caps, 1);
         format!("{quote}[REDACTED]{quote}")
     });
     let header = replace_ascii_insensitive(&SENSITIVE_HEADER, &json, |caps, text| {
         format!("{} [REDACTED]", original(text, caps, 1))
     });
-    let key_value = replace_ascii_insensitive(&KEY_VALUE_SENSITIVE, &header, |caps, text| {
+    let key_value = replace_ascii_insensitive(key_values, &header, |caps, text| {
         format!(
             "{}{}[REDACTED]",
             original(text, caps, 1),

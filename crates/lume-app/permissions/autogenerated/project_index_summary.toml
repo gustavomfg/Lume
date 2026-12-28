@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-project-index-summary"
+description = "Enables the project_index_summary command without any pre-configured scope."
+commands.allow = ["project_index_summary"]
+
+[[permission]]
+identifier = "deny-project-index-summary"
+description = "Denies the project_index_summary command without any pre-configured scope."
+commands.deny = ["project_index_summary"]

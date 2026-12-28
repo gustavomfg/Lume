@@ -139,7 +139,7 @@ pub fn chat(target: &Target, limits: &Limits) -> (String, Result<(), ChatFailure
     let mut sink = |delta: &str| answer.push_str(delta);
     let outcome = tauri::async_runtime::block_on(stream_chat(
         target,
-        &key(),
+        Some(&key()),
         "{\"model\":\"a/b\",\"messages\":[],\"stream\":true}".to_string(),
         limits,
         &mut sink,

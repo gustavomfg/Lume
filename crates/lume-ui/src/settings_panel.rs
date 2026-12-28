@@ -5,7 +5,9 @@
 use leptos::prelude::*;
 
 use crate::agents_panel;
+use crate::data_panel;
 use crate::dom;
+use crate::local_panel;
 use crate::provider_panel;
 use crate::select::{self, Choice};
 use crate::settings::{self, SettingsView};
@@ -84,6 +86,7 @@ pub fn settings_panel(
             }}
 
             {provider_panel::model_group(shared)}
+            {local_panel::local_group(shared)}
             {provider_panel::permissions_group(shared)}
             {agents_panel::agents_group(shared)}
 
@@ -243,6 +246,8 @@ pub fn settings_panel(
                     })
                 }}
             </div>
+
+            {data_panel::data_group()}
         </div>
     }
 }

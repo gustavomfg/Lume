@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-data-import-cancel"
+description = "Enables the data_import_cancel command without any pre-configured scope."
+commands.allow = ["data_import_cancel"]
+
+[[permission]]
+identifier = "deny-data-import-cancel"
+description = "Denies the data_import_cancel command without any pre-configured scope."
+commands.deny = ["data_import_cancel"]

@@ -6,6 +6,8 @@ mod clock;
 mod codec;
 pub mod diagnostics;
 pub mod file_log;
+pub mod health_store;
+pub mod index_store;
 pub mod migrations;
 pub mod observer;
 pub mod persistence;
@@ -16,6 +18,7 @@ pub mod schema;
 mod statistics;
 pub mod store;
 pub mod transaction;
+pub mod validation_store;
 
 pub use runtime::{Database, OpenOptions};
 pub use statistics::StatisticsOutcome;

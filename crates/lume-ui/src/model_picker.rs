@@ -14,11 +14,13 @@ use serde::Deserialize;
 
 use crate::dom;
 use crate::ipc::{self, Failure, Outcome};
+use crate::local_panel;
 use crate::provider::{self, ModelBindingsView, ProviderView};
 use crate::sidebar::Shared;
 
 /// The command that reads the list.
 pub const LIST: &str = "models_list";
+const CANCEL: &str = "models_list_cancel";
 /// The most models drawn at once. A longer match says how many there are, and asks to refine the search.
 const SHOWN: usize = 100;
 
@@ -68,6 +70,11 @@ pub fn load(shared: Shared) {
     }
     shared.catalog.set(CatalogView::Loading);
     ipc::call(LIST, move |outcome| shared.catalog.set(settle(outcome)));
+}
+
+/// Stops the read of the list. The read then ends with the shell's message, as any failure does.
+fn cancel_load() {
+    ipc::call(CANCEL, |_| {});
 }
 
 /// Reads the list again, after a failure.
@@ -136,7 +143,7 @@ fn saved_id(shared: Shared) -> String {
         Some(ProviderView::Ready(Some(bindings))) => bindings
             .default_binding
             .as_ref()
-            .map(|model| model.model_id.clone())
+            .map(|model| model.choice())
             .unwrap_or_default(),
         _ => String::new(),
     })
@@ -254,6 +261,7 @@ pub fn catalog_picker(
     let list_attr = list_id.clone();
     view! {
         <div class="picker" data-testid="model-picker">
+            {local_panel::choices(shared, selected, choose)}
             <div class="picker__bar">
                 <input
                     class="field picker__search"
@@ -287,6 +295,9 @@ pub fn catalog_picker(
             {move || match shared.catalog.get() {
                 CatalogView::Idle | CatalogView::Loading => view! {
                     <p class="note picker__state" role="status" data-testid="models-loading">"Carregando modelos do OpenRouter…"</p>
+                    <button class="btn btn--sm picker__cancel" type="button" data-testid="models-cancel" on:click=move |_| cancel_load()>
+                        "Cancelar"
+                    </button>
                 }
                 .into_any(),
                 CatalogView::Failed(failure) => view! {

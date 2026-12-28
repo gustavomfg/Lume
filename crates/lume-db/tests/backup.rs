@@ -2,7 +2,7 @@
 
 use lume_core::limits::DATABASE_SCHEMA_VERSION;
 use lume_db::Database;
-use lume_db::repositories::backup::{Backup, ImportData, ImportScope};
+use lume_db::repositories::backup::{Backup, ImportData, ImportScope, check_import};
 use rusqlite::params;
 use serde_json::{Value, json};
 
@@ -309,4 +309,58 @@ fn metrics_count_the_records_and_the_content() {
 
     assert_eq!(after.records, before.records + 1);
     assert!(after.estimated_bytes >= before.estimated_bytes + 100 + 64);
+}
+
+#[test]
+fn a_full_import_keeps_the_vault_references_and_drops_the_consents() {
+    let db = open("backup-runtime-settings");
+    db.connection()
+        .execute_batch(
+            "INSERT INTO settings(key,value) VALUES('maintenance.secret.openrouter.reference','ref');\
+             INSERT INTO settings(key,value) VALUES('maintenance.consent.openrouter./work/restored','v');",
+        )
+        .expect("settings");
+
+    Backup::new(db.connection())
+        .import(&data(restored()), ImportScope::Full)
+        .expect("import");
+
+    assert_eq!(
+        one_text(
+            &db,
+            "SELECT group_concat(key) FROM settings WHERE key LIKE 'maintenance.%'"
+        ),
+        "maintenance.secret.openrouter.reference"
+    );
+}
+
+#[test]
+fn a_document_with_a_runtime_setting_is_refused_whole() {
+    let db = open("backup-forged-consent");
+    let mut document = restored();
+    document["settings"]["maintenance.consent.openrouter./work/restored"] = json!("openrouter-v3");
+
+    let result = Backup::new(db.connection()).import(&data(document), ImportScope::Full);
+
+    assert!(result.is_err());
+    assert_eq!(one_text(&db, "SELECT path FROM workspaces"), WORKSPACE);
+}
+
+#[test]
+fn the_check_accepts_an_export_and_refuses_what_an_import_or_a_read_would_refuse() {
+    let db = open("backup-check");
+    let exported = Backup::new(db.connection()).export().expect("export");
+    check_import(&data(exported), ImportScope::Full).expect("an export is accepted");
+
+    let mut repeated = restored();
+    repeated["messages"] = json!([
+        repeated["messages"][0].clone(),
+        repeated["messages"][0].clone()
+    ]);
+    assert!(check_import(&data(repeated), ImportScope::Full).is_err());
+
+    let mut unreadable = restored();
+    unreadable["workspaceModelBindings"] =
+        json!([{ "workspace_id": "/work/restored", "bindings": "not json", "updated_at": AT }]);
+    assert!(check_import(&data(unreadable), ImportScope::Full).is_err());
 }

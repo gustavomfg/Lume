@@ -11,7 +11,7 @@ crates/lume-app     shell: commands, access checks, provider transport, file cha
       +-- crates/lume-db        SQLite, migrations, backup, recovery, file log
       +-- crates/lume-secrets   encrypted credential vault
 
-crates/lume-native  rollback worker, a separate binary; the shell does not start it yet
+crates/lume-native  rollback worker, a separate binary that the shell starts for "Desfazer" on Linux
 ```
 
 ## Boundaries

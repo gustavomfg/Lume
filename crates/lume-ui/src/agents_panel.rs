@@ -4,12 +4,14 @@
 //! applies. The rules that do not touch the page are here too, so that they are tested natively.
 
 use leptos::prelude::*;
+use lume_core::ai::local::ModelRoute;
 use lume_core::limits::agents::MAXIMUM_INSTRUCTION_BYTES;
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::dom;
 use crate::ipc::{self, Failure, Outcome};
+use crate::local_panel;
 use crate::model_picker::{self, CatalogView};
 use crate::sidebar::Shared;
 
@@ -125,7 +127,10 @@ pub fn permission_hint(mode: &str) -> &'static str {
 
 /// The model an agent answers with, as the list shows it.
 pub fn model_words(model: Option<&str>) -> String {
-    model.map_or_else(|| "Padrão do projeto".to_string(), str::to_string)
+    model.map_or_else(
+        || "Padrão do projeto".to_string(),
+        |text| ModelRoute::parse(text).map_or_else(|_| text.to_string(), |route| route.label()),
+    )
 }
 
 /// The mode name of a value of the shell, as a static name, or `None` when it is not a mode.
@@ -287,6 +292,7 @@ fn apply(editors: RwSignal<Vec<Editor>>, mode: &str, agents: Vec<Agent>) {
 
 /// Sends one command for an editor and shows what became of it.
 fn run(
+    shared: Shared,
     editor: Editor,
     editors: RwSignal<Vec<Editor>>,
     command: &'static str,
@@ -303,21 +309,30 @@ fn run(
                 apply(editors, editor.mode, agents);
                 editor.picking.set(false);
                 editor.notice.set(Some(done));
+                // The agent may answer from another provider now, so the context is planned again.
+                shared.local.version.update(|count| *count += 1);
             }
             Err(failure) => editor.failure.set(Some(failure.message)),
         }
     });
 }
 
-fn save(editor: Editor, editors: RwSignal<Vec<Editor>>) {
+fn save(shared: Shared, editor: Editor, editors: RwSignal<Vec<Editor>>) {
     let draft = editor.draft();
     let payload = set_payload(editor.mode, &draft.instruction, draft.model.as_deref());
-    run(editor, editors, SET, payload, "Agente salvo");
+    run(shared, editor, editors, SET, payload, "Agente salvo");
 }
 
-fn restore(editor: Editor, editors: RwSignal<Vec<Editor>>) {
+fn restore(shared: Shared, editor: Editor, editors: RwSignal<Vec<Editor>>) {
     let payload = restore_payload(editor.mode);
-    run(editor, editors, RESTORE, payload, "Padrão restaurado");
+    run(
+        shared,
+        editor,
+        editors,
+        RESTORE,
+        payload,
+        "Padrão restaurado",
+    );
 }
 
 /// The Ajustes group of the agents: a list with one row per agent. The list is read when the group is drawn. A request to
@@ -549,6 +564,7 @@ fn editor_view(
                 {move || {
                     editor.picking.get().then(|| match shared.catalog.get() {
                         CatalogView::Failed(_) => view! {
+                            {local_panel::choices(shared, chosen, choose)}
                             <div class="agent-model__typed">
                                 <label class="sr-only" for=ids.typed>"Id do modelo"</label>
                                 <input
@@ -582,7 +598,7 @@ fn editor_view(
                     class="btn btn--ghost btn--sm"
                     type="button"
                     disabled=move || editor.busy.get()
-                    on:click=move |_| restore(editor, editors)
+                    on:click=move |_| restore(shared, editor, editors)
                 >
                     "Restaurar padrão"
                 </button>
@@ -608,7 +624,7 @@ fn editor_view(
                     class="btn btn--primary btn--sm"
                     type="button"
                     disabled=move || editor.busy.get() || !editor.savable()
-                    on:click=move |_| save(editor, editors)
+                    on:click=move |_| save(shared, editor, editors)
                 >
                     "Salvar"
                 </button>

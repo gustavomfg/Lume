@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-project-index-cancel"
+description = "Enables the project_index_cancel command without any pre-configured scope."
+commands.allow = ["project_index_cancel"]
+
+[[permission]]
+identifier = "deny-project-index-cancel"
+description = "Denies the project_index_cancel command without any pre-configured scope."
+commands.deny = ["project_index_cancel"]

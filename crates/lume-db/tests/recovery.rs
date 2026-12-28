@@ -6,11 +6,11 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
-use lume_db::Error;
 use lume_db::recovery::{
     has_recovery_artifacts, inspect_database_file, is_recoverable_corruption,
     list_recovery_candidates, restore_database_file,
 };
+use lume_db::{Database, Error};
 use rusqlite::{Connection, OpenFlags};
 
 mod common;
@@ -240,3 +240,69 @@ fn assert_restrictive_modes(quarantine: &Path, restored: &Path) {
 
 #[cfg(not(unix))]
 fn assert_restrictive_modes(_quarantine: &Path, _restored: &Path) {}
+
+#[test]
+fn a_failed_scheduled_check_is_recoverable_corruption() {
+    // The texts of `runtime.rs`, which carry no SQLite code.
+    for message in [
+        "Banco de dados corrompido (row 1 missing). Preserve o arquivo e restaure um backup.",
+        "O banco atual falhou na verificação de integridade (x); a migração não foi iniciada.",
+    ] {
+        assert!(is_recoverable_corruption(&Error::Message(
+            message.to_string()
+        )));
+    }
+    assert!(!is_recoverable_corruption(&Error::Message(
+        "Este banco usa o schema 9, mas esta versão do Lume suporta até o schema 1.".to_string()
+    )));
+}
+
+/// A copy made while a project was authorized and had consented does not bring either back.
+#[test]
+fn a_restored_copy_has_no_authorized_project_and_no_consent() {
+    let root = scratch("recovery-permissions");
+    let database = Database::open_runtime(&root).expect("open");
+    database
+        .connection()
+        .execute_batch(
+            "INSERT INTO workspaces(path,name,authorized,created_at,last_opened_at) VALUES('/w','w',1,'a','a');
+             INSERT INTO settings(key,value) VALUES('maintenance.consent.openrouter./w','v');
+             INSERT INTO settings(key,value) VALUES('theme','light');",
+        )
+        .expect("rows");
+    let copy = database.create_recovery_snapshot(5).expect("copy");
+    database.close().expect("close");
+    fs::write(root.join("lume.db"), "banco corrompido, sem dúvida").expect("damage");
+
+    restore_database_file(&root, &copy).expect("restore");
+
+    assert!(names_starting_with(&root, "lume.db.recovery-").is_empty());
+    let connection = Connection::open(root.join("lume.db")).expect("open restored");
+    let authorized: i64 = connection
+        .query_row("SELECT SUM(authorized) FROM workspaces", [], |row| {
+            row.get(0)
+        })
+        .expect("projects");
+    assert_eq!(authorized, 0);
+    let kept: String = connection
+        .query_row(
+            "SELECT group_concat(key) FROM settings WHERE key='theme' OR key LIKE 'maintenance.consent.%'",
+            [],
+            |row| row.get(0),
+        )
+        .expect("settings");
+    assert_eq!(kept, "theme");
+}
+
+/// Listing the copies opens each one to check it. It must not leave files beside them.
+#[test]
+fn listing_the_copies_leaves_no_files_behind() {
+    let root = scratch("recovery-litter");
+    let database = Database::open_runtime(&root).expect("open");
+    database.create_recovery_snapshot(5).expect("copy");
+
+    assert_eq!(list_recovery_candidates(&root).len(), 1);
+
+    let files = fs::read_dir(root.join("backups")).expect("copies").count();
+    assert_eq!(files, 1);
+}

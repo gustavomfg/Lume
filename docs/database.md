@@ -25,11 +25,39 @@ The schema is `src/migrations/0001_baseline.sql`. It is version 1.
    steps, the mark and the version are one transaction.
 4. `PRAGMA quick_check` runs once a week.
 
-`recovery.rs` lists the copies that can replace a damaged file, checks them, and moves the damaged files to a quarantine
-folder before it installs one. `repositories/backup.rs` exports and imports the data as JSON. Both are tested, and the
-interface has no screen for them yet.
-
 On Unix the files have mode `0600` and the folder `0700`.
+
+## Backup file
+
+Ajustes › Dados exports and imports the data as one JSON file (`lume-app/src/data_backup.rs` over
+`repositories/backup.rs`). The shell opens the file dialogs. The window has no dialog permission and receives file names
+only, never a path.
+
+- The export holds projects, conversations, messages, artifacts, memories, suggestions, provider definitions, the model
+  catalog and bindings, and the user settings. It does not hold the provider key or the vault, any `maintenance.*` setting
+  (consents, context selections), the journal of proposed changes, the indexes, or project files. The file is not
+  encrypted. It is written atomically with mode `0600`, and never inside the data folder.
+- The file is limited to 64 MiB in both directions (`limits::data_backup`).
+- An import is read and checked before anything is shown: the schema version, the exact shape, and every row, by importing
+  it into an empty database in memory. A document with a `maintenance.*` setting is refused, because it could grant a
+  consent.
+- The checked content stays in the main process, one at a time, until it is confirmed, replaced or cancelled. The
+  confirmation names the preview, so a file that changes after the preview has no effect.
+- The confirmation makes a local copy, then replaces the data in one transaction. The references to the vault stay. Every
+  project becomes unauthorized and without consent until its folder is chosen again.
+
+## Local copies and a damaged database
+
+"Criar cópia agora" and every import write `backups/lume-before-restore-<time>.db`; the newest five are kept. `recovery.rs`
+lists these and the copies made before an upgrade, and offers only those that pass `quick_check` with a supported version.
+
+When the database is damaged at the start (`is_recoverable_corruption`), the shell opens the window without persistence
+(`lume-app/src/startup_recovery.rs`). Only `recovery_status`, `data_copies_list` and `recovery_restore` run; every other
+command returns `database-damaged`. The person chooses a copy and confirms it. The damaged files move to
+`database-corrupt-<time>/`, the copy loses the authorizations and the consents before it is installed, and the application
+opens without a restart. Any other failure to open still stops the start.
+
+A copy cannot be restored from Ajustes while the database is healthy.
 
 ## Changing the schema
 

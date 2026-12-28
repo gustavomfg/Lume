@@ -19,6 +19,8 @@ fn change(id: &str, status: FileChangeStatus) -> FileChange {
         base: Some("old\n".to_string()),
         content: "new\n".to_string(),
         agent: None,
+        undo: None,
+        retained: Vec::new(),
     }
 }
 

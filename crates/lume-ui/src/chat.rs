@@ -270,8 +270,8 @@ pub struct SavedAnswer {
 
 /// The content and the metadata of a saved question. The content is the text of the answers, each under its agent's name
 /// when there is more than one, so the conversation reads well as text. The metadata keeps each answer apart, with its
-/// agent and model, so that each can be drawn again in its own card.
-pub fn saved_message(answers: &[SavedAnswer]) -> (String, serde_json::Value) {
+/// agent and model, so that each can be drawn again in its own card, and the question, which names the conversation.
+pub fn saved_message(question: &str, answers: &[SavedAnswer]) -> (String, serde_json::Value) {
     let content = match answers {
         [one] => one.answer.clone(),
         many => many
@@ -286,7 +286,7 @@ pub fn saved_message(answers: &[SavedAnswer]) -> (String, serde_json::Value) {
             json!({ "mode": answer.mode, "name": answer.name, "model": answer.model, "answer": answer.answer })
         })
         .collect();
-    (content, json!({ "agents": agents }))
+    (content, json!({ "question": question, "agents": agents }))
 }
 
 /// The argument that creates a conversation in a project.
@@ -317,7 +317,7 @@ pub fn switch_words(enabled: bool) -> &'static str {
     if enabled {
         "Ligado. Vão os arquivos escolhidos e a lista de nomes do projeto."
     } else {
-        "Desligado. Nada é enviado ao OpenRouter."
+        "Desligado. Nada é enviado a nenhum modelo."
     }
 }
 
@@ -361,6 +361,15 @@ pub fn stream_failure_words(code: &str) -> &'static str {
         "response-too-large" => "A resposta passou do limite e foi interrompida. Nada foi salvo.",
         "provider-error" | "provider-rejected" => {
             "O OpenRouter não conseguiu responder. Nada foi salvo."
+        }
+        "local-unreachable" => {
+            "O servidor local não respondeu. Veja se o programa está aberto neste computador. Nada foi salvo."
+        }
+        "local-refused" => {
+            "O servidor local recusou a pergunta. Confira se o modelo está instalado e se o contexto cabe nele. Nada foi salvo."
+        }
+        "local-provider-off" => {
+            "O provedor local deste agente está desligado em Ajustes. Nada foi salvo."
         }
         _ => "A resposta foi interrompida por um erro do provedor. Nada foi salvo.",
     }
@@ -949,12 +958,13 @@ mod tests {
                 answer: "texto".to_string(),
             },
         ];
-        let (content, metadata) = saved_message(&answers);
+        let (content, metadata) = saved_message("Onde?", &answers);
+        assert_eq!(metadata["question"], "Onde?");
         assert_eq!(content, "## Revisão\n\nachado\n\n## Documentação\n\ntexto");
         assert_eq!(metadata["agents"][1]["mode"], "docs");
         assert_eq!(metadata["agents"][1]["model"], "b/m");
         assert_eq!(metadata["agents"][1]["answer"], "texto");
-        let (alone, _) = saved_message(&answers[..1]);
+        let (alone, _) = saved_message("Onde?", &answers[..1]);
         assert_eq!(alone, "achado", "one answer is saved as it is shown");
     }
 

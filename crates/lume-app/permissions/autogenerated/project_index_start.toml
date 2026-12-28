@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-project-index-start"
+description = "Enables the project_index_start command without any pre-configured scope."
+commands.allow = ["project_index_start"]
+
+[[permission]]
+identifier = "deny-project-index-start"
+description = "Denies the project_index_start command without any pre-configured scope."
+commands.deny = ["project_index_start"]

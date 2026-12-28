@@ -398,11 +398,6 @@ button {
   box-shadow: none;
 }
 
-.dot--warn {
-  background: var(--warn);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 20%, transparent);
-}
-
 .nav__item {
   min-height: 40px;
   display: flex;
@@ -433,16 +428,6 @@ button {
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
-}
-
-.status__label,
-.status__note {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.status__value {
-  font-weight: 500;
 }
 
 .content {
@@ -665,15 +650,6 @@ button {
   color: var(--sev-low);
 }
 
-.cmd {
-  display: block;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--code);
-  font-family: ui-monospace, Menlo, Consolas, monospace;
-  font-size: 13px;
-}
-
 .actions {
   display: flex;
   justify-content: flex-end;
@@ -747,14 +723,12 @@ button {
   padding: 0 18px;
 }
 
-.diff__line--add,
-.prose-add {
+.diff__line--add {
   background: var(--add);
   color: var(--add-text);
 }
 
-.diff__line--del,
-.prose-del {
+.diff__line--del {
   background: var(--del);
   color: var(--del-text);
 }
@@ -898,19 +872,6 @@ button {
   gap: 8px;
   font-size: 12px;
   color: var(--muted);
-}
-
-.avatar {
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  border-radius: 7px;
-  background: var(--sel);
-  color: var(--accent);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
 }
 
 .msg-ai__body {
@@ -1167,17 +1128,6 @@ button {
 .tool:disabled {
   opacity: 0.45;
   cursor: default;
-}
-
-.caret {
-  display: inline-block;
-  width: 7px;
-  height: 15px;
-  margin-left: 2px;
-  vertical-align: -2px;
-  border-radius: 2px;
-  background: var(--accent);
-  animation: blink 1s steps(2) infinite;
 }
 
 @keyframes blink {
@@ -2001,30 +1951,7 @@ button {
   color: var(--muted);
 }
 
-.settings-facts {
-  display: grid;
-  grid-template-columns: minmax(10rem, max-content) minmax(0, 1fr);
-  gap: 6px 12px;
-  margin: 0;
-}
-
-.settings-facts dt {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.settings-facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 /* The steps of Construir: three rows with a number, a line each. */
-.soon {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
 .step {
   display: flex;
   gap: 12px;
@@ -2563,8 +2490,7 @@ button {
   .switch::after,
   .sel__button,
   .sel__chevron,
-  .md.is-streaming > :last-child::after,
-  .caret {
+  .md.is-streaming > :last-child::after {
     transition: none;
     animation: none;
   }
@@ -2888,4 +2814,226 @@ button {
 
 .sugg-row__actions[hidden] {
   display: none;
+}
+
+/* The local models: the result of the connection test beside its button, and the models as plain buttons. */
+.local-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.local-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.local-list {
+  max-height: 176px;
+}
+
+.local-option {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.local-option:hover {
+  background: var(--hover);
+}
+
+.local-option[aria-pressed="true"] {
+  background: var(--sel);
+  color: var(--accent);
+}
+
+/* Revisar › Índice do projeto: the search, and the groups of results and of the summary. */
+.index-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.index-search .pick__label {
+  flex: 1 1 100%;
+}
+
+.index-search__field {
+  flex: 1 1 14rem;
+  width: auto;
+}
+
+.index-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.index-group__title {
+  margin: 0;
+}
+
+.index-hit__path {
+  overflow-wrap: anywhere;
+}
+
+.index-hit__excerpt {
+  margin-top: 2px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+/* A short form in the page: the suggestion a person writes, and a memory. */
+.form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.form__wide,
+.form__files {
+  width: 100%;
+}
+
+.form__files {
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.picker__cancel {
+  align-self: flex-start;
+}
+
+/* The controls of a project in the sidebar, and the confirmation of a delete. */
+.project__controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.project .confirm {
+  padding: 8px 10px;
+}
+
+.confirm {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.btn--danger {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.memory__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* Revisar › Saúde do projeto: the checks behind each category, and the evidence of a signal. */
+.health-why {
+  flex: 1 1 100%;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.health-why > summary {
+  width: fit-content;
+  min-height: 28px;
+  padding: 4px 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.health-why > ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}
+
+.health-why > ul > li + li {
+  margin-top: 4px;
+}
+
+.tag--neutral {
+  background: var(--sel);
+  color: var(--muted);
+}
+
+/* Validar: the confirmation of a command and the output of a run. */
+.validate .group__title {
+  margin: 0;
+}
+
+.validate .actions {
+  align-items: center;
+}
+
+.error-card summary {
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.validate__confirm {
+  flex: 1 1 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.validate__facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.validate__facts dt {
+  color: var(--muted);
+}
+
+.validate__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.validate__output {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-height: 420px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  white-space: pre;
 }

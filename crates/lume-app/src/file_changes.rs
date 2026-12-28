@@ -1,6 +1,7 @@
 //! Proposed changes to the text files of a project. A change is proposed, approved or rejected one at a time, and an applied
-//! change can be undone. Nothing is written until the person approves it. The rules that need no disk (the relative path,
-//! the sensitive names, the moves of a change) are in `lume-core::file_change`; this module checks the disk and writes.
+//! change can be undone (`protected_undo`). Nothing is written until the person approves it. The rules that need no disk (the
+//! relative path, the sensitive names, the moves of a change) are in `lume-core::file_change`; this module checks the disk and
+//! writes.
 //!
 //! Every operation holds `Persistence::journal_lock`, reads the journal file, checks, and saves the journal before it touches
 //! the project file. A failed write sets the journal back, so the journal never says a change is in effect when the file does
@@ -41,19 +42,10 @@ pub fn list(
     Ok(load(&persistence.data_directory)?.for_workspace(workspace))
 }
 
-/// Proposes a change to one file. The file is read as its base, and nothing is written. The path must pass the rules of
-/// `lume-core`, every folder on it must be a real folder inside the project, and the file must be a regular text file within
-/// the limit, or not exist.
-pub fn propose(
-    persistence: &Persistence,
-    blocked: &[PathBuf],
-    proposal: FileChangeProposal,
-) -> Result<FileChange, CommandError> {
-    propose_by(persistence, blocked, proposal, None)
-}
-
-/// Proposes a change as [`propose`] does, and records the agent whose answer proposed it, so the list can name it. The
-/// agent is the shell's: the window never sets it.
+/// Proposes a change to one file, for the agent whose answer proposed it, so the list can name it. The file is read as its
+/// base, and nothing is written. The path must pass the rules of `lume-core`, every folder on it must be a real folder inside
+/// the project, and the file must be a regular text file within the limit, or not exist. No command takes a proposal from the
+/// window: proposals come only from a complete answer, after the rule of its mode.
 pub fn propose_by(
     persistence: &Persistence,
     blocked: &[PathBuf],
@@ -76,6 +68,8 @@ pub fn propose_by(
         base,
         content: proposal.content,
         agent,
+        undo: None,
+        retained: Vec::new(),
     };
     let mut journal = load(&persistence.data_directory)?;
     journal.add(change.clone()).map_err(journal_refusal)?;
@@ -133,9 +127,11 @@ pub fn reject(persistence: &Persistence, id: &str) -> Result<FileChange, Command
     })
 }
 
-/// Undoes an applied change. The file must still hold the content the change wrote; if it changed since, nothing is written.
-/// An undone change that created its file removes it; otherwise the base is written back.
-pub fn undo(
+/// Undoes an applied change without the rollback worker, by writing over the file. It is refused unless the last protected
+/// undo (`protected_undo`) could not run and certainly moved nothing. The file must still hold the content the change wrote;
+/// if it changed since, nothing is written. An undone change that created its file removes it; otherwise the base is written
+/// back. An edit made between the check and the write is lost, which is why the interface calls this one unprotected.
+pub fn undo_unprotected(
     persistence: &Persistence,
     blocked: &[PathBuf],
     id: &str,
@@ -143,16 +139,11 @@ pub fn undo(
     let _guard = lock(persistence)?;
     let mut journal = load(&persistence.data_directory)?;
     let change = find(&journal, id)?;
-    if !change.status.allows(FileChangeStatus::Undone) {
+    if !change.allows_unprotected_undo() {
         return Err(CommandError::InvalidChangeTransition);
     }
     authorize(persistence, blocked, &change.workspace)?;
-    let target = target_of(&change)?;
-    match read_base(&target) {
-        Ok(Some(current)) if current == change.content => {}
-        Err(CommandError::Persistence) => return Err(CommandError::Persistence),
-        _ => return Err(CommandError::ChangeConflict),
-    }
+    let target = check_applied(&change)?;
     let mode = mode_of(&target);
     set_status(&mut journal, id, FileChangeStatus::Undone)?;
     save(&persistence.data_directory, &journal)?;
@@ -171,7 +162,19 @@ pub fn undo(
     })
 }
 
-fn lock(persistence: &Persistence) -> Result<std::sync::MutexGuard<'_, ()>, CommandError> {
+/// The file of an applied change, if it still holds what the approval wrote.
+pub(crate) fn check_applied(change: &FileChange) -> Result<PathBuf, CommandError> {
+    let target = target_of(change)?;
+    match read_base(&target) {
+        Ok(Some(current)) if current == change.content => Ok(target),
+        Err(CommandError::Persistence) => Err(CommandError::Persistence),
+        _ => Err(CommandError::ChangeConflict),
+    }
+}
+
+pub(crate) fn lock(
+    persistence: &Persistence,
+) -> Result<std::sync::MutexGuard<'_, ()>, CommandError> {
     persistence
         .journal_lock
         .lock()
@@ -179,7 +182,7 @@ fn lock(persistence: &Persistence) -> Result<std::sync::MutexGuard<'_, ()>, Comm
 }
 
 /// The project must be saved, authorized and available, as for every write of the shell.
-fn authorize(
+pub(crate) fn authorize(
     persistence: &Persistence,
     blocked: &[PathBuf],
     workspace: &str,
@@ -191,7 +194,7 @@ fn authorize(
     services::authorized_workspace(&store, blocked, workspace)
 }
 
-fn find(journal: &FileChangeJournal, id: &str) -> Result<FileChange, CommandError> {
+pub(crate) fn find(journal: &FileChangeJournal, id: &str) -> Result<FileChange, CommandError> {
     journal.find(id).cloned().ok_or(CommandError::UnknownChange)
 }
 
@@ -213,7 +216,7 @@ fn path_refusal(_: PathRefusal) -> CommandError {
     CommandError::PathNotAllowed
 }
 
-fn journal_refusal(refusal: JournalRefusal) -> CommandError {
+pub(crate) fn journal_refusal(refusal: JournalRefusal) -> CommandError {
     match refusal {
         JournalRefusal::Unknown => CommandError::UnknownChange,
         JournalRefusal::InvalidTransition => CommandError::InvalidChangeTransition,
@@ -300,7 +303,7 @@ fn mode_of(_target: &Path) -> u32 {
     NEW_FILE_MODE
 }
 
-fn load(data_directory: &Path) -> Result<FileChangeJournal, CommandError> {
+pub(crate) fn load(data_directory: &Path) -> Result<FileChangeJournal, CommandError> {
     match fs::read(data_directory.join(JOURNAL_FILE)) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| CommandError::Persistence),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(FileChangeJournal::default()),
@@ -309,7 +312,7 @@ fn load(data_directory: &Path) -> Result<FileChangeJournal, CommandError> {
 }
 
 /// A journal that cannot be read is refused and left as it is, so it is never overwritten by an empty one.
-fn save(data_directory: &Path, journal: &FileChangeJournal) -> Result<(), CommandError> {
+pub(crate) fn save(data_directory: &Path, journal: &FileChangeJournal) -> Result<(), CommandError> {
     let bytes = serde_json::to_vec(journal).map_err(|_| CommandError::Internal)?;
     write_atomic_file(&data_directory.join(JOURNAL_FILE), &bytes, JOURNAL_MODE)
         .map_err(|_| CommandError::Persistence)

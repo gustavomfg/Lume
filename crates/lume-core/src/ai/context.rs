@@ -136,8 +136,6 @@ const ENTRY_POINTS: &[&str] = &[
     "index.php",
 ];
 
-const IGNORED_PREFIX: &str = ".lume-rollback-";
-
 const SENSITIVE_NAMES: &[&str] = &[
     ".env",
     ".env.local",
@@ -156,7 +154,7 @@ const SENSITIVE_EXTENSIONS: &[&str] = &[".pem", ".key", ".p12", ".pfx", ".crt", 
 /// Whether any segment of the relative path is an ignored directory.
 pub fn is_ignored_relative_path(relative: &str) -> bool {
     normalize(relative).split('/').any(|segment| {
-        IGNORED_DIRECTORIES.contains(&segment) || segment.starts_with(IGNORED_PREFIX)
+        IGNORED_DIRECTORIES.contains(&segment) || crate::undo::is_retained_name(segment)
     })
 }
 

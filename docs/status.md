@@ -257,3 +257,105 @@ was not. Newest first at the top, then in order of date. Names are the current o
   question's file raised, budget for a small and a huge model, consent v2 asks again), `lume-ui` native tests (indicator,
   multiplication, reasons), and `check:ui` (36, with the indicator, the list and the consent numbers). Not checked: a real
   large project against OpenRouter, the token estimate against a real tokenizer, and the real window.
+
+## Local providers, prototype (2026-12-28) [security-review]
+
+- Ajustes › Modelo local turns on Ollama (`127.0.0.1:11434`) or LM Studio (`127.0.0.1:1234`), tests the connection and lists
+  the server's models. A local model can be the default of a project or of an agent.
+- The window sends a preset, never an address. Calls use the preset's fixed loopback address and port through the existing
+  policy (address checked and pinned, no proxy, no redirect, time and size caps). The remote approvals did not change.
+- The OpenRouter key is not read or sent for a local model; a test reads the received requests. A question that only local
+  models answer needs no consent and no key; one OpenRouter agent makes the whole question need both. Ollama cloud models
+  are refused by their tag.
+- Not checked: a real Ollama or LM Studio, the real window, Windows and macOS. Known limits: the context window of a local
+  model is assumed to be 32k tokens; a renamed cloud model, a remote device of LM Studio and another program on the port are
+  not detected. See `docs/provider-allowlist-design.md`, section 13.2.
+
+## Backup, local copies and damaged database, prototype (2026-12-28) [security-review]
+
+- Ajustes › Dados exports and imports a JSON backup and lists the local copies of the database. The shell opens the dialogs;
+  the window has no dialog permission and receives file names only. An import is limited to 64 MiB, checked whole in an empty
+  in-memory database, shown as a preview kept in the main process, and written in one transaction after a confirmation and a
+  local copy. It is refused while a provider answers or a project is indexed.
+- A document with a `maintenance.*` setting is refused, since it could grant a consent. References to the vault are kept.
+- A damaged database no longer stops the start: the window offers the checked copies, and every other command returns
+  `database-damaged` until the person restores one. The damaged files go to quarantine.
+- After an import or a restore every project is unauthorized and without consent until its folder is chosen again;
+  `workspace_add` now authorizes a saved, unauthorized project chosen in the picker.
+- Not checked: the native dialogs and the real window. Missing: restoring a copy while the database is healthy, a way out when
+  no copy is intact, and an encrypted backup.
+
+## Project index, prototype (2026-12-28) [security-review]
+
+- Revisar has an "Índice do projeto" panel: a run records the files, exclusions, stack evidence, symbols and text units of an
+  authorized project in the local database, and the person searches them. Details are in [project-index.md](project-index.md).
+- A run uses the exclusion rules of the chat's context: no link is followed, and sensitive, ignored, dependency and build files
+  are never opened. Only the path and the reason of an excluded file are kept. The search applies the current rules again.
+- The database now holds the text of the indexed files; removing the project removes it. Nothing is sent to a provider. One
+  run goes on at a time, outside the store lock, bounded and cancellable.
+- Limits: symbols come from a line-based heuristic (Rust, TypeScript/JavaScript, Python); the text search is lexical, with
+  whole words and no embeddings; indexing is manual. Not checked in the real window.
+
+## Conversations, memories and projects, prototype (2026-12-28) [security-review]
+
+- Conversas lists the saved conversations of a project, opens one with each agent's answer, continues it and deletes it after
+  a confirmation. This closes the reopening gap of 2026-12-04. The earlier messages are not sent to the model, and the screen
+  says so. Memória lists, creates, edits and deletes the memories of a project; they are not sent to a provider.
+- The sidebar marks a favourite and removes a project from the list. Files are not touched, and conversations and suggestions
+  stay; memories, the model and the consent are deleted, so a folder added again asks for the consent.
+- `file_change_propose`, `models_set_bindings` and `artifacts_delete` were removed. The first took no mode, which closes that
+  known gap of 2026-11-27. `conversations_list` answers for one authorized project instead of all of them, the memory commands
+  name the project, and `suggestions_create` stores one bounded suggestion the person wrote.
+- Fixed: Aceitar, Adiar and a refusal without a reason sent a null `result`, which the contract refuses.
+- Not checked in the real window.
+
+## Protected undo, prototype (2026-12-28) [security-review]
+
+- "Desfazer" in Construir and Documentar runs the `lume-native` worker, one per undo. It moves the approved file aside as
+  `.lume-rollback-<operation>-<file>.after` and publishes the earlier version, so an edit made at the same moment is kept. A
+  file that the change created is moved aside too. The retained files are named on the screen, never deleted by the shell, and
+  left out of the index, the context tree and the chat context.
+- Conflict, revoked, unsupported, missing worker and unknown leave the change applied, with the reason and whether the file was
+  moved. "Desfazer sem proteção" (`file_change_undo_unprotected`) is the earlier undo; the shell accepts it only after an attempt
+  that could not run and certainly moved nothing.
+- Trust boundary: the shell starts a child process, found only beside its own executable, without a shell and with an empty
+  environment, 15 seconds per command and one second at the close. The window sends a change id only. The operation journals are
+  in `<data folder>/rollback/`, without file content.
+- Offered on Linux only (tmpfs, ext4, Btrfs), from the launcher or the portable package. The other installers do not hold the
+  worker. macOS and Windows wait for a restore on a real volume, and Windows also for the folder holder in the client.
+- Checked with the real worker on tmpfs: restore, edit before and during the undo, replaced folder, missing, killed and hanging
+  worker, shutdown. Not checked: the real window, the installers, a person's own volume. Known limit: an undo that worked but
+  lost its confirmation stays unknown. See [native-rollback-v1.md](native-rollback-v1.md).
+
+## Project health, prototype (2026-12-28) [security-review]
+
+- Revisar has a "Saúde do projeto" panel: the person starts an evaluation that applies fixed rules to the project index, the
+  suggestions and the validation runs, and sees the signals with their evidence, how each check was decided, the change since
+  the previous evaluation and a short history. The rules are in [project-health.md](project-health.md).
+- There is no grade. A category without data says "Sem dados", and stale or incomplete data never shows that a problem is
+  gone. Insights join two or more signals, and the person may mark one as resolved.
+- Three commands (`project_health_report`, `project_health_evaluate`, `project_health_resolve_insight`) answer for an authorized
+  project. Nothing is sent to a provider and no command runs. The project is only listed, with the exclusion rules of the index;
+  no file is opened except the `.gitignore` files. Sensitive paths and paths outside the project are not kept or shown.
+- An evaluation is refused while the project is indexed, and checks the authorization again before it saves.
+- Limits: tests, CI, licence and lock files are recognized by name; an edited file is noticed only by the next evaluation; old
+  evaluations are not pruned. Not checked in the real window.
+
+## Validation runs, prototype (2026-12-28) [security-review]
+
+- Construir has a "Validar" area: it offers the checks that the manifests of the project have, from a fixed list
+  (`lume_core::validation_checks`), and runs one at a time after a confirmation of the exact command and folder. This is the
+  first time Lume starts a program of the person's system. Details and limits are in [validation-runs.md](validation-runs.md).
+- Trust boundary: a run executes the project's own code with the permissions of the person. It is not isolated, and the window
+  says so. The window sends an authorized project and the identifier of a check; a command, argument, folder or environment is
+  refused. No answer of a model, suggestion or agent starts a run. The confirmation is a step of the window, as an approval is.
+- The program is found outside the project and starts without a shell, with a short environment (no Lume variable, proxy or
+  credential), no input and its own process group. The group is ended when the check ends, on a cancel, after 15 minutes, when the
+  project is removed and when Lume closes or gets SIGTERM, SIGINT or SIGHUP.
+- The output is bounded, loses its terminal sequences, is redacted and is drawn as text. The execution, its command, its error,
+  the validation run and their link are recorded. A backup import waits for the check.
+- A notice lists what this start found interrupted. Nothing is repeated or undone.
+- Known limits: a process that leaves the group survives, and so does a check when Lume gets SIGKILL; Windows runs no check; tools
+  inside a virtual environment of the project are not used; a run is not tied to the approved changes.
+- Checked once by hand through the service, on temporary projects: real cargo (check, clippy, test) and npm (test, lint). Not
+  checked: pytest, the real window, macOS, and a build for Windows.

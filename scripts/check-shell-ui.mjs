@@ -34,6 +34,10 @@ import http from 'node:http'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { LIBRARY_STORE, installLibraryMock, libraryFlow } from './check-shell-library.mjs'
+import { UNDO_STORE, installUndoMock, undoFlow } from './check-shell-undo.mjs'
+import { healthFlow, installHealthMock } from './check-shell-health.mjs'
+import { INTERRUPTED_STORE, VALIDATION_STORE, installValidationMock, validationFlow } from './check-shell-validation.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(path.join(root, 'package.json'))
@@ -69,7 +73,7 @@ const SHELL_ERROR = { code: 'persistence', message: 'Não foi possível acessar 
 const PROJECTS_UNAVAILABLE = 'A pasta não existe.'
 const NEEDS_AUTHORIZATION = 'Não autorizado. Escolha a pasta de novo para usá-la.'
 const MORE_PROJECTS = 'Há mais projetos do que esta lista mostra.'
-const READ_COMMANDS = ['settings_get', 'workspaces_list', 'provider_key_status', 'vault_status', 'provider_consent_status', 'models_bindings_get', 'provider_chat_status', 'models_list', 'file_changes_list', 'suggestions_list', 'context_tree', 'agents_list']
+const READ_COMMANDS = ['settings_get', 'workspaces_list', 'provider_key_status', 'vault_status', 'provider_consent_status', 'models_bindings_get', 'provider_chat_status', 'models_list', 'file_changes_list', 'suggestions_list', 'context_tree', 'agents_list', 'local_providers_list', 'recovery_status', 'data_copies_list']
 // The provider commands that change something. The provider flow checks each one; the strict list below allows them.
 const PROVIDER_WRITES = ['provider_key_save', 'provider_key_remove', 'provider_consent_grant', 'provider_consent_revoke', 'models_set_default_model', 'provider_chat_set_enabled', 'workspace_add', 'file_change_approve', 'file_change_reject', 'file_change_undo']
 // The shell's refusal of an identifier that is not an OpenRouter model id, as the interface shows it.
@@ -77,8 +81,18 @@ const PROVIDER_WRITES = ['provider_key_save', 'provider_key_remove', 'provider_c
 const CHAT_COMMANDS = ['provider_chat_send', 'provider_chat_cancel', 'conversations_create', 'ai_save_assistant']
 // The agents' writes: the person saves or restores one agent in Ajustes › Agentes.
 const AGENT_WRITES = ['agents_set', 'agents_restore']
+// The project index: its summary and search, and the run the person starts and may cancel. The index flow checks the payloads.
+const INDEX_COMMANDS = ['project_index_summary', 'project_index_start', 'project_index_cancel', 'project_index_search']
 // The vault's only write: the reset, sent after its confirmation in Ajustes.
 const VAULT_WRITES = ['vault_reset']
+// The local providers: the switch, and the read of a server's models, which is also the connection test.
+const LOCAL_COMMANDS = ['local_provider_set_enabled', 'local_provider_models']
+const LOCAL_UNREACHABLE = { code: 'local-unreachable', message: 'O servidor local não respondeu. Abra o programa neste computador e teste de novo.' }
+// The commands of Ajustes › Dados that write or open a dialog, and the restore of the recovery screen.
+const DATA_WRITES = ['data_export', 'data_import_open', 'data_import_confirm', 'data_import_cancel', 'data_copy_create', 'recovery_restore']
+const DATA_COUNTS = { projects: 1, conversations: 2, messages: 3, artifacts: 0, memories: 1, suggestions: 0, settings: 4 }
+const DATA_COPY = { name: 'lume-before-restore-1.db', kind: 'recovery', bytes: 1536, modifiedAt: '2026-01-02T12:00:00.000Z' }
+const DATABASE_DAMAGED = { code: 'database-damaged', message: 'O banco de dados está danificado. Restaure uma cópia para continuar.' }
 // The words of the vault, copied from crates/lume-ui/src/provider.rs and crates/lume-app/src/error.rs.
 const VAULT_LOST_WORDS = 'Não consigo abrir as chaves guardadas, provavelmente o chaveiro anterior foi removido.'
 const LOCAL_FILE_WARNING = 'Seu sistema não tem chaveiro. A chave será guardada cifrada em um arquivo na sua pasta pessoal: protege contra vazamento acidental e outros usuários, mas não contra programas maliciosos na sua conta.'
@@ -150,7 +164,7 @@ const CONSENT_PAYLOAD = /^\{"input":\{"workspace":"\/work\/[a-z]+"\}\}$/
 const CONTEXT_PAYLOAD = /^\{"input":\{"workspace":"\/work\/[a-z]+","agents":\["(review|build|docs)"(,"(review|build|docs)"){0,2}\]\}\}$/
 const EXAMPLE_NAMES = ['frx', 'ovra']
 // The payload of each read: `settings_get` takes none; `workspaces_list` takes the first page at the largest limit.
-const PAYLOAD_OF = { settings_get: '{}', workspaces_list: '{"input":{"limit":500}}', provider_key_status: '{}', vault_status: '{}', provider_chat_status: '{}', models_list: '{}', agents_list: '{}', file_changes_list: '{"input":"/work/alpha"}' }
+const PAYLOAD_OF = { settings_get: '{}', workspaces_list: '{"input":{"limit":500}}', provider_key_status: '{}', vault_status: '{}', provider_chat_status: '{}', models_list: '{}', agents_list: '{}', local_providers_list: '{}', recovery_status: '{}', data_copies_list: '{}', file_changes_list: '{"input":"/work/alpha"}' }
 // The changes of the Construir scenario: one edit and one new file, both waiting for a decision.
 const CHANGES = [
   { id: 'c1', workspace: '/work/alpha', path: 'src/main.rs', status: 'pending', base: 'título\nlinha antiga\nfim\n', content: 'título\nlinha nova\nfim\n' },
@@ -372,6 +386,21 @@ const SCENARIOS = [
     },
     expectTheme: 'light',
   },
+  {
+    name: 'local-model-answers-without-key-or-permission',
+    mode: 'chat',
+    theme: 'light',
+    local: true,
+    chat: { kind: 'local', sequence: [[0, delta('Resposta local.')], [1, DONE]] },
+    expectTheme: 'light',
+  },
+  { name: 'data-exports-previews-and-imports', mode: 'ready', theme: 'light', data: true, expectTheme: 'light' },
+  { name: 'damaged-database-restores-a-chosen-copy', mode: 'ready', theme: 'dark', damaged: true, expectTheme: 'dark' },
+  { name: 'project-index-runs-cancels-and-searches', mode: 'ready', theme: 'light', index: true, expectTheme: 'light' },
+  { name: 'library', mode: 'ready', theme: 'light', library: true, keyConfigured: true, expectTheme: 'light' },
+  { name: 'protected-undo', mode: 'ready', theme: 'light', undo: true, expectTheme: 'light' },
+  { name: 'project-health', mode: 'ready', theme: 'dark', health: true, expectTheme: 'dark' },
+  { name: 'validation-confirms-runs-and-cancels', mode: 'ready', theme: 'dark', validation: true, expectTheme: 'dark' },
 ]
 
 const TYPES = {
@@ -443,10 +472,35 @@ function installMock(config) {
     change.status = status
     return { ...change }
   }
+  // The local providers, both off when the window opens. A model of one is written `preset@model`.
+  const localState = [
+    { preset: 'ollama', name: 'Ollama', address: '127.0.0.1:11434', enabled: false },
+    { preset: 'lm-studio', name: 'LM Studio', address: '127.0.0.1:1234', enabled: false },
+  ]
+  const bindingOf = (modelId) => {
+    const at = modelId.indexOf('@')
+    return at < 0 ? { providerId: 'openrouter', modelId } : { providerId: modelId.slice(0, at), modelId: modelId.slice(at + 1) }
+  }
+  // Where a question goes, as the shell plans it: each agent's own model, or the project's.
+  const destinationOf = (workspace, agents) => {
+    const destination = { remote: false, local: [] }
+    for (const mode of agents) {
+      const own = agentsState.find((agent) => agent.mode === mode)?.model
+      const binding = own ? bindingOf(own) : providerState.models[workspace]?.defaultBinding
+      if (binding?.providerId === 'openrouter') destination.remote = true
+      else if (localState.some((item) => item.preset === binding?.providerId && item.enabled)) destination.local.push(binding.providerId)
+    }
+    return { remote: destination.remote, local: [...new Set(destination.local)] }
+  }
   // The chat is on unless the scenario turned it off; Ajustes and the line over the composer change it.
   const chatState = { enabled: config.scenario.chatEnabled !== false }
   // The projects the folder picker added.
   const added = []
+  // The local copies. A damaged database starts with eight, and stays damaged until it is restored, over a page reload.
+  const copies = config.scenario.damaged
+    ? Array.from({ length: 8 }, (_, index) => ({ ...config.dataCopy, name: `lume-before-restore-${index + 1}.db` }))
+    : []
+  const damaged = () => config.scenario.damaged === true && window.sessionStorage.getItem('mock.restored') !== 'yes'
   // `workspaces_list` answers with a page: the items, and whether more follow them.
   // The cursor of a page with more is the key of its last project, as the shell writes it.
   const cursorOf = (items) => {
@@ -506,10 +560,28 @@ function installMock(config) {
       return agentsState.map((item) => ({ ...item }))
     }
     if (command === 'suggestions_list') return []
+    if (command === 'local_providers_list') return localState.map((item) => ({ ...item }))
+    if (command === 'local_provider_set_enabled') {
+      localState.find((item) => item.preset === payload.input.preset).enabled = payload.input.enabled
+      return localState.map((item) => ({ ...item }))
+    }
+    if (command === 'local_provider_models') {
+      return ['llama3.2:3b', 'qwen3:8b'].map((name) => ({ id: `${payload.input.preset}@${name}`, name }))
+    }
+    if (command === 'data_copies_list') return copies.map((copy) => ({ ...copy }))
+    if (command === 'data_copy_create') {
+      copies.unshift({ ...config.dataCopy })
+      return copies.map((copy) => ({ ...copy }))
+    }
+    if (command === 'data_export') return { fileName: 'meu-backup.json', bytes: 2048, counts: config.dataCounts }
+    if (command === 'data_import_open') return { id: 'preview-1', fileName: 'antigo.json', bytes: 2048, exportedAt: '2026-01-01T12:00:00.000Z', counts: config.dataCounts }
+    if (command === 'data_import_confirm') return config.dataCounts
+    if (command === 'data_import_cancel') return null
     if (command === 'context_tree') {
       // The plan as the shell computes it: one file, the tree, a known 128k window, and what stayed out.
       const agents = Math.max(1, (payload.input.agents ?? []).length)
       return {
+        destination: destinationOf(payload.input.workspace, payload.input.agents ?? []),
         entries: [{ path: 'README.md', bytes: 2048, blocked: false }, { path: 'src/main.rs', bytes: 40960, blocked: false }, { path: '.env', bytes: 12, blocked: true }],
         truncated: false,
         selected: ['README.md', 'src/main.rs'],
@@ -537,7 +609,7 @@ function installMock(config) {
       const { workspace, modelId } = payload.input
       const next = { workspaceId: workspace, ...providerState.models[workspace] }
       if (modelId === null) delete next.defaultBinding
-      else next.defaultBinding = { providerId: 'openrouter', modelId }
+      else next.defaultBinding = bindingOf(modelId)
       providerState.models[workspace] = next
       return next
     }
@@ -585,6 +657,43 @@ function installMock(config) {
     return Promise.resolve(null)
   }
 
+  // The project index: not indexed at first. A run waits for `__lumeIndexEnd`, and a cancel ends it.
+  const indexState = { overview: { running: false, lastRun: null, files: 0, symbols: 0, languages: [], stack: [], excluded: [], failedFiles: 0, failures: [] }, channel: null, sent: 0 }
+  const indexEvent = (event) => {
+    window.__TAURI_INTERNALS__.runCallback(indexState.channel, { message: event, index: indexState.sent })
+    indexState.sent += 1
+  }
+  const endIndex = (kind) => {
+    indexState.overview = {
+      ...indexState.overview,
+      lastRun: { status: kind === 'done' ? 'completed' : 'cancelled', startedAt: '2026-01-03T10:00:00.000Z', completedAt: '2026-01-03T10:05:00.000Z', note: null },
+      files: 2, symbols: 1, languages: [{ name: 'Rust', files: 2 }], stack: ['Cargo'], excluded: [{ name: 'sensitive', files: 1 }],
+      failedFiles: 1, failures: [{ path: 'src/fechado.rs', message: 'Não foi possível ler o arquivo.' }],
+    }
+    indexEvent({ kind, overview: indexState.overview })
+  }
+  window.__lumeIndexEnd = () => endIndex('done')
+  const answerIndex = (command, payload) => {
+    if (command === 'project_index_summary') return Promise.resolve(indexState.overview)
+    if (command === 'project_index_cancel') {
+      setTimeout(() => endIndex('cancelled'), 0)
+      return Promise.resolve(null)
+    }
+    if (command === 'project_index_start') {
+      Object.assign(indexState, { channel: Number(payload.onEvent.slice('__CHANNEL__:'.length)), sent: 0 })
+      setTimeout(() => { indexEvent({ kind: 'discovering' }); indexEvent({ kind: 'progress', processed: 1, total: 2 }) }, 0)
+      return Promise.resolve(null)
+    }
+    if (payload.input.query === 'falha') return Promise.reject(config.shellError)
+    if (payload.input.query !== 'abrir') return Promise.resolve({ symbols: [], moreSymbols: false, texts: [], moreTexts: false })
+    return Promise.resolve({
+      symbols: [{ path: 'src/mapa.rs', line: 4, kind: 'method', name: 'Mapa.abrir', signature: 'pub fn abrir(&self)' }],
+      moreSymbols: false,
+      texts: [{ path: `src/${'pasta-longa/'.repeat(12)}a.rs`, line: 9, excerpt: '<img src=x onerror="window.__lumeInjected = true"> abrir' }],
+      moreTexts: true,
+    })
+  }
+
   window.__TAURI_INTERNALS__ = {
     transformCallback(callback) {
       callbackCount += 1
@@ -598,6 +707,14 @@ function installMock(config) {
       window.__lumeCalls.push({ command, payload })
       const attempt = (window.__lumeAttempts[command] = (window.__lumeAttempts[command] ?? 0) + 1)
       const mode = modeOf(command)
+      // The state of the start is answered in every scenario; while the database is damaged only the recovery works.
+      if (command === 'recovery_status') return Promise.resolve({ needed: damaged() })
+      if (damaged() && !['data_copies_list', 'recovery_restore'].includes(command)) return Promise.reject(config.databaseDamaged)
+      if (command === 'recovery_restore') {
+        window.sessionStorage.setItem('mock.restored', 'yes')
+        window.sessionStorage.setItem('mock.restoredName', payload.input)
+        return Promise.resolve(null)
+      }
       // A save the scenario refuses gets the shell's own error, as a refused read does.
       if (command === 'settings_set' && config.scenario.saveFails) return Promise.reject(config.shellError)
       if (command === 'provider_key_save' && config.scenario.keyFails) return Promise.reject(config.scenario.keyFails)
@@ -606,11 +723,14 @@ function installMock(config) {
       if (command === 'models_list' && config.scenario.modelsFail) return Promise.reject(config.modelsFailure)
       // The first approval of the Construir scenario meets a file that changed since the proposal.
       if (command === 'file_change_approve' && config.scenario.changes && attempt === 1) return Promise.reject(config.conflict)
+      // The local server is not running at the first test.
+      if (command === 'local_provider_models' && attempt === 1) return Promise.reject(config.localUnreachable)
       if (command === 'provider_chat_send') return startChat(payload)
+      if (command.startsWith('project_index_')) return answerIndex(command, payload)
       if (command === 'provider_chat_cancel') return cancelChat()
       if (command === 'ai_save_assistant' && config.scenario.chat?.saveFails) return Promise.reject(config.scenario.chat.saveFails)
       // The shell refuses an identifier with no vendor, as the core does.
-      if (command === 'models_set_default_model' && typeof payload.input.modelId === 'string' && !payload.input.modelId.includes('/')) {
+      if (command === 'models_set_default_model' && typeof payload.input.modelId === 'string' && !/[/@]/.test(payload.input.modelId)) {
         return Promise.reject(config.modelRefused)
       }
       return new Promise((resolve, reject) => {
@@ -678,6 +798,62 @@ async function agentsFlow(page, check) {
   )
 }
 
+// Revisar › Índice do projeto: the first run and its cancel, a run to its end with the summary and a failure, and the search,
+// whose matches are drawn as text and fit the smallest window.
+async function indexFlow(page, check) {
+  await page.getByRole('button', { name: 'Revisar', exact: true }).click()
+  await page.getByTestId('open-index').click()
+  const panel = page.getByTestId('project-index')
+  await panel.getByTestId('index-empty').waitFor({ timeout: 8000 })
+  check((await page.getByTestId('open-index').getAttribute('aria-pressed')) === 'true', 'the magnifier is pressed while the index is open')
+  check((await panel.textContent())?.includes('nada é enviado'), 'the index says that nothing is sent')
+
+  await panel.getByRole('button', { name: 'Indexar projeto', exact: true }).click()
+  await panel.getByText('Indexando: 1 de 2 arquivos.', { exact: true }).waitFor({ timeout: 8000 })
+  check((await panel.getByTestId('index-start').count()) === 0, 'a second run cannot start while one goes on')
+  await panel.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  await panel.getByText('Indexação cancelada.', { exact: false }).waitFor({ timeout: 8000 })
+  check((await panel.getByTestId('index-summary').textContent())?.includes('Cancelada em 03/01/2026, 10:05 (UTC)'), 'the summary says the last run was cancelled')
+
+  await panel.getByRole('button', { name: 'Indexar de novo', exact: true }).click()
+  await panel.getByText('Indexando: 1 de 2 arquivos.', { exact: true }).waitFor({ timeout: 8000 })
+  await page.evaluate(() => window.__lumeIndexEnd())
+  await panel.getByText('Indexação concluída.', { exact: true }).waitFor({ timeout: 8000 })
+  const summary = (await panel.getByTestId('index-summary').textContent()) ?? ''
+  check(['Arquivos: 2', 'Rust (2)', 'Cargo', 'sensíveis (1)'].every((words) => summary.includes(words)), 'the summary shows files, languages, stack and exclusions')
+  check((await panel.getByTestId('index-failures').textContent())?.includes('src/fechado.rs'), 'a file that failed is named')
+
+  const field = panel.getByLabel('Buscar no índice', { exact: true })
+  await field.fill('nada')
+  await field.press('Enter')
+  await panel.getByTestId('index-no-results').waitFor({ timeout: 8000 })
+  await field.fill('falha')
+  await field.press('Enter')
+  await panel.getByRole('alert').getByText(SHELL_ERROR.message, { exact: false }).waitFor({ timeout: 8000 })
+  await field.fill('  abrir ')
+  await panel.getByRole('button', { name: 'Buscar', exact: true }).click()
+  await panel.getByTestId('index-symbols').getByText('src/mapa.rs:4', { exact: true }).waitFor({ timeout: 8000 })
+  const texts = panel.getByTestId('index-texts')
+  check((await texts.textContent())?.includes('a.rs:9') && (await texts.textContent())?.includes('<img src=x'), 'a text match shows its line, and its markup as text')
+  check((await texts.locator('img, a').count()) === 0 && !(await page.evaluate(() => window.__lumeInjected)), 'a match makes no image and no link')
+  for (const size of SIZES) {
+    await page.setViewportSize(size)
+    const fits = await page.evaluate(() => {
+      const main = document.querySelector('#main')
+      const modes = document.querySelector('.segmented').getBoundingClientRect()
+      const actions = document.querySelector('.topbar__end').getBoundingClientRect()
+      return main.scrollWidth <= main.clientWidth && document.documentElement.scrollWidth <= window.innerWidth && modes.right <= actions.left && actions.right <= window.innerWidth
+    })
+    check(fits, `the index fits ${size.width}x${size.height}`)
+  }
+
+  const calls = (await page.evaluate(() => window.__lumeCalls ?? [])).filter((call) => call.command.startsWith('project_index_'))
+  const inputs = (command) => calls.filter((call) => call.command === command).map((call) => JSON.stringify(call.payload.input))
+  check(inputs('project_index_start').join() === '{"workspace":"/work/alpha"},{"workspace":"/work/alpha"}', 'each run names its project and nothing else')
+  check(inputs('project_index_search').at(-1) === '{"workspace":"/work/alpha","query":"abrir"}', 'a search sends its project and its text')
+  check(inputs('project_index_cancel').length === 1, 'the cancel is sent once')
+}
+
 // The provider section of Ajustes. The key field is write-only: it is a password field, it is emptied when the key is
 // sent, and the key is in no part of the page afterwards. The consent is asked for one project at a time, and says
 // what may be sent before it is confirmed.
@@ -715,6 +891,80 @@ async function vaultFlow(page, check) {
   await warning.waitFor({ timeout: 8000 })
   check((await warning.textContent())?.includes(LOCAL_FILE_WARNING), 'the key field warns that the key goes to a local file')
   check((await warning.textContent())?.includes(SPEND_LIMIT_TIP), 'the key field suggests a spending limit')
+}
+
+// Ajustes › Dados: the export says what was written, a preview is imported only after its confirmation, and the page is
+// loaded again after an import.
+async function dataFlow(page, check) {
+  const sent = async (command) => (await page.evaluate(() => window.__lumeCalls ?? [])).filter((call) => call.command === command)
+  const data = page.getByTestId('data')
+  await data.getByTestId('data-copies-empty').waitFor({ timeout: 8000 })
+  check((await data.getByTestId('data-not-included').textContent())?.includes('a chave do provedor e o cofre'), 'the export says what stays out')
+  await data.getByTestId('data-export').click()
+  const exported = data.getByTestId('data-exported')
+  await exported.waitFor({ timeout: 8000 })
+  check((await exported.textContent())?.includes('meu-backup.json (2,0 KiB)'), 'the export names its file and its size')
+  check((await exported.textContent())?.includes('1 projeto, 2 conversas, 3 mensagens'), 'the export counts what it wrote')
+  await data.getByTestId('data-copy-create').click()
+  await data.getByTestId('data-copy').waitFor({ timeout: 8000 })
+  check((await data.getByTestId('data-copy').textContent())?.includes('Cópia local, 1,5 KiB'), 'a new copy is listed with its size')
+
+  const preview = data.getByTestId('data-preview')
+  await data.getByTestId('data-import-open').click()
+  await preview.waitFor({ timeout: 8000 })
+  check((await preview.textContent())?.includes('antigo.json'), 'the preview names the file')
+  check((await preview.textContent())?.includes('sem autorização'), 'the preview says that the projects lose their authorization')
+  await page.waitForFunction(() => document.activeElement?.id === 'data-import-cancel')
+  for (const size of SIZES) {
+    await page.setViewportSize(size)
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `Dados has no horizontal scroll at ${size.width}`)
+  }
+  await preview.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  await preview.waitFor({ state: 'detached', timeout: 8000 })
+  check((await sent('data_import_confirm')).length === 0, 'a cancelled preview imports nothing')
+  check((await sent('data_import_cancel')).length === 1, 'a cancelled preview is dropped by the shell')
+
+  // Leaving Ajustes drops the preview too.
+  await data.getByTestId('data-import-open').click()
+  await preview.waitFor({ timeout: 8000 })
+  await page.getByRole('button', { name: 'Revisar', exact: true }).click()
+  await page.waitForFunction(() => window.__lumeCalls.filter((call) => call.command === 'data_import_cancel').length === 2)
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+
+  await data.getByTestId('data-import-open').click()
+  await preview.waitFor({ timeout: 8000 })
+  await page.evaluate(() => { window.__beforeImport = true })
+  await data.getByTestId('data-import-confirm').click()
+  const notice = page.getByTestId('data-notice')
+  await notice.waitFor({ timeout: 8000 })
+  check((await page.evaluate(() => window.__beforeImport)) === undefined, 'the page is loaded again after an import')
+  check((await notice.textContent())?.includes('escolha a pasta dele de novo'), 'the notice says how a project is used again')
+  await notice.getByRole('button', { name: 'Fechar', exact: true }).click()
+  check((await notice.count()) === 0, 'the notice closes')
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+}
+
+// A damaged database: the recovery takes the place of the application, and restores only the copy that is confirmed.
+async function recoveryFlow(page, check) {
+  await page.getByTestId('recovery').waitFor({ timeout: 8000 })
+  const called = await page.evaluate(() => window.__lumeCalls.map((call) => call.command))
+  check(called.every((command) => ['recovery_status', 'data_copies_list'].includes(command)), 'the application asks for nothing while the database is damaged')
+  check((await page.getByRole('button', { name: 'Ajustes', exact: true }).count()) === 0, 'the application is not shown')
+  const restore = page.getByRole('button', { name: /^Restaurar a cópia de / }).first()
+  await page.setViewportSize(minimum)
+  await restore.waitFor({ timeout: 8000 })
+  check(
+    await page.locator('#main').evaluate((main) => main.getBoundingClientRect().bottom <= window.innerHeight && main.scrollHeight > main.clientHeight),
+    'a long list of copies scrolls inside the window at its minimum size',
+  )
+  await restore.click()
+  const confirm = page.getByTestId('recovery-confirm')
+  await confirm.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  check((await page.evaluate(() => window.__lumeCalls.some((call) => call.command === 'recovery_restore'))) === false, 'nothing is restored before the confirmation')
+  await restore.click()
+  await page.getByTestId('recovery-restore').click()
+  await page.getByTestId('data-notice').waitFor({ timeout: 8000 })
+  check((await page.evaluate(() => window.sessionStorage.getItem('mock.restoredName'))) === 'lume-before-restore-1.db', 'the restore names the chosen copy')
 }
 
 async function providerFlow(page, scenario, check) {
@@ -859,6 +1109,57 @@ async function providerFlow(page, scenario, check) {
 // is sent. With the switch on, the question goes with its project and its text only; the answer streams in order; a cancel
 // keeps the text so far and ignores what follows; a save keeps the answer in a conversation of the project, and only when
 // the person asks; each failure says what happened and that nothing was saved.
+// A local provider, with no OpenRouter key: it is turned on in Ajustes, the first test fails and the second lists the models,
+// one becomes the project's, and a question is answered with no permission asked. Turned off, it holds the next question back.
+async function localFlow(page, check) {
+  const calls = () => page.evaluate(() => window.__lumeCalls ?? [])
+  const group = page.getByTestId('local-group')
+  const ollama = group.getByTestId('local-switch-ollama')
+  await ollama.waitFor({ timeout: 8000 })
+  check((await ollama.getAttribute('aria-checked')) === 'false', 'a local provider is off until the person turns it on')
+  check(!(await calls()).some((call) => call.command === 'local_provider_models'), 'no server is asked while its provider is off')
+  await ollama.click()
+  await group.getByText(LOCAL_UNREACHABLE.message, { exact: true }).waitFor({ timeout: 8000 })
+  await group.getByTestId('local-test').click()
+  await group.getByText('Conectado · 2 modelos', { exact: true }).waitFor({ timeout: 8000 })
+  await group.getByRole('button', { name: 'llama3.2:3b', exact: true }).click()
+  await group.getByTestId('local-saved').waitFor({ timeout: 8000 })
+  const chosen = await group.getByRole('button', { name: 'llama3.2:3b', exact: true }).getAttribute('aria-pressed')
+  check(chosen === 'true', 'the chosen local model is marked')
+  const card = page.locator('.sidebar')
+  await card.getByText('Ollama · neste computador', { exact: true }).waitFor({ timeout: 8000 })
+  for (const size of SIZES) {
+    await page.setViewportSize(size)
+    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    check(fits, `the local group fits the window at ${size.width}x${size.height}`)
+  }
+
+  await page.getByRole('button', { name: 'Revisar', exact: true }).click()
+  const indicator = page.getByTestId('context-indicator')
+  await indicator.getByText('para Ollama, neste computador', { exact: false }).waitFor({ timeout: 8000 })
+  check(!(await indicator.textContent())?.includes('OpenRouter'), 'the context line never names OpenRouter for a local model')
+  check((await page.getByTestId('composer-model').textContent())?.trim() === 'llama3.2:3b · Ollama', 'the pill names the model and its provider')
+  await page.locator('#chat-question').fill('O que mudou?')
+  await page.getByTestId('chat-send').click()
+  await page.getByText('Resposta local.', { exact: true }).waitFor({ timeout: 8000 })
+  const sent = await calls()
+  check(sent.filter((call) => call.command === 'provider_chat_send').length === 1, 'the question is sent once, with no permission card')
+  check(!sent.some((call) => call.command === 'provider_consent_grant'), 'no permission is granted for a local model')
+  const local = sent.filter((call) => call.command.startsWith('local_provider_')).map((call) => JSON.stringify(call.payload))
+  check(
+    local.every((payload) => /^\{"input":\{"preset":"ollama"(,"enabled":true)?\}\}$/.test(payload)),
+    'the window names the preset and sends no address',
+  )
+
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  await ollama.click()
+  await page.getByRole('button', { name: 'Revisar', exact: true }).click()
+  await page.getByTestId('chat-need').getByText('O provedor local deste modelo está desligado.', { exact: true }).waitFor({ timeout: 8000 })
+  await page.locator('#chat-question').fill('E agora?')
+  check(await page.getByTestId('chat-send').isDisabled(), 'nothing can be sent while the local provider is off')
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+}
+
 async function chatFlow(page, scenario, check) {
   // A proposal comes from a question in Construir: a Revisão answer records no change, so the others ask in Revisar.
   const asksInBuild = scenario.chat?.kind === 'proposes'
@@ -1382,7 +1683,15 @@ try {
       changes: CHANGES,
       conflict: CONFLICT,
       vaultLost: VAULT_LOST_ERROR,
+      localUnreachable: LOCAL_UNREACHABLE,
+      dataCounts: DATA_COUNTS,
+      dataCopy: DATA_COPY,
+      databaseDamaged: DATABASE_DAMAGED,
     })
+    if (scenario.library) await page.addInitScript(installLibraryMock, LIBRARY_STORE)
+    if (scenario.undo) await page.addInitScript(installUndoMock, UNDO_STORE)
+    if (scenario.health) await page.addInitScript(installHealthMock)
+    await page.addInitScript(installValidationMock, scenario.validation ? INTERRUPTED_STORE : VALIDATION_STORE)
     page.on('pageerror', (error) => result.pageErrors.push(error.message))
     const check = (condition, message) => { if (!condition) result.failures.push(message) }
 
@@ -1394,12 +1703,23 @@ try {
         })
       }
       await page.goto(`http://127.0.0.1:${server.address().port}/`)
+      if (scenario.damaged) await recoveryFlow(page, check)
       // The states of the settings read are shown in Ajustes, so it is opened first.
       await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
       if (scenario.provider) await providerFlow(page, scenario, check)
       if (scenario.vault) await vaultFlow(page, check)
+      if (scenario.data) await dataFlow(page, check)
+      if (scenario.index) {
+        await indexFlow(page, check)
+        await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+      }
       if (scenario.provider && scenario.mode === 'ready') await agentsFlow(page, check)
-      if (scenario.mode === 'chat') await chatFlow(page, scenario, check)
+      if (scenario.local) await localFlow(page, check)
+      else if (scenario.mode === 'chat') await chatFlow(page, scenario, check)
+      if (scenario.library) await libraryFlow(page, check)
+      if (scenario.undo) await undoFlow(page, check)
+      if (scenario.health) await healthFlow(page, check, SIZES)
+      if (scenario.validation) await validationFlow(page, check)
       const values = page.getByTestId('settings-values')
       const themeButton = page.getByRole('button', { name: /^Usar tema (escuro|claro)$/ })
       const html = page.locator('html')
@@ -1748,10 +2068,10 @@ try {
         const count = (command) => calls.filter((call) => call.command === command).length
         check(calls.length >= 2, 'the interface calls the shell for settings and projects')
         check(
-          calls.every((call) => [...READ_COMMANDS, 'settings_set', ...PROVIDER_WRITES, ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES].includes(call.command)),
+          calls.every((call) => [...READ_COMMANDS, 'settings_set', ...PROVIDER_WRITES, ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES, ...LOCAL_COMMANDS, ...DATA_WRITES, ...INDEX_COMMANDS].includes(call.command)),
           'only the read commands, the setting saves, the provider writes and the chat commands are called',
         )
-        const reads = calls.filter((call) => ![...PROVIDER_WRITES, 'settings_set', ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES].includes(call.command))
+        const reads = calls.filter((call) => ![...PROVIDER_WRITES, 'settings_set', ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES, ...LOCAL_COMMANDS, ...DATA_WRITES, ...INDEX_COMMANDS].includes(call.command))
         check(
           reads.every((call) =>
             call.command === 'context_tree'
