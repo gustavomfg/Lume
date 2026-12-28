@@ -13,6 +13,7 @@ use crate::conversations_panel;
 use crate::dom;
 use crate::ipc;
 use crate::library_panel::Area;
+use crate::memory_panel;
 use crate::model_picker;
 use crate::provider::ProviderView;
 use crate::settings::{self, SettingsView};
@@ -367,6 +368,7 @@ pub fn App() -> impl IntoView {
                             } else if let Some(area) = shared.library.get() {
                                 match area {
                                     Area::Conversations => conversations_panel::panel(shared, chat).into_any(),
+                                    Area::Memory => memory_panel::panel(shared).into_any(),
                                 }
                             } else {
                                 match mode.get() {

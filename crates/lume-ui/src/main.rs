@@ -13,6 +13,7 @@ mod dom;
 mod ipc;
 mod library_panel;
 mod markdown;
+mod memory_panel;
 mod model_picker;
 mod provider;
 mod provider_panel;

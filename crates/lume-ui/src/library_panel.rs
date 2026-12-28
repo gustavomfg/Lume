@@ -1,5 +1,5 @@
 //! The project's library: which of its areas is open, the entries of the sidebar that open them, and the parts they share.
-//! `conversations_panel.rs` draws the saved conversations. A delete is never one click:
+//! `conversations_panel.rs` draws the saved conversations and `memory_panel.rs` the memories. A delete is never one click:
 //! it opens [`confirmation`] in place, which says what is lost.
 
 use leptos::prelude::*;
@@ -21,12 +21,14 @@ const REMOVE_WORDS: &str = "O projeto sai desta lista. Os arquivos no disco não
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Area {
     Conversations,
+    Memory,
 }
 
 impl Area {
     pub fn label(self) -> &'static str {
         match self {
             Self::Conversations => "Conversas",
+            Self::Memory => "Memória",
         }
     }
 }
@@ -50,7 +52,7 @@ pub fn date_words(stored: &str) -> String {
 
 /// The sidebar entries that open the areas.
 pub fn entries(shared: Shared) -> impl IntoView {
-    [Area::Conversations].map(|area| {
+    [Area::Conversations, Area::Memory].map(|area| {
         view! {
             <button
                 type="button"
@@ -203,6 +205,7 @@ pub fn failed(message: String, retry: impl Fn() + 'static) -> impl IntoView {
 fn icon(area: Area) -> impl IntoView {
     let path = match area {
         Area::Conversations => "M4 5h16v11H9l-5 4z M8 9h8 M8 12h5",
+        Area::Memory => "M6 3h12v18l-6-4-6 4z",
     };
     view! {
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
