@@ -398,11 +398,6 @@ button {
   box-shadow: none;
 }
 
-.dot--warn {
-  background: var(--warn);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 20%, transparent);
-}
-
 .nav__item {
   min-height: 40px;
   display: flex;
@@ -433,16 +428,6 @@ button {
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
-}
-
-.status__label,
-.status__note {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.status__value {
-  font-weight: 500;
 }
 
 .content {
@@ -665,15 +650,6 @@ button {
   color: var(--sev-low);
 }
 
-.cmd {
-  display: block;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--code);
-  font-family: ui-monospace, Menlo, Consolas, monospace;
-  font-size: 13px;
-}
-
 .actions {
   display: flex;
   justify-content: flex-end;
@@ -747,14 +723,12 @@ button {
   padding: 0 18px;
 }
 
-.diff__line--add,
-.prose-add {
+.diff__line--add {
   background: var(--add);
   color: var(--add-text);
 }
 
-.diff__line--del,
-.prose-del {
+.diff__line--del {
   background: var(--del);
   color: var(--del-text);
 }
@@ -898,19 +872,6 @@ button {
   gap: 8px;
   font-size: 12px;
   color: var(--muted);
-}
-
-.avatar {
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  border-radius: 7px;
-  background: var(--sel);
-  color: var(--accent);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
 }
 
 .msg-ai__body {
@@ -1167,17 +1128,6 @@ button {
 .tool:disabled {
   opacity: 0.45;
   cursor: default;
-}
-
-.caret {
-  display: inline-block;
-  width: 7px;
-  height: 15px;
-  margin-left: 2px;
-  vertical-align: -2px;
-  border-radius: 2px;
-  background: var(--accent);
-  animation: blink 1s steps(2) infinite;
 }
 
 @keyframes blink {
@@ -2001,30 +1951,7 @@ button {
   color: var(--muted);
 }
 
-.settings-facts {
-  display: grid;
-  grid-template-columns: minmax(10rem, max-content) minmax(0, 1fr);
-  gap: 6px 12px;
-  margin: 0;
-}
-
-.settings-facts dt {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.settings-facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 /* The steps of Construir: three rows with a number, a line each. */
-.soon {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
 .step {
   display: flex;
   gap: 12px;
@@ -2563,8 +2490,7 @@ button {
   .switch::after,
   .sel__button,
   .sel__chevron,
-  .md.is-streaming > :last-child::after,
-  .caret {
+  .md.is-streaming > :last-child::after {
     transition: none;
     animation: none;
   }
