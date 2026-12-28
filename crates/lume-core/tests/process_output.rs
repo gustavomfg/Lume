@@ -50,8 +50,10 @@ fn secrets_are_hidden_before_the_text_is_kept() {
         "fim\n",
     );
     let text = kept(output.as_bytes(), 7);
-    for secret in ["abcdefghijklmnop", "hunter2", "MIIEsegredo", "mais"] {
-        assert!(!text.contains(secret), "{secret} is in {text}");
+    let secrets = ["abcdefghijklmnop", "hunter2", "MIIEsegredo", "mais"];
+    for (index, secret) in secrets.into_iter().enumerate() {
+        // The message names the position only: a test does not print what it checks is hidden.
+        assert!(!text.contains(secret), "secret {index} was kept");
     }
     assert!(text.contains("DB_PASSWORD=[REDACTED] ok"), "{text}");
     assert!(text.contains("https://[REDACTED]@example.com/x"), "{text}");
