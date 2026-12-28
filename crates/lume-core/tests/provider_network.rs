@@ -7,9 +7,9 @@ use std::net::IpAddr;
 
 use lume_core::ai::ProviderSource;
 use lume_core::ai::network::{
-    AddressClass, AddressResolver, BUILTIN_APPROVALS, EndpointError, OPENROUTER_CHAT_PATH,
-    OPENROUTER_HOST, OPENROUTER_PORT, Scheme, check_addresses, check_endpoint, check_status,
-    classify, parse_url, verify_addresses,
+    AddressClass, AddressResolver, BUILTIN_APPROVALS, EndpointError, OPENROUTER_HOST,
+    OPENROUTER_PORT, Scheme, check_addresses, check_endpoint, check_status, classify, parse_url,
+    verify_addresses,
 };
 use lume_core::limits::provider_network as limits;
 
@@ -47,7 +47,6 @@ impl AddressResolver for Scripted {
 fn the_builtin_endpoint_is_openrouter_over_https_on_443() {
     assert_eq!(OPENROUTER_HOST, "openrouter.ai");
     assert_eq!(OPENROUTER_PORT, 443);
-    assert_eq!(OPENROUTER_CHAT_PATH, "/api/v1/chat/completions");
     assert_eq!(BUILTIN_APPROVALS.len(), 1, "beta 1 approves one host");
     let endpoint =
         parse_url("https://openrouter.ai/api/v1/chat/completions").expect("the endpoint parses");

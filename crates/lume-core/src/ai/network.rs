@@ -16,9 +16,6 @@ use super::ProviderSource;
 pub const OPENROUTER_HOST: &str = "openrouter.ai";
 /// The HTTPS port of the built-in OpenRouter endpoint.
 pub const OPENROUTER_PORT: u16 = 443;
-/// The Chat Completions path under the OpenRouter base URL. The vendor page that section 5 cites does not show it, so
-/// the real chat stays behind a switch that is off by default until the path is checked by hand.
-pub const OPENROUTER_CHAT_PATH: &str = "/api/v1/chat/completions";
 
 /// An approval: the host and port a source may call. Beta 1 has no approval store; the approvals are the built-in list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
