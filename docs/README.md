@@ -4,6 +4,7 @@
 
 - [Architecture](architecture.md)
 - [Database](database.md)
+- [Project index](project-index.md)
 - [Compatibility](compatibility.md)
 - [The chat with the provider (Portuguese)](provider-chat.md)
 - [Provider endpoint policy](provider-allowlist-design.md)

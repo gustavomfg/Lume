@@ -257,3 +257,54 @@ was not. Newest first at the top, then in order of date. Names are the current o
   question's file raised, budget for a small and a huge model, consent v2 asks again), `lume-ui` native tests (indicator,
   multiplication, reasons), and `check:ui` (36, with the indicator, the list and the consent numbers). Not checked: a real
   large project against OpenRouter, the token estimate against a real tokenizer, and the real window.
+
+## Local providers, prototype (2026-12-28) [security-review]
+
+- Ajustes › Modelo local turns on Ollama (`127.0.0.1:11434`) or LM Studio (`127.0.0.1:1234`), tests the connection and lists
+  the server's models. A local model can be the default of a project or of an agent.
+- The window sends a preset, never an address. Calls use the preset's fixed loopback address and port through the existing
+  policy (address checked and pinned, no proxy, no redirect, time and size caps). The remote approvals did not change.
+- The OpenRouter key is not read or sent for a local model; a test reads the received requests. A question that only local
+  models answer needs no consent and no key; one OpenRouter agent makes the whole question need both. Ollama cloud models
+  are refused by their tag.
+- Not checked: a real Ollama or LM Studio, the real window, Windows and macOS. Known limits: the context window of a local
+  model is assumed to be 32k tokens; a renamed cloud model, a remote device of LM Studio and another program on the port are
+  not detected. See `docs/provider-allowlist-design.md`, section 13.2.
+
+## Backup, local copies and damaged database, prototype (2026-12-28) [security-review]
+
+- Ajustes › Dados exports and imports a JSON backup and lists the local copies of the database. The shell opens the dialogs;
+  the window has no dialog permission and receives file names only. An import is limited to 64 MiB, checked whole in an empty
+  in-memory database, shown as a preview kept in the main process, and written in one transaction after a confirmation and a
+  local copy. It is refused while a provider answers or a project is indexed.
+- A document with a `maintenance.*` setting is refused, since it could grant a consent. References to the vault are kept.
+- A damaged database no longer stops the start: the window offers the checked copies, and every other command returns
+  `database-damaged` until the person restores one. The damaged files go to quarantine.
+- After an import or a restore every project is unauthorized and without consent until its folder is chosen again;
+  `workspace_add` now authorizes a saved, unauthorized project chosen in the picker.
+- Not checked: the native dialogs and the real window. Missing: restoring a copy while the database is healthy, a way out when
+  no copy is intact, and an encrypted backup.
+
+## Project index, prototype (2026-12-28) [security-review]
+
+- Revisar has an "Índice do projeto" panel: a run records the files, exclusions, stack evidence, symbols and text units of an
+  authorized project in the local database, and the person searches them. Details are in [project-index.md](project-index.md).
+- A run uses the exclusion rules of the chat's context: no link is followed, and sensitive, ignored, dependency and build files
+  are never opened. Only the path and the reason of an excluded file are kept. The search applies the current rules again.
+- The database now holds the text of the indexed files; removing the project removes it. Nothing is sent to a provider. One
+  run goes on at a time, outside the store lock, bounded and cancellable.
+- Limits: symbols come from a line-based heuristic (Rust, TypeScript/JavaScript, Python); the text search is lexical, with
+  whole words and no embeddings; indexing is manual. Not checked in the real window.
+
+## Conversations, memories and projects, prototype (2026-12-28) [security-review]
+
+- Conversas lists the saved conversations of a project, opens one with each agent's answer, continues it and deletes it after
+  a confirmation. This closes the reopening gap of 2026-12-04. The earlier messages are not sent to the model, and the screen
+  says so. Memória lists, creates, edits and deletes the memories of a project; they are not sent to a provider.
+- The sidebar marks a favourite and removes a project from the list. Files are not touched, and conversations and suggestions
+  stay; memories, the model and the consent are deleted, so a folder added again asks for the consent.
+- `file_change_propose`, `models_set_bindings` and `artifacts_delete` were removed. The first took no mode, which closes that
+  known gap of 2026-11-27. `conversations_list` answers for one authorized project instead of all of them, the memory commands
+  name the project, and `suggestions_create` stores one bounded suggestion the person wrote.
+- Fixed: Aceitar, Adiar and a refusal without a reason sent a null `result`, which the contract refuses.
+- Not checked in the real window.
