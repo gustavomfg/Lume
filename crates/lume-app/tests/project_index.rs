@@ -500,3 +500,30 @@ fn the_commands_are_granted_to_the_main_window_and_check_their_requests() {
         );
     }
 }
+
+/// A run writes to the data that an import replaces, so the import waits for its end.
+#[test]
+fn a_backup_is_not_imported_while_a_project_is_indexed() {
+    let fixture = Fixture::new("index-import");
+    let app = mock_builder()
+        .manage(fixture.persistence.clone())
+        .manage(Arc::clone(&fixture.control))
+        .manage(Arc::new(lume_app::data_backup::PendingImport::default()))
+        .invoke_handler(lume_app::command_handler())
+        .build(lume_app::context())
+        .expect("the mock application builds");
+    let window = WebviewWindowBuilder::new(&app, "main", WebviewUrl::App("index.html".into()))
+        .build()
+        .expect("the window is created");
+    let confirm = || {
+        let body = json!({ "input": "x" });
+        get_ipc_response(&window, request(&window, "data_import_confirm", body))
+            .expect_err("nothing is imported")["code"]
+            .clone()
+    };
+
+    let token = fixture.control.begin("/work/other").expect("the first run");
+    assert_eq!(confirm(), "index-busy");
+    drop(token);
+    assert_eq!(confirm(), "backup-preview-gone");
+}
