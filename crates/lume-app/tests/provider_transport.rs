@@ -170,7 +170,7 @@ fn a_cancelled_call_stops_without_waiting_for_the_reply() {
     long.total = Duration::from_secs(30);
     let handle = tauri::async_runtime::spawn(async move {
         let mut sink = |_: &str| {};
-        stream_chat(&target, &key(), "{}".to_string(), &long, &mut sink).await
+        stream_chat(&target, Some(&key()), "{}".to_string(), &long, &mut sink).await
     });
     thread::sleep(Duration::from_millis(400));
     let started = Instant::now();

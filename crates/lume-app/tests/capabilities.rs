@@ -95,7 +95,10 @@ fn the_first_slice_is_the_commands_of_the_contract() {
             "agents_set",
             "agents_restore",
             "vault_status",
-            "vault_reset"
+            "vault_reset",
+            "local_providers_list",
+            "local_provider_set_enabled",
+            "local_provider_models"
         ]
     );
 }

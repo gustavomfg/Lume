@@ -159,10 +159,10 @@ pub async fn fetch_json(target: &Target, limits: &Limits) -> Result<Vec<u8>, Cha
 }
 
 /// Sends one chat request to the verified target and reports each piece of the answer as it arrives. Returns when the
-/// answer ends with `[DONE]`. Any other end is a truncated answer.
+/// answer ends with `[DONE]`. Any other end is a truncated answer. With no key, no `Authorization` header is sent.
 pub async fn stream_chat(
     target: &Target,
-    key: &SecretString,
+    key: Option<&SecretString>,
     body: String,
     limits: &Limits,
     on_delta: &mut (dyn FnMut(&str) + Send),
@@ -170,12 +170,14 @@ pub async fn stream_chat(
     let endpoint = &target.endpoint;
     let client = client_for(target, limits)?;
 
-    let mut authorization = HeaderValue::from_str(&format!("Bearer {}", key.expose_secret()))
-        .map_err(|_| ChatFailure::Rejected)?;
-    authorization.set_sensitive(true);
-    let mut response = client
-        .post(url_of(endpoint))
-        .header(AUTHORIZATION, authorization)
+    let mut request = client.post(url_of(endpoint));
+    if let Some(key) = key {
+        let mut authorization = HeaderValue::from_str(&format!("Bearer {}", key.expose_secret()))
+            .map_err(|_| ChatFailure::Rejected)?;
+        authorization.set_sensitive(true);
+        request = request.header(AUTHORIZATION, authorization);
+    }
+    let mut response = request
         .header(CONTENT_TYPE, "application/json")
         .header(ACCEPT, "text/event-stream")
         .body(body)

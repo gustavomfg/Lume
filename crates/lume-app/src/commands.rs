@@ -11,6 +11,7 @@ use lume_core::ai::bindings::{
 };
 use lume_core::ai::catalog::CatalogModel;
 use lume_core::ai::consent::{ProjectConsentRequest, ProjectConsentStatus};
+use lume_core::ai::local::{Destination, ModelRoute};
 use lume_core::ai::provider_key::{
     ProviderKeyInput, ProviderKeyProvider, ProviderKeyStatus, VaultStatus,
 };
@@ -40,13 +41,12 @@ use crate::context_files;
 use crate::credentials;
 use crate::error::CommandError;
 use crate::file_changes;
+use crate::local_provider;
 use crate::logging::measured;
 use crate::model_catalog::{self, ModelCatalog};
 use crate::provider_chat::{
     self, AgentEvent, ChatControl, ChatEvent, ChatRequest, ChatRun, ChatStatus, ChatSwitchRequest,
-    OPENROUTER_CHAT_URL,
 };
-use crate::provider_transport::{Limits, SystemResolver};
 use crate::services;
 use crate::suggestion_analysis::{self, FindingsReport, FindingsStatus, SuggestionEvent};
 use crate::workspace_scope::default_blocked_roots;
@@ -302,8 +302,8 @@ pub async fn models_bindings_get(
     .await
 }
 
-/// Sets the default OpenRouter model of a project. The argument is `{ workspace, modelId }`; `modelId` must be present,
-/// and `null` clears the default. The other bindings of the project are kept.
+/// Sets the default model of a project. The argument is `{ workspace, modelId }`; `modelId` must be present: an OpenRouter
+/// identifier, a local model written `preset@model`, or `null`, which clears the default. The other bindings of the project are kept.
 #[tauri::command]
 pub async fn models_set_default_model(
     state: State<'_, Persistence>,
@@ -432,17 +432,12 @@ pub async fn provider_chat_send(
     .await?;
     // The project is read once, and the key resolved once, for every agent: each call carries the same files, fitted to
     // the smallest context window among the agents' models.
-    let models: Vec<String> = prepared
+    let routes: Vec<ModelRoute> = prepared
         .agents
         .iter()
-        .filter_map(|(_, model)| model.as_ref().ok().cloned())
+        .filter_map(|(_, route)| route.as_ref().ok().cloned())
         .collect();
-    let list = catalog_for(&catalog, true).await;
-    let sizing = context_files::Sizing::of(
-        &models,
-        list.as_deref().map(Vec::as_slice),
-        prepared.agents.len(),
-    );
+    let sizing = sizing_of(&catalog, &routes, prepared.agents.len(), true).await;
     let key_reference = prepared.key_reference.clone();
     let workspace = prepared.workspace.clone();
     let question = prepared.question.clone();
@@ -458,25 +453,21 @@ pub async fn provider_chat_send(
                 sizing,
             )?
         };
-        let vault = open_vault(&directory)?;
-        let key = vault
-            .resolve(&key_reference)
-            .map_err(credentials::map_vault)?
-            .ok_or(CommandError::KeyNotConfigured)?;
+        let key = resolve_key(&directory, key_reference.as_deref())?;
         Ok((key, gathered))
     })
     .await?;
     let sent = Arc::new(gathered.sent_paths());
     let mut calls: Vec<provider_chat::Call> = Vec::new();
-    for (mode, model) in prepared.agents {
+    for (mode, route) in prepared.agents {
         let channel = on_event.clone();
         let send = move |event: ChatEvent| {
             let _ = channel.send(AgentEvent { agent: mode, event });
         };
-        let model_id = match model {
-            Ok(model_id) => model_id,
+        let route = match route {
+            Ok(route) => route,
             Err(error) => {
-                // This agent has no model to use: it fails alone, and the others answer.
+                // This agent has no model it can use: it fails alone, and the others answer.
                 calls.push(Box::pin(async move {
                     send(ChatEvent::Failed {
                         code: error.code().to_string(),
@@ -501,22 +492,15 @@ pub async fn provider_chat_send(
                     .push_str(&lume_core::suggestion_analysis::findings_instructions());
             }
         }
-        let run = ChatRun {
-            approvals: lume_core::ai::network::BUILTIN_APPROVALS.to_vec(),
-            resolver: Arc::new(SystemResolver),
-            source: lume_core::ai::ProviderSource::Remote,
-            url: OPENROUTER_CHAT_URL.to_string(),
-            key: key.clone(),
-            body: lume_core::ai::openrouter::chat_body(&model_id, &messages),
-            limits: Limits::beta_one(),
-        };
+        let body = lume_core::ai::openrouter::chat_body(route.model_id(), &messages);
+        let run = local_provider::chat_run(&route, key.clone(), body)?;
         let persistence = state.inner().clone();
         let workspace = prepared.workspace.clone();
         let sent = Arc::clone(&sent);
         calls.push(Box::pin(answer_of_agent(
             AgentCall {
                 mode,
-                model_id,
+                route,
                 findings,
                 run,
                 persistence,
@@ -532,7 +516,7 @@ pub async fn provider_chat_send(
 /// What one agent's call needs once the question is prepared.
 struct AgentCall {
     mode: AgentMode,
-    model_id: String,
+    route: ModelRoute,
     findings: bool,
     run: ChatRun,
     persistence: Persistence,
@@ -546,7 +530,7 @@ struct AgentCall {
 async fn answer_of_agent(call: AgentCall, send: impl Fn(ChatEvent) + Send + Sync + 'static) {
     let AgentCall {
         mode,
-        model_id,
+        route,
         findings,
         run,
         persistence,
@@ -555,7 +539,7 @@ async fn answer_of_agent(call: AgentCall, send: impl Fn(ChatEvent) + Send + Sync
     } = call;
     send(ChatEvent::Agent {
         name: lume_core::agents::name_of(mode).to_string(),
-        model: model_id,
+        model: route.label(),
     });
     let mut answer = String::new();
     let mut complete = false;
@@ -565,6 +549,9 @@ async fn answer_of_agent(call: AgentCall, send: impl Fn(ChatEvent) + Send + Sync
             answer.push_str(text);
             send(event);
         }
+        ChatEvent::Failed { code } => send(ChatEvent::Failed {
+            code: local_provider::failure_code(&route, code),
+        }),
         other => send(other),
     })
     .await;
@@ -704,12 +691,8 @@ pub async fn suggestions_analyze(
     })
     .await?;
     let workspace = prepared.workspace.clone();
-    let list = catalog_for(&catalog, true).await;
-    let sizing = context_files::Sizing::of(
-        std::slice::from_ref(&prepared.model_id),
-        list.as_deref().map(Vec::as_slice),
-        1,
-    );
+    let route = prepared.route.clone();
+    let sizing = sizing_of(&catalog, std::slice::from_ref(&route), 1, true).await;
     let store = state.store.clone();
     let (key, body, sent) = blocking(move || {
         let (gathered, previous) = {
@@ -725,11 +708,11 @@ pub async fn suggestions_analyze(
                 suggestion_analysis::previous_of(&guard, &prepared.workspace)?,
             )
         };
-        let key = resolve_key(&directory, &prepared.key_reference)?;
+        let key = resolve_key(&directory, prepared.key_reference.as_deref())?;
         Ok((
             key,
             suggestion_analysis::analysis_body(
-                &prepared.model_id,
+                prepared.route.model_id(),
                 &prepared.question,
                 &gathered,
                 &previous,
@@ -738,9 +721,10 @@ pub async fn suggestions_analyze(
         ))
     })
     .await?;
+    let run = local_provider::chat_run(&route, key, body)?;
     let store = state.store.clone();
     chat.start(async move {
-        let Some(reply) = stream_reply(key, body, &on_event).await else {
+        let Some(reply) = stream_reply(route, run, &on_event).await else {
             return;
         };
         let event = tauri::async_runtime::spawn_blocking(move || {
@@ -787,13 +771,15 @@ pub async fn suggestion_generate_change(
     .await?;
     let (key, body, target) = blocking(move || {
         let body = suggestion_analysis::generate_body(&target)?;
-        let key = resolve_key(&directory, &target.prepared.key_reference)?;
+        let key = resolve_key(&directory, target.prepared.key_reference.as_deref())?;
         Ok((key, body, target))
     })
     .await?;
+    let route = target.prepared.route.clone();
+    let run = local_provider::chat_run(&route, key, body)?;
     let persistence = state.inner().clone();
     chat.start(async move {
-        let Some(reply) = stream_reply(key, body, &on_event).await else {
+        let Some(reply) = stream_reply(route, run, &on_event).await else {
             return;
         };
         let recorded = tauri::async_runtime::spawn_blocking(move || {
@@ -816,33 +802,29 @@ pub async fn suggestion_generate_change(
     })
 }
 
-/// The saved OpenRouter key, read in the main process.
+/// The saved OpenRouter key, read in the main process. A question for local models has no reference, and the vault is not
+/// opened.
 fn resolve_key(
     directory: &credentials::VaultPaths,
-    reference: &str,
-) -> Result<lume_secrets::SecretString, CommandError> {
+    reference: Option<&str>,
+) -> Result<Option<lume_secrets::SecretString>, CommandError> {
+    let Some(reference) = reference else {
+        return Ok(None);
+    };
     open_vault(directory)?
         .resolve(reference)
         .map_err(credentials::map_vault)?
+        .map(Some)
         .ok_or(CommandError::KeyNotConfigured)
 }
 
 /// Streams one call and returns the whole reply when it ends complete. Progress is sent as the count of characters
 /// received; a failure is sent as `Failed`, and then there is no reply. The reply text never goes to the window.
 async fn stream_reply(
-    key: lume_secrets::SecretString,
-    body: String,
+    route: ModelRoute,
+    run: ChatRun,
     on_event: &Channel<SuggestionEvent>,
 ) -> Option<String> {
-    let run = ChatRun {
-        approvals: lume_core::ai::network::BUILTIN_APPROVALS.to_vec(),
-        resolver: Arc::new(SystemResolver),
-        source: lume_core::ai::ProviderSource::Remote,
-        url: OPENROUTER_CHAT_URL.to_string(),
-        key,
-        body,
-        limits: Limits::beta_one(),
-    };
     let mut reply = String::new();
     let mut characters = 0;
     let mut complete = false;
@@ -854,6 +836,7 @@ async fn stream_reply(
         }
         ChatEvent::Done => complete = true,
         ChatEvent::Failed { code } => {
+            let code = local_provider::failure_code(&route, code);
             let _ = on_event.send(SuggestionEvent::Failed { code });
         }
         ChatEvent::Agent { .. } | ChatEvent::Proposed { .. } | ChatEvent::Findings { .. } => {}
@@ -890,11 +873,16 @@ pub async fn context_tree(
     let request: context_files::TreeRequest =
         serde_json::from_value(input).map_err(|_| CommandError::InvalidInput)?;
     let agents = context_files::agents_of(&request.agents)?;
-    let sizing = sizing_for(&state, &catalog, &request.workspace, &agents).await?;
+    let (sizing, destination) = sizing_for(&state, &catalog, &request.workspace, &agents).await?;
     let store = state.store.clone();
     blocking(move || {
         let guard = lock(&store)?;
-        context_files::tree(&guard, &default_blocked_roots(), &request.workspace, sizing)
+        context_files::tree(&guard, &default_blocked_roots(), &request.workspace, sizing).map(
+            |tree| context_files::ContextTree {
+                destination,
+                ..tree
+            },
+        )
     })
     .await
 }
@@ -910,11 +898,16 @@ pub async fn context_selection_set(
     let request: context_files::SelectionRequest =
         serde_json::from_value(input).map_err(|_| CommandError::InvalidInput)?;
     let agents = context_files::agents_of(&request.agents)?;
-    let sizing = sizing_for(&state, &catalog, &request.workspace, &agents).await?;
+    let (sizing, destination) = sizing_for(&state, &catalog, &request.workspace, &agents).await?;
     let store = state.store.clone();
     blocking(move || {
         let guard = lock(&store)?;
-        context_files::set_selection(&guard, &default_blocked_roots(), &request, sizing)
+        context_files::set_selection(&guard, &default_blocked_roots(), &request, sizing).map(
+            |tree| context_files::ContextTree {
+                destination,
+                ..tree
+            },
+        )
     })
     .await
 }
@@ -935,40 +928,50 @@ async fn catalog_for(catalog: &Arc<ModelCatalog>, fetch: bool) -> Option<Arc<Vec
         .ok()
 }
 
-/// The sizing of a project's context for the agents: their models, and the model list, which is read only while the chat
-/// is on (the list is public, and the chat being on is what lets the shell reach OpenRouter).
+/// The sizing for the models of one question. OpenRouter's list is read only when one of them is OpenRouter's, so a question
+/// for local models makes no call outside this machine. A local model is looked up by its `preset@model` text, which the
+/// list never holds, so its window counts as unknown even when OpenRouter has a model of the same name.
+async fn sizing_of(
+    catalog: &Arc<ModelCatalog>,
+    routes: &[ModelRoute],
+    agents: usize,
+    fetch: bool,
+) -> context_files::Sizing {
+    let list = if Destination::of(routes).remote {
+        catalog_for(catalog, fetch).await
+    } else {
+        None
+    };
+    let models: Vec<String> = routes.iter().map(ModelRoute::choice).collect();
+    context_files::Sizing::of(&models, list.as_deref().map(Vec::as_slice), agents)
+}
+
+/// The sizing of a project's context for the agents, and where their question goes. The model list is read only while the
+/// chat is on (the list is public, and the chat being on is what lets the shell reach OpenRouter).
 async fn sizing_for(
     state: &Persistence,
     catalog: &Arc<ModelCatalog>,
     workspace: &str,
     agents: &[AgentMode],
-) -> Result<context_files::Sizing, CommandError> {
+) -> Result<(context_files::Sizing, Destination), CommandError> {
     let store = state.store.clone();
     let owned_workspace = workspace.to_string();
     let owned_agents = agents.to_vec();
-    let (models, enabled) = blocking(move || {
+    let (routes, enabled) = blocking(move || {
         let guard = lock(&store)?;
         let profiles = agent_profiles::load(&guard)?;
-        let models: Vec<String> = owned_agents
+        let routes: Vec<ModelRoute> = owned_agents
             .iter()
             .filter_map(|mode| {
-                provider_chat::model_of(
-                    &guard,
-                    &owned_workspace,
-                    profiles.get(*mode).model.as_deref(),
-                )
-                .ok()
+                let model = profiles.get(*mode).model.as_deref();
+                provider_chat::model_of(&guard, &owned_workspace, model).ok()
             })
             .collect();
-        Ok((models, provider_chat::is_enabled(&guard)?))
+        Ok((routes, provider_chat::is_enabled(&guard)?))
     })
     .await?;
-    let list = catalog_for(catalog, enabled).await;
-    Ok(context_files::Sizing::of(
-        &models,
-        list.as_deref().map(Vec::as_slice),
-        agents.len(),
-    ))
+    let sizing = sizing_of(catalog, &routes, agents.len(), enabled).await;
+    Ok((sizing, Destination::of(&routes)))
 }
 
 /// Stops the question that is running. Nothing more is sent on its channel. Replies with nothing; a cancel with no
@@ -1155,11 +1158,11 @@ fn open_vault(paths: &credentials::VaultPaths) -> Result<ProviderCredentialVault
     credentials::open_vault(paths)
 }
 
-fn lock(store: &Mutex<Store>) -> Result<MutexGuard<'_, Store>, CommandError> {
+pub(crate) fn lock(store: &Mutex<Store>) -> Result<MutexGuard<'_, Store>, CommandError> {
     store.lock().map_err(|_| CommandError::Internal)
 }
 
-async fn blocking<T, F>(work: F) -> Result<T, CommandError>
+pub(crate) async fn blocking<T, F>(work: F) -> Result<T, CommandError>
 where
     T: Send + 'static,
     F: FnOnce() -> Result<T, CommandError> + Send + 'static,

@@ -1,7 +1,7 @@
 //! The project analysis of Revisar › Sugestões, and "Gerar alteração" for an accepted suggestion.
 //!
-//! Both calls pass the same checks as a chat question (`provider_chat::prepare`: the switch, an authorized project, its
-//! consent, a default OpenRouter model and a saved key), send the same project context (`context_files::gather`,
+//! Both calls pass the same checks as a chat question (`provider_chat::prepare`: the switch, an authorized project, a
+//! default model and, for OpenRouter, the consent and a saved key), send the same project context (`context_files::gather`,
 //! which excludes sensitive and ignored files and fits the model's budget), and run on the same `ChatControl`, so one call runs at a
 //! time and `provider_chat_cancel` stops either.
 //!
@@ -439,7 +439,7 @@ pub fn generate_body(target: &GenerateTarget) -> Result<String, CommandError> {
         return Err(CommandError::SuggestionWithoutFiles);
     }
     let (system, user) = change_messages(&target.suggestion, &files);
-    Ok(body_of(&target.prepared.model_id, system, user))
+    Ok(body_of(target.prepared.route.model_id(), system, user))
 }
 
 /// The blocks of a reply whose path is one of `files`; the others are counted as refused.
