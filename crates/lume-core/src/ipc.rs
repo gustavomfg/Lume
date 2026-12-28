@@ -488,28 +488,28 @@ impl<'de> Deserialize<'de> for ReplyRequest {
     }
 }
 
-/// The requests of the brain memory commands.
+/// The requests of the brain memory commands. Each one names the project the memories belong to, so a memory can be managed
+/// when the project has no conversation left.
 pub mod brain {
     use serde::de;
     use serde::{Deserialize, Deserializer, Serialize};
     use serde_json::{Map, Value};
 
+    use super::workspaces::path_of;
     use crate::brain_memory::{
-        BrainMemory, BrainMemoryKind, BrainMemoryScope, BrainMemoryStatus, normalize_brain_content,
+        BrainMemory, BrainMemoryKind, BrainMemoryStatus, normalize_brain_content,
     };
     use crate::validation::uuid_text;
 
-    const CREATE_FIELDS: &[&str] = &["conversationId", "kind", "scope", "content"];
+    const CREATE_FIELDS: &[&str] = &["workspace", "kind", "content"];
 
-    /// A request to create a brain memory in the project of a conversation. The fields are those of
-    /// `brainMemoryCreateSchema`: `conversationId` is a UUID, `kind` and `scope` are the enumerated values, and
-    /// `content` is trimmed, has from 1 to `BRAIN_MEMORY_CHARACTERS` UTF-16 units, and does not look like a credential.
-    /// An unknown field, a missing field or a wrong type is refused before the store is read.
+    /// A request to create a memory of a project. `kind` is one of the enumerated values, and `content` is trimmed, has from 1
+    /// to `BRAIN_MEMORY_CHARACTERS` UTF-16 units, and does not look like a credential. An unknown field, a missing field or a
+    /// wrong type is refused before the store is read.
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct BrainMemoryCreateRequest {
-        pub conversation_id: String,
+        pub workspace: String,
         pub kind: BrainMemoryKind,
-        pub scope: BrainMemoryScope,
         pub content: String,
     }
 
@@ -519,26 +519,20 @@ pub mod brain {
             D: Deserializer<'de>,
         {
             let fields = Map::<String, Value>::deserialize(deserializer)?;
-            let mut conversation_id = None;
+            let mut workspace = None;
             let mut kind = None;
-            let mut scope = None;
             let mut content = None;
             for (key, value) in fields {
                 match key.as_str() {
-                    "conversationId" => {
-                        conversation_id = Some(uuid_field::<D::Error>("conversationId", value)?)
-                    }
+                    "workspace" => workspace = Some(path_of::<D::Error>(value)?),
                     "kind" => kind = Some(enum_field::<BrainMemoryKind, D::Error>(value)?),
-                    "scope" => scope = Some(enum_field::<BrainMemoryScope, D::Error>(value)?),
                     "content" => content = Some(content_field::<D::Error>(value)?),
                     _ => return Err(de::Error::unknown_field(&key, CREATE_FIELDS)),
                 }
             }
             Ok(Self {
-                conversation_id: conversation_id
-                    .ok_or_else(|| de::Error::missing_field("conversationId"))?,
+                workspace: workspace.ok_or_else(|| de::Error::missing_field("workspace"))?,
                 kind: kind.ok_or_else(|| de::Error::missing_field("kind"))?,
-                scope: scope.ok_or_else(|| de::Error::missing_field("scope"))?,
                 content: content.ok_or_else(|| de::Error::missing_field("content"))?,
             })
         }
@@ -555,8 +549,8 @@ pub mod brain {
         serde_json::from_value(value).map_err(E::custom)
     }
 
-    /// The content as `safeBrainMemoryContent` reads it: trimmed, checked for length and for credentials.
-    pub(super) fn content_field<E: de::Error>(value: Value) -> Result<String, E> {
+    /// The content as `normalize_brain_content` reads it: trimmed, checked for length and for credentials.
+    fn content_field<E: de::Error>(value: Value) -> Result<String, E> {
         let Value::String(text) = value else {
             return Err(E::custom("content must be a string"));
         };
@@ -565,25 +559,14 @@ pub mod brain {
         })
     }
 
-    const UPDATE_FIELDS: &[&str] = &[
-        "conversationId",
-        "memoryId",
-        "kind",
-        "scope",
-        "content",
-        "confidence",
-        "status",
-    ];
+    const DELETE_FIELDS: &[&str] = &["workspace", "memoryId"];
 
-    /// The request of `brain_delete`: a memory of the conversation's project. Both ids are UUIDs, and an unknown field is
-    /// refused, as `brainMemoryDeleteSchema` is strict.
+    /// The request of `brain_delete`: a memory of a project. An unknown field is refused.
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct BrainMemoryDeleteRequest {
-        pub conversation_id: String,
+        pub workspace: String,
         pub memory_id: String,
     }
-
-    const DELETE_FIELDS: &[&str] = &["conversationId", "memoryId"];
 
     impl<'de> Deserialize<'de> for BrainMemoryDeleteRequest {
         fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
@@ -591,33 +574,31 @@ pub mod brain {
             D: Deserializer<'de>,
         {
             let fields = Map::<String, Value>::deserialize(deserializer)?;
-            let mut conversation_id = None;
+            let mut workspace = None;
             let mut memory_id = None;
             for (key, value) in fields {
                 match key.as_str() {
-                    "conversationId" => {
-                        conversation_id = Some(uuid_field::<D::Error>("conversationId", value)?)
-                    }
+                    "workspace" => workspace = Some(path_of::<D::Error>(value)?),
                     "memoryId" => memory_id = Some(uuid_field::<D::Error>("memoryId", value)?),
                     _ => return Err(de::Error::unknown_field(&key, DELETE_FIELDS)),
                 }
             }
             Ok(Self {
-                conversation_id: conversation_id
-                    .ok_or_else(|| de::Error::missing_field("conversationId"))?,
+                workspace: workspace.ok_or_else(|| de::Error::missing_field("workspace"))?,
                 memory_id: memory_id.ok_or_else(|| de::Error::missing_field("memoryId"))?,
             })
         }
     }
 
+    const UPDATE_FIELDS: &[&str] = &["workspace", "memoryId", "kind", "content", "status"];
+
+    /// The request of `brain_update`: the fields that are present are changed, and at least one must be.
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct BrainMemoryUpdateRequest {
-        pub conversation_id: String,
+        pub workspace: String,
         pub memory_id: String,
         pub kind: Option<BrainMemoryKind>,
-        pub scope: Option<BrainMemoryScope>,
         pub content: Option<String>,
-        pub confidence: Option<i64>,
         pub status: Option<BrainMemoryStatus>,
     }
 
@@ -627,56 +608,32 @@ pub mod brain {
             D: Deserializer<'de>,
         {
             let fields = Map::<String, Value>::deserialize(deserializer)?;
-            let mut conversation_id = None;
+            let mut workspace = None;
             let mut memory_id = None;
             let mut kind = None;
-            let mut scope = None;
             let mut content = None;
-            let mut confidence = None;
             let mut status = None;
             for (key, value) in fields {
                 match key.as_str() {
-                    "conversationId" => {
-                        conversation_id = Some(uuid_field::<D::Error>("conversationId", value)?)
-                    }
+                    "workspace" => workspace = Some(path_of::<D::Error>(value)?),
                     "memoryId" => memory_id = Some(uuid_field::<D::Error>("memoryId", value)?),
                     "kind" => kind = Some(enum_field::<BrainMemoryKind, D::Error>(value)?),
-                    "scope" => scope = Some(enum_field::<BrainMemoryScope, D::Error>(value)?),
                     "content" => content = Some(content_field::<D::Error>(value)?),
-                    "confidence" => confidence = Some(confidence_field::<D::Error>(value)?),
                     "status" => status = Some(enum_field::<BrainMemoryStatus, D::Error>(value)?),
                     _ => return Err(de::Error::unknown_field(&key, UPDATE_FIELDS)),
                 }
             }
-            if kind.is_none()
-                && scope.is_none()
-                && content.is_none()
-                && confidence.is_none()
-                && status.is_none()
-            {
-                return Err(de::Error::custom("Informe ao menos uma alteração."));
+            if kind.is_none() && content.is_none() && status.is_none() {
+                return Err(de::Error::custom("a change is required"));
             }
             Ok(Self {
-                conversation_id: conversation_id
-                    .ok_or_else(|| de::Error::missing_field("conversationId"))?,
+                workspace: workspace.ok_or_else(|| de::Error::missing_field("workspace"))?,
                 memory_id: memory_id.ok_or_else(|| de::Error::missing_field("memoryId"))?,
                 kind,
-                scope,
                 content,
-                confidence,
                 status,
             })
         }
-    }
-
-    fn confidence_field<E: de::Error>(value: Value) -> Result<i64, E> {
-        let number = value
-            .as_f64()
-            .ok_or_else(|| E::custom("confidence is an integer from 0 to 100"))?;
-        if number.fract() != 0.0 || !(0.0..=100.0).contains(&number) {
-            return Err(E::custom("confidence is an integer from 0 to 100"));
-        }
-        Ok(number as i64)
     }
 
     /// The reply of `brain_extract`: the memories that were stored, the reply without its blocks, and a warning when

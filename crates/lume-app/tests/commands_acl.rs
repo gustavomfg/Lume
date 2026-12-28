@@ -295,7 +295,7 @@ fn conversations_create_is_granted_and_checks_its_request() {
 }
 
 /// The brain command is granted to the main window. It refuses a request outside the contract before the store is read,
-/// with the code of the contract; a conversation that does not exist has its own code; a saved one takes a memory.
+/// with the code of the contract; a project that is not saved has its own code; a saved one takes a memory.
 #[test]
 fn brain_create_is_granted_and_checks_its_request() {
     let scratch = Scratch::new("brain-create-acl");
@@ -304,21 +304,13 @@ fn brain_create_is_granted_and_checks_its_request() {
     let project = scratch.path().join("project");
     std::fs::create_dir(&project).expect("the folder is created");
     let saved = project.to_string_lossy().into_owned();
-    let conversation = ok_json(get_ipc_response(&main, {
-        app.state::<Persistence>()
-            .store
-            .lock()
-            .expect("the store is not poisoned")
-            .workspaces()
-            .touch(&saved)
-            .expect("the project is saved");
-        request(
-            &main,
-            "conversations_create",
-            json!({ "input": saved.clone() }),
-        )
-    }));
-    let conversation_id = conversation["id"].as_str().expect("an id").to_string();
+    app.state::<Persistence>()
+        .store
+        .lock()
+        .expect("the store is not poisoned")
+        .workspaces()
+        .touch(&saved)
+        .expect("the project is saved");
 
     let memory = ok_json(get_ipc_response(
         &main,
@@ -326,9 +318,8 @@ fn brain_create_is_granted_and_checks_its_request() {
             &main,
             "brain_create",
             json!({ "input": {
-                "conversationId": conversation_id.clone(),
+                "workspace": saved.clone(),
                 "kind": "constraint",
-                "scope": "conversation",
                 "content": "  Keep the review read-only  ",
             } }),
         ),
@@ -342,20 +333,19 @@ fn brain_create_is_granted_and_checks_its_request() {
             &main,
             "brain_create",
             json!({ "input": {
-                "conversationId": "3f0c7a52-8d1e-4b6a-9c2f-5e7d8a9b0c1d",
+                "workspace": "/never/saved",
                 "kind": "fact",
-                "scope": "workspace",
                 "content": "A note",
             } }),
         ),
     ));
-    assert_eq!(unknown["code"], "unknown-conversation");
-    assert_eq!(unknown["message"], "Conversa não encontrada.");
+    assert_eq!(unknown["code"], "unknown-workspace");
+    assert_eq!(unknown["message"], "Pasta do projeto não encontrada.");
 
     for input in [
-        json!({ "input": { "conversationId": conversation_id.clone(), "kind": "opinion", "scope": "workspace", "content": "A note" } }),
-        json!({ "input": { "conversationId": conversation_id.clone(), "kind": "fact", "scope": "workspace", "content": "token=abcdefghijklmnop" } }),
-        json!({ "input": { "conversationId": conversation_id.clone(), "kind": "fact", "scope": "workspace", "content": "A note", "theme": "dark" } }),
+        json!({ "input": { "workspace": saved.clone(), "kind": "opinion", "content": "A note" } }),
+        json!({ "input": { "workspace": saved.clone(), "kind": "fact", "content": "token=abcdefghijklmnop" } }),
+        json!({ "input": { "workspace": saved.clone(), "kind": "fact", "content": "A note", "theme": "dark" } }),
         json!({ "input": "not an object" }),
     ] {
         let error = error_of(get_ipc_response(
@@ -383,24 +373,14 @@ fn brain_update_is_granted_and_checks_its_request() {
         .workspaces()
         .touch(&saved)
         .expect("the project is saved");
-    let conversation = ok_json(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "conversations_create",
-            json!({ "input": saved.clone() }),
-        ),
-    ));
-    let conversation_id = conversation["id"].as_str().expect("an id").to_string();
     let memory = ok_json(get_ipc_response(
         &main,
         request(
             &main,
             "brain_create",
             json!({ "input": {
-                "conversationId": conversation_id.clone(),
+                "workspace": saved.clone(),
                 "kind": "fact",
-                "scope": "workspace",
                 "content": "A note",
             } }),
         ),
@@ -413,7 +393,7 @@ fn brain_update_is_granted_and_checks_its_request() {
             &main,
             "brain_update",
             json!({ "input": {
-                "conversationId": conversation_id.clone(),
+                "workspace": saved.clone(),
                 "memoryId": memory_id.clone(),
                 "content": "  A changed note  ",
                 "status": "active",
@@ -429,7 +409,7 @@ fn brain_update_is_granted_and_checks_its_request() {
             &main,
             "brain_update",
             json!({ "input": {
-                "conversationId": conversation_id.clone(),
+                "workspace": saved.clone(),
                 "memoryId": memory_id.clone(),
                 "status": "candidate",
             } }),
@@ -444,7 +424,7 @@ fn brain_update_is_granted_and_checks_its_request() {
             &main,
             "brain_update",
             json!({ "input": {
-                "conversationId": conversation_id.clone(),
+                "workspace": saved.clone(),
                 "memoryId": "7a1d2c3e-4f50-4a61-8b72-9c83d4e5f607",
                 "content": "A note",
             } }),
@@ -453,9 +433,9 @@ fn brain_update_is_granted_and_checks_its_request() {
     assert_eq!(missing["code"], "unknown-memory");
 
     for input in [
-        json!({ "input": { "conversationId": conversation_id.clone(), "memoryId": memory_id.clone() } }),
-        json!({ "input": { "conversationId": conversation_id.clone(), "memoryId": memory_id.clone(), "confidence": 101 } }),
-        json!({ "input": { "conversationId": conversation_id.clone(), "memoryId": memory_id.clone(), "theme": "dark" } }),
+        json!({ "input": { "workspace": saved.clone(), "memoryId": memory_id.clone() } }),
+        json!({ "input": { "workspace": saved.clone(), "memoryId": memory_id.clone(), "confidence": 101 } }),
+        json!({ "input": { "workspace": saved.clone(), "memoryId": memory_id.clone(), "theme": "dark" } }),
     ] {
         let error = error_of(get_ipc_response(
             &main,
@@ -889,24 +869,14 @@ fn brain_delete_is_granted_and_checks_its_request() {
         .workspaces()
         .touch(&saved)
         .expect("the project is saved");
-    let conversation = ok_json(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "conversations_create",
-            json!({ "input": saved.clone() }),
-        ),
-    ));
-    let conversation_id = conversation["id"].as_str().expect("an id").to_string();
     let memory = ok_json(get_ipc_response(
         &main,
         request(
             &main,
             "brain_create",
             json!({ "input": {
-                "conversationId": conversation_id.clone(),
+                "workspace": saved.clone(),
                 "kind": "decision",
-                "scope": "conversation",
                 "content": "Prefer small commits",
             } }),
         ),
@@ -918,7 +888,7 @@ fn brain_delete_is_granted_and_checks_its_request() {
         request(
             &main,
             "brain_delete",
-            json!({ "input": { "conversationId": conversation_id.clone(), "memoryId": memory_id.clone(), "force": true } }),
+            json!({ "input": { "workspace": saved.clone(), "memoryId": memory_id.clone(), "force": true } }),
         ),
     ));
     assert_eq!(extra["code"], "invalid-input");
@@ -928,7 +898,7 @@ fn brain_delete_is_granted_and_checks_its_request() {
         request(
             &main,
             "brain_delete",
-            json!({ "input": { "conversationId": conversation_id.clone(), "memoryId": memory_id.clone() } }),
+            json!({ "input": { "workspace": saved.clone(), "memoryId": memory_id.clone() } }),
         ),
     )
     .expect("the memory is deleted");
@@ -938,7 +908,7 @@ fn brain_delete_is_granted_and_checks_its_request() {
         request(
             &main,
             "brain_delete",
-            json!({ "input": { "conversationId": conversation_id, "memoryId": memory_id } }),
+            json!({ "input": { "workspace": saved, "memoryId": memory_id } }),
         ),
     ));
     assert_eq!(gone["code"], "unknown-memory");
@@ -1367,4 +1337,8 @@ fn the_library_reads_are_granted_and_check_their_requests() {
     assert_eq!(code("conversation_messages", page), "unknown-conversation");
     let unbounded = json!({ "conversationId": absent, "offset": 0, "limit": 500 });
     assert_eq!(code("conversation_messages", unbounded), "invalid-input");
+    let page = json!({ "workspace": "/never/saved", "offset": 0, "limit": 5 });
+    assert_eq!(code("brain_list", page), "unknown-workspace");
+    let mistyped = json!({ "workspace": "/never/saved", "offset": 0, "limit": 5, "query": "x" });
+    assert_eq!(code("brain_list", mistyped), "invalid-input");
 }

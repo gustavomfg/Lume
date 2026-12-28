@@ -50,6 +50,7 @@
     "allow-agents-restore",
     "allow-vault-status",
     "allow-vault-reset",
-    "allow-conversation-messages"
+    "allow-conversation-messages",
+    "allow-brain-list"
   ]
 }

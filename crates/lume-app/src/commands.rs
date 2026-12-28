@@ -151,7 +151,7 @@ pub async fn conversations_delete(
     .await
 }
 
-/// Deletes a memory of the conversation's project. The argument is `{ conversationId, memoryId }`.
+/// Deletes a memory of a project. The argument is `{ workspace, memoryId }`.
 #[tauri::command]
 pub async fn brain_delete(
     state: State<'_, Persistence>,
@@ -167,8 +167,8 @@ pub async fn brain_delete(
     .await
 }
 
-/// Creates a candidate brain memory. The argument is `{ conversationId, kind, scope, content }`, checked by the request
-/// contract before the store is read. The store lock covers the conversation lookup, the project check and the write.
+/// Creates a candidate memory of a project. The argument is `{ workspace, kind, content }`, checked by the request contract
+/// before the store is read. The store lock covers the project check and the write.
 #[tauri::command]
 pub async fn brain_create(
     state: State<'_, Persistence>,
@@ -184,7 +184,7 @@ pub async fn brain_create(
     .await
 }
 
-/// Changes a brain memory. The argument is `{ conversationId, memoryId, ... }`, where the optional fields that are present
+/// Changes a brain memory. The argument is `{ workspace, memoryId, ... }`, where the optional fields that are present
 /// are changed. The request contract checks it before the store is read. The store lock covers the lookups, the project
 /// check and the write.
 #[tauri::command]

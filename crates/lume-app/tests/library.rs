@@ -6,8 +6,10 @@ use common::Scratch;
 use lume_app::bootstrap::{self, Persistence};
 use lume_app::error::CommandError;
 use lume_app::{library, services};
+use lume_core::brain_memory::{BrainMemoryKind, BrainMemoryStatus};
 use lume_core::ipc::ai::SaveAssistantRequest;
-use lume_core::library::MessagesRequest;
+use lume_core::ipc::brain::{BrainMemoryCreateRequest, BrainMemoryUpdateRequest};
+use lume_core::library::{MemoryListRequest, MessagesRequest};
 use lume_db::store::Store;
 use serde_json::{Value, json};
 
@@ -121,4 +123,52 @@ fn the_first_saved_question_names_its_conversation_and_a_later_one_does_not() {
         Some(json!({ "question": "Outra" })),
     );
     assert_eq!(title(), "Onde fica o parser?");
+}
+
+#[test]
+fn the_memories_of_a_project_are_read_in_pages_and_by_status() {
+    let (_scratch, persistence, path) = opened("library-memories");
+    let store = persistence.store.lock().expect("not poisoned");
+    let ids: Vec<String> = ["a", "b", "c"]
+        .iter()
+        .map(|content| {
+            let request = BrainMemoryCreateRequest {
+                workspace: path.clone(),
+                kind: BrainMemoryKind::Fact,
+                content: content.to_string(),
+            };
+            services::brain_create(&store, &[], &request)
+                .expect("created")
+                .id
+        })
+        .collect();
+    let change = BrainMemoryUpdateRequest {
+        workspace: path.clone(),
+        memory_id: ids[0].clone(),
+        kind: None,
+        content: None,
+        status: Some(BrainMemoryStatus::Active),
+    };
+    services::brain_update(&store, &[], &change).expect("approved");
+
+    let request = |offset, limit, status| MemoryListRequest {
+        workspace: path.clone(),
+        offset,
+        limit,
+        status,
+    };
+    let first = library::memories_page(&store, &[], &request(0, 2, None)).expect("read");
+    let rest = library::memories_page(&store, &[], &request(2, 2, None)).expect("read");
+    assert_eq!((first.items.len(), first.has_more), (2, true));
+    assert_eq!((rest.items.len(), rest.has_more), (1, false));
+    let active = Some(BrainMemoryStatus::Active);
+    let active = library::memories_page(&store, &[], &request(0, 5, active)).expect("read");
+    assert_eq!(active.items.len(), 1);
+    assert_eq!(active.items[0].id, ids[0]);
+
+    services::workspace_remove(&store, &path).expect("removed");
+    assert_eq!(
+        library::memories_page(&store, &[], &request(0, 5, None)),
+        Err(CommandError::UnknownWorkspace)
+    );
 }

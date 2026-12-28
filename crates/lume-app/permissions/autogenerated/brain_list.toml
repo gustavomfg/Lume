@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-brain-list"
+description = "Enables the brain_list command without any pre-configured scope."
+commands.allow = ["brain_list"]
+
+[[permission]]
+identifier = "deny-brain-list"
+description = "Denies the brain_list command without any pre-configured scope."
+commands.deny = ["brain_list"]

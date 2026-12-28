@@ -78,6 +78,7 @@ pub fn command_handler<R: Runtime>()
         commands::agents_set,
         commands::agents_restore,
         library::conversation_messages,
+        library::brain_list,
     ]
 }
 
