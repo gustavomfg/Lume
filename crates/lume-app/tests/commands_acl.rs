@@ -94,17 +94,15 @@ fn the_main_window_runs_the_granted_commands() {
         )),
         json!({ "items": [], "hasMore": false, "nextCursor": null })
     );
-    assert_eq!(
-        ok_json(get_ipc_response(
+    let elsewhere = error_of(get_ipc_response(
+        &main,
+        request(
             &main,
-            request(
-                &main,
-                "conversations_list",
-                json!({ "input": { "limit": 10 } })
-            )
-        )),
-        json!({ "items": [], "hasMore": false, "nextCursor": null })
-    );
+            "conversations_list",
+            json!({ "input": { "workspace": "/never/saved", "limit": 10 } }),
+        ),
+    ));
+    assert_eq!(elsewhere["code"], "unknown-workspace");
 }
 
 /// A page request is checked before the store is read. A missing, out-of-range or non-integer limit, an
@@ -118,12 +116,13 @@ fn conversations_list_refuses_page_requests_outside_the_contract() {
 
     for input in [
         json!({ "input": {} }),
-        json!({ "input": { "limit": 0 } }),
-        json!({ "input": { "limit": 501 } }),
-        json!({ "input": { "limit": "10" } }),
-        json!({ "input": { "limit": 10, "offset": 5 } }),
-        json!({ "input": { "limit": 10, "cursor": null } }),
-        json!({ "input": { "limit": 10, "cursor": { "updatedAt": "2026-01-01T00:00:00.000Z" } } }),
+        json!({ "input": { "limit": 10 } }),
+        json!({ "input": { "workspace": "/work/alpha", "limit": 0 } }),
+        json!({ "input": { "workspace": "/work/alpha", "limit": 501 } }),
+        json!({ "input": { "workspace": "/work/alpha", "limit": "10" } }),
+        json!({ "input": { "workspace": "/work/alpha", "limit": 10, "offset": 5 } }),
+        json!({ "input": { "workspace": "/work/alpha", "limit": 10, "cursor": null } }),
+        json!({ "input": { "workspace": "/work/alpha", "limit": 10, "cursor": { "updatedAt": "2026-01-01T00:00:00.000Z" } } }),
         json!({ "input": null }),
     ] {
         let error = error_of(get_ipc_response(
@@ -296,7 +295,7 @@ fn conversations_create_is_granted_and_checks_its_request() {
 }
 
 /// The brain command is granted to the main window. It refuses a request outside the contract before the store is read,
-/// with the code of the contract; a conversation that does not exist has its own code; a saved one takes a memory.
+/// with the code of the contract; a project that is not saved has its own code; a saved one takes a memory.
 #[test]
 fn brain_create_is_granted_and_checks_its_request() {
     let scratch = Scratch::new("brain-create-acl");
@@ -305,21 +304,13 @@ fn brain_create_is_granted_and_checks_its_request() {
     let project = scratch.path().join("project");
     std::fs::create_dir(&project).expect("the folder is created");
     let saved = project.to_string_lossy().into_owned();
-    let conversation = ok_json(get_ipc_response(&main, {
-        app.state::<Persistence>()
-            .store
-            .lock()
-            .expect("the store is not poisoned")
-            .workspaces()
-            .touch(&saved)
-            .expect("the project is saved");
-        request(
-            &main,
-            "conversations_create",
-            json!({ "input": saved.clone() }),
-        )
-    }));
-    let conversation_id = conversation["id"].as_str().expect("an id").to_string();
+    app.state::<Persistence>()
+        .store
+        .lock()
+        .expect("the store is not poisoned")
+        .workspaces()
+        .touch(&saved)
+        .expect("the project is saved");
 
     let memory = ok_json(get_ipc_response(
         &main,
@@ -327,9 +318,8 @@ fn brain_create_is_granted_and_checks_its_request() {
             &main,
             "brain_create",
             json!({ "input": {
-                "conversationId": conversation_id.clone(),
+                "workspace": saved.clone(),
                 "kind": "constraint",
-                "scope": "conversation",
                 "content": "  Keep the review read-only  ",
             } }),
         ),
@@ -343,20 +333,19 @@ fn brain_create_is_granted_and_checks_its_request() {
             &main,
             "brain_create",
             json!({ "input": {
-                "conversationId": "3f0c7a52-8d1e-4b6a-9c2f-5e7d8a9b0c1d",
+                "workspace": "/never/saved",
                 "kind": "fact",
-                "scope": "workspace",
                 "content": "A note",
             } }),
         ),
     ));
-    assert_eq!(unknown["code"], "unknown-conversation");
-    assert_eq!(unknown["message"], "Conversa não encontrada.");
+    assert_eq!(unknown["code"], "unknown-workspace");
+    assert_eq!(unknown["message"], "Pasta do projeto não encontrada.");
 
     for input in [
-        json!({ "input": { "conversationId": conversation_id.clone(), "kind": "opinion", "scope": "workspace", "content": "A note" } }),
-        json!({ "input": { "conversationId": conversation_id.clone(), "kind": "fact", "scope": "workspace", "content": "token=abcdefghijklmnop" } }),
-        json!({ "input": { "conversationId": conversation_id.clone(), "kind": "fact", "scope": "workspace", "content": "A note", "theme": "dark" } }),
+        json!({ "input": { "workspace": saved.clone(), "kind": "opinion", "content": "A note" } }),
+        json!({ "input": { "workspace": saved.clone(), "kind": "fact", "content": "token=abcdefghijklmnop" } }),
+        json!({ "input": { "workspace": saved.clone(), "kind": "fact", "content": "A note", "theme": "dark" } }),
         json!({ "input": "not an object" }),
     ] {
         let error = error_of(get_ipc_response(
@@ -384,24 +373,14 @@ fn brain_update_is_granted_and_checks_its_request() {
         .workspaces()
         .touch(&saved)
         .expect("the project is saved");
-    let conversation = ok_json(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "conversations_create",
-            json!({ "input": saved.clone() }),
-        ),
-    ));
-    let conversation_id = conversation["id"].as_str().expect("an id").to_string();
     let memory = ok_json(get_ipc_response(
         &main,
         request(
             &main,
             "brain_create",
             json!({ "input": {
-                "conversationId": conversation_id.clone(),
+                "workspace": saved.clone(),
                 "kind": "fact",
-                "scope": "workspace",
                 "content": "A note",
             } }),
         ),
@@ -414,7 +393,7 @@ fn brain_update_is_granted_and_checks_its_request() {
             &main,
             "brain_update",
             json!({ "input": {
-                "conversationId": conversation_id.clone(),
+                "workspace": saved.clone(),
                 "memoryId": memory_id.clone(),
                 "content": "  A changed note  ",
                 "status": "active",
@@ -430,7 +409,7 @@ fn brain_update_is_granted_and_checks_its_request() {
             &main,
             "brain_update",
             json!({ "input": {
-                "conversationId": conversation_id.clone(),
+                "workspace": saved.clone(),
                 "memoryId": memory_id.clone(),
                 "status": "candidate",
             } }),
@@ -445,7 +424,7 @@ fn brain_update_is_granted_and_checks_its_request() {
             &main,
             "brain_update",
             json!({ "input": {
-                "conversationId": conversation_id.clone(),
+                "workspace": saved.clone(),
                 "memoryId": "7a1d2c3e-4f50-4a61-8b72-9c83d4e5f607",
                 "content": "A note",
             } }),
@@ -454,9 +433,9 @@ fn brain_update_is_granted_and_checks_its_request() {
     assert_eq!(missing["code"], "unknown-memory");
 
     for input in [
-        json!({ "input": { "conversationId": conversation_id.clone(), "memoryId": memory_id.clone() } }),
-        json!({ "input": { "conversationId": conversation_id.clone(), "memoryId": memory_id.clone(), "confidence": 101 } }),
-        json!({ "input": { "conversationId": conversation_id.clone(), "memoryId": memory_id.clone(), "theme": "dark" } }),
+        json!({ "input": { "workspace": saved.clone(), "memoryId": memory_id.clone() } }),
+        json!({ "input": { "workspace": saved.clone(), "memoryId": memory_id.clone(), "confidence": 101 } }),
+        json!({ "input": { "workspace": saved.clone(), "memoryId": memory_id.clone(), "theme": "dark" } }),
     ] {
         let error = error_of(get_ipc_response(
             &main,
@@ -531,8 +510,8 @@ fn brain_extract_is_granted_and_checks_its_request() {
     }
 }
 
-/// The suggestions command is granted to the main window. It reads a review snapshot and reconciles it; a conversation
-/// that does not exist and a request outside the contract are refused with their codes.
+/// The suggestions command is granted to the main window. It stores what the person wrote; a second one
+/// that is still open, a project that is not saved and a request outside the contract are refused with their codes.
 #[test]
 fn suggestions_create_is_granted_and_checks_its_request() {
     let scratch = Scratch::new("suggestions-create-acl");
@@ -548,54 +527,47 @@ fn suggestions_create_is_granted_and_checks_its_request() {
         .workspaces()
         .touch(&saved)
         .expect("the project is saved");
-    let conversation = ok_json(get_ipc_response(
-        &main,
-        request(
+    let written = json!({
+        "workspace": saved,
+        "title": "Pin the toolchain",
+        "description": "d",
+        "category": "dependency",
+        "severity": "low",
+        "affectedFiles": ["Cargo.toml"],
+    });
+    let create = |input: Value| {
+        get_ipc_response(
             &main,
-            "conversations_create",
-            json!({ "input": saved.clone() }),
-        ),
-    ));
-    let conversation_id = conversation["id"].as_str().expect("an id").to_string();
+            request(&main, "suggestions_create", json!({ "input": input })),
+        )
+    };
+    let with = |field: &str, value: Value| {
+        let mut input = written.clone();
+        input[field] = value;
+        input
+    };
+    let suggestion = ok_json(create(written.clone()));
+    assert_eq!(suggestion["title"], "Pin the toolchain");
+    assert_eq!(suggestion["status"], "new");
+    assert_eq!(suggestion["responsible"], "Você");
 
-    let reply = "Revisão.\n```lume-suggestions\n[{\"title\":\"Pin the toolchain\",\"description\":\"d\",\"reasoning\":\"r\",\"category\":\"dependency\",\"severity\":\"low\"}]\n```";
-    let creation = ok_json(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "suggestions_create",
-            json!({ "input": { "conversationId": conversation_id.clone(), "content": reply } }),
-        ),
-    ));
-    assert_eq!(creation["suggestions"][0]["title"], "Pin the toolchain");
-    assert_eq!(creation["suggestions"][0]["status"], "new");
     assert_eq!(
-        creation["comparison"]["newSuggestions"]
-            .as_array()
-            .map(Vec::len),
-        Some(1)
+        error_of(create(written.clone()))["code"],
+        "suggestion-exists"
     );
-    assert!(creation.get("warning").is_none());
-
-    let unknown = error_of(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "suggestions_create",
-            json!({ "input": { "conversationId": "3f0c7a52-8d1e-4b6a-9c2f-5e7d8a9b0c1d", "content": "x" } }),
-        ),
-    ));
-    assert_eq!(unknown["code"], "unknown-conversation");
-
-    for input in [
-        json!({ "input": { "conversationId": conversation_id.clone(), "content": null } }),
-        json!({ "input": { "conversationId": conversation_id.clone(), "content": "x", "mode": "review" } }),
+    let elsewhere = with("workspace", json!("/never/saved"));
+    assert_eq!(error_of(create(elsewhere))["code"], "unknown-workspace");
+    for (field, value) in [
+        ("title", json!("  ")),
+        ("affectedFiles", json!(["../outside"])),
+        ("status", json!("accepted")),
     ] {
-        let error = error_of(get_ipc_response(
-            &main,
-            request(&main, "suggestions_create", input.clone()),
-        ));
-        assert_eq!(error["code"], "invalid-input", "{input} is refused");
+        let refused = with(field, value);
+        assert_eq!(
+            error_of(create(refused.clone()))["code"],
+            "invalid-input",
+            "{refused} is refused"
+        );
     }
 }
 
@@ -616,28 +588,24 @@ fn suggestions_status_is_granted_and_checks_its_request() {
         .workspaces()
         .touch(&saved)
         .expect("the project is saved");
-    let conversation = ok_json(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "conversations_create",
-            json!({ "input": saved.clone() }),
-        ),
-    ));
-    let conversation_id = conversation["id"].as_str().expect("an id").to_string();
-    let reply = "Revisão.\n```lume-suggestions\n[{\"title\":\"Pin the toolchain\",\"description\":\"d\",\"reasoning\":\"r\",\"category\":\"dependency\",\"severity\":\"low\"}]\n```";
     let creation = ok_json(get_ipc_response(
         &main,
         request(
             &main,
             "suggestions_create",
-            json!({ "input": { "conversationId": conversation_id.clone(), "content": reply } }),
+            json!({ "input": {
+                "workspace": saved,
+                "title": "Pin the toolchain",
+                "description": "d",
+                "category": "dependency",
+                "severity": "low",
+                "affectedFiles": [],
+            } }),
         ),
     ));
-    let suggestion_id = creation["suggestions"][0]["id"]
-        .as_str()
-        .expect("an id")
-        .to_string();
+    let text = |field: &str| creation[field].as_str().expect("a text").to_string();
+    let conversation_id = text("conversationId");
+    let suggestion_id = text("id");
 
     let moved = ok_json(get_ipc_response(
         &main,
@@ -686,66 +654,6 @@ fn suggestions_status_is_granted_and_checks_its_request() {
         ));
         assert_eq!(error["code"], "invalid-input", "{input} is refused");
     }
-}
-
-/// The bindings command is granted to the main window. It stores the bindings of a saved project and refuses an unknown
-/// field, an explicit null and a project that is not saved.
-#[test]
-fn models_set_bindings_is_granted_and_checks_its_request() {
-    let scratch = Scratch::new("models-set-bindings-acl");
-    let app = app_with_commands(&scratch);
-    let main = window(&app, "main");
-    let project = scratch.path().join("project");
-    std::fs::create_dir(&project).expect("the folder is created");
-    let saved = project.to_string_lossy().into_owned();
-    app.state::<Persistence>()
-        .store
-        .lock()
-        .expect("the store is not poisoned")
-        .workspaces()
-        .touch(&saved)
-        .expect("the project is saved");
-
-    let stored = ok_json(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "models_set_bindings",
-            json!({ "input": {
-                "workspaceId": saved.clone(),
-                "defaultBinding": { "providerId": "openai", "modelId": "gpt-model" },
-                "remoteEmbeddingAllowed": false,
-            } }),
-        ),
-    ));
-    assert_eq!(stored["workspaceId"], saved);
-    assert_eq!(stored["defaultBinding"]["modelId"], "gpt-model");
-    assert!(
-        stored.get("embeddingBinding").is_none(),
-        "an absent binding is not written as null"
-    );
-
-    for input in [
-        json!({ "input": { "workspaceId": saved.clone(), "priority": 1 } }),
-        json!({ "input": { "workspaceId": saved.clone(), "embeddingBinding": null } }),
-        json!({ "input": { "workspaceId": saved.clone(), "defaultBinding": { "providerId": "openai", "modelId": "m", "extra": 1 } } }),
-    ] {
-        let error = error_of(get_ipc_response(
-            &main,
-            request(&main, "models_set_bindings", input.clone()),
-        ));
-        assert_eq!(error["code"], "invalid-input", "{input} is refused");
-    }
-
-    let unsaved = error_of(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "models_set_bindings",
-            json!({ "input": { "workspaceId": scratch.path().join("elsewhere").to_string_lossy() } }),
-        ),
-    ));
-    assert_eq!(unsaved["code"], "unknown-workspace");
 }
 
 /// The assistant save command is granted to the main window. It stores a reply of a saved project with its artifacts, and
@@ -878,7 +786,7 @@ fn conversations_delete_is_granted_and_checks_its_request() {
         request(
             &main,
             "conversations_list",
-            json!({ "input": { "limit": 10 } }),
+            json!({ "input": { "workspace": saved, "limit": 10 } }),
         ),
     ));
     assert_eq!(
@@ -950,24 +858,14 @@ fn brain_delete_is_granted_and_checks_its_request() {
         .workspaces()
         .touch(&saved)
         .expect("the project is saved");
-    let conversation = ok_json(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "conversations_create",
-            json!({ "input": saved.clone() }),
-        ),
-    ));
-    let conversation_id = conversation["id"].as_str().expect("an id").to_string();
     let memory = ok_json(get_ipc_response(
         &main,
         request(
             &main,
             "brain_create",
             json!({ "input": {
-                "conversationId": conversation_id.clone(),
+                "workspace": saved.clone(),
                 "kind": "decision",
-                "scope": "conversation",
                 "content": "Prefer small commits",
             } }),
         ),
@@ -979,7 +877,7 @@ fn brain_delete_is_granted_and_checks_its_request() {
         request(
             &main,
             "brain_delete",
-            json!({ "input": { "conversationId": conversation_id.clone(), "memoryId": memory_id.clone(), "force": true } }),
+            json!({ "input": { "workspace": saved.clone(), "memoryId": memory_id.clone(), "force": true } }),
         ),
     ));
     assert_eq!(extra["code"], "invalid-input");
@@ -989,7 +887,7 @@ fn brain_delete_is_granted_and_checks_its_request() {
         request(
             &main,
             "brain_delete",
-            json!({ "input": { "conversationId": conversation_id.clone(), "memoryId": memory_id.clone() } }),
+            json!({ "input": { "workspace": saved.clone(), "memoryId": memory_id.clone() } }),
         ),
     )
     .expect("the memory is deleted");
@@ -999,91 +897,10 @@ fn brain_delete_is_granted_and_checks_its_request() {
         request(
             &main,
             "brain_delete",
-            json!({ "input": { "conversationId": conversation_id, "memoryId": memory_id } }),
+            json!({ "input": { "workspace": saved, "memoryId": memory_id } }),
         ),
     ));
     assert_eq!(gone["code"], "unknown-memory");
-}
-
-/// The artifact delete command is granted to the main window. It deletes an artifact of a conversation, refuses an extra
-/// field, and reports a second delete as `unknown-artifact`.
-#[test]
-fn artifacts_delete_is_granted_and_checks_its_request() {
-    let scratch = Scratch::new("artifacts-delete-acl");
-    let app = app_with_commands(&scratch);
-    let main = window(&app, "main");
-    let project = scratch.path().join("project");
-    std::fs::create_dir(&project).expect("the folder is created");
-    let saved = project.to_string_lossy().into_owned();
-    app.state::<Persistence>()
-        .store
-        .lock()
-        .expect("the store is not poisoned")
-        .workspaces()
-        .touch(&saved)
-        .expect("the project is saved");
-    let conversation = ok_json(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "conversations_create",
-            json!({ "input": saved.clone() }),
-        ),
-    ));
-    let conversation_id = conversation["id"].as_str().expect("an id").to_string();
-    ok_json(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "ai_save_assistant",
-            json!({ "input": {
-                "conversationId": conversation_id.clone(),
-                "content": "Pronto.",
-                "metadata": { "files": [{ "path": "src/app.ts" }] },
-            } }),
-        ),
-    ));
-    let artifact_id = app
-        .state::<Persistence>()
-        .store
-        .lock()
-        .expect("the store is not poisoned")
-        .artifacts()
-        .list(&conversation_id)
-        .expect("listed")[0]
-        .id
-        .clone();
-
-    let extra = error_of(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "artifacts_delete",
-            json!({ "input": { "conversationId": conversation_id.clone(), "artifactId": artifact_id.clone(), "force": true } }),
-        ),
-    ));
-    assert_eq!(extra["code"], "invalid-input");
-
-    let reply = ok_json(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "artifacts_delete",
-            json!({ "input": { "conversationId": conversation_id.clone(), "artifactId": artifact_id.clone() } }),
-        ),
-    ));
-    assert_eq!(reply["deleted"], true);
-
-    let gone = error_of(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "artifacts_delete",
-            json!({ "input": { "conversationId": conversation_id, "artifactId": artifact_id } }),
-        ),
-    ));
-    assert_eq!(gone["code"], "unknown-artifact");
-    assert_eq!(gone["message"], "Artefato não encontrado ou já removido.");
 }
 
 #[test]
@@ -1335,14 +1152,20 @@ fn the_model_commands_keep_the_other_bindings_and_refuse_a_bad_identifier() {
     );
 
     let embedding = json!({ "providerId": "local-embeddings", "modelId": "nomic-embed" });
-    ok_json(call(
-        "models_set_bindings",
-        json!({ "input": {
-            "workspaceId": project,
-            "embeddingBinding": embedding,
-            "remoteEmbeddingAllowed": false
-        } }),
-    ));
+    app.state::<Persistence>()
+        .store
+        .lock()
+        .expect("the store is not poisoned")
+        .workspace_model_bindings()
+        .set(
+            serde_json::from_value(json!({
+                "workspaceId": project,
+                "embeddingBinding": embedding,
+                "remoteEmbeddingAllowed": false
+            }))
+            .expect("the bindings are in the contract"),
+        )
+        .expect("the bindings are stored");
 
     let saved = ok_json(call(
         "models_set_default_model",
@@ -1483,4 +1306,28 @@ fn assert_refused_by_the_acl(response: Result<InvokeResponseBody, Value>) {
         text.contains("not allowed") || text.contains("not found"),
         "refused by the access control list, got {text}"
     );
+}
+
+/// The library's reads are granted to the main window, and refuse a request outside their contract before the store is read.
+#[test]
+fn the_library_reads_are_granted_and_check_their_requests() {
+    let scratch = Scratch::new("library-acl");
+    let app = app_with_commands(&scratch);
+    let main = window(&app, "main");
+    let code = |command: &str, input: Value| {
+        error_of(get_ipc_response(
+            &main,
+            request(&main, command, json!({ "input": input })),
+        ))["code"]
+            .clone()
+    };
+    let absent = "3f0c7a52-8d1e-4b6a-9c2f-5e7d8a9b0c1d";
+    let page = json!({ "conversationId": absent, "offset": 0, "limit": 5 });
+    assert_eq!(code("conversation_messages", page), "unknown-conversation");
+    let unbounded = json!({ "conversationId": absent, "offset": 0, "limit": 500 });
+    assert_eq!(code("conversation_messages", unbounded), "invalid-input");
+    let page = json!({ "workspace": "/never/saved", "offset": 0, "limit": 5 });
+    assert_eq!(code("brain_list", page), "unknown-workspace");
+    let mistyped = json!({ "workspace": "/never/saved", "offset": 0, "limit": 5, "query": "x" });
+    assert_eq!(code("brain_list", mistyped), "invalid-input");
 }

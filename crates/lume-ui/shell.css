@@ -2897,3 +2897,59 @@ button {
   font-size: 12.5px;
   overflow-wrap: anywhere;
 }
+
+/* A short form in the page: the suggestion a person writes, and a memory. */
+.form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.form__wide,
+.form__files {
+  width: 100%;
+}
+
+.form__files {
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.picker__cancel {
+  align-self: flex-start;
+}
+
+/* The controls of a project in the sidebar, and the confirmation of a delete. */
+.project__controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.project .confirm {
+  padding: 8px 10px;
+}
+
+.confirm {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.btn--danger {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.memory__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

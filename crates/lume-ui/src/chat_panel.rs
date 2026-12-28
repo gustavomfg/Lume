@@ -8,6 +8,7 @@
 
 use leptos::prelude::*;
 use leptos::web_sys::KeyboardEvent;
+use lume_core::contracts::Conversation;
 use lume_core::limits::agents::MAXIMUM_AGENTS_PER_QUESTION;
 use lume_core::limits::provider_chat::MAXIMUM_QUESTION_CHARACTERS;
 
@@ -92,6 +93,8 @@ pub struct ChatState {
     /// The plan of the current project's context, with whether it is the person's choice. The consent card shows its
     /// numbers; the context line writes it.
     plan: RwSignal<Option<(context_picker::Plan, bool)>>,
+    /// The title of the saved conversation that is being continued. `conversation` holds which one it is.
+    resumed: RwSignal<Option<String>>,
 }
 
 impl ChatState {
@@ -122,6 +125,7 @@ impl ChatState {
             consent_busy: RwSignal::new(false),
             consent_error: RwSignal::new(None),
             plan: RwSignal::new(None),
+            resumed: RwSignal::new(None),
         }
     }
 
@@ -478,8 +482,32 @@ impl ChatState {
         }
         self.turns.set(Vec::new());
         self.conversation.set(None);
+        self.resumed.set(None);
         self.question.set(String::new());
         self.save_error.set(None);
+    }
+
+    /// Continues a saved conversation: the chat opens empty, and the next save goes into that conversation. The model does
+    /// not receive the earlier messages, as it does not receive the earlier turns of a live conversation.
+    pub fn resume(self, conversation: &Conversation) {
+        self.new_conversation();
+        self.conversation.set(Some((
+            conversation.workspace.clone(),
+            conversation.id.clone(),
+        )));
+        self.resumed.set(Some(conversation.title.clone()));
+        self.shared.chat_requests.update(|count| *count += 1);
+    }
+
+    /// Forgets a conversation that was deleted, so the next save creates one.
+    pub fn forget(self, id: &str) {
+        let current = self
+            .conversation
+            .with_untracked(|known| known.as_ref().is_some_and(|(_, known)| known == id));
+        if current {
+            self.conversation.set(None);
+            self.resumed.set(None);
+        }
     }
 
     /// Keeps the answers of one question in a conversation of its project: one message, with each agent's answer apart in its
@@ -516,7 +544,7 @@ impl ChatState {
         if answers.is_empty() {
             return;
         }
-        let (content, metadata) = chat::saved_message(&answers);
+        let (content, metadata) = chat::saved_message(&turn.question, &answers);
         self.save_busy.set(true);
         self.save_error.set(None);
         let known = self
@@ -533,6 +561,7 @@ impl ChatState {
                     Ok(text) => match serde_json::from_str::<CreatedConversation>(&text) {
                         Ok(created) => {
                             self.conversation.set(Some((workspace, created.id.clone())));
+                            self.resumed.set(None);
                             self.write_answer(marks, created.id, content, metadata);
                         }
                         Err(_) => self.fail_save(ipc::invalid_response().message),
@@ -566,6 +595,7 @@ impl ChatState {
                         // A conversation that was removed is created again on the next save.
                         if failure.code == "unknown-conversation" {
                             self.conversation.set(None);
+                            self.resumed.set(None);
                         }
                         self.save_error.set(Some(failure.message));
                     }
@@ -620,6 +650,7 @@ pub fn thread(state: ChatState) -> impl IntoView {
     });
     view! {
         <section class="thread" aria-label="Conversa" data-testid="chat">
+            {move || resumed_view(state)}
             {move || empty_state(state)}
             <For
                 each=move || state.turns.get()
@@ -1448,6 +1479,21 @@ fn shield_icon() -> impl IntoView {
             <path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z" />
         </svg>
     }
+}
+
+/// The line over a continued conversation: where the answers go, and that the earlier ones are not sent. It is shown only for
+/// the conversation's own project, as the save uses it only there.
+fn resumed_view(state: ChatState) -> Option<impl IntoView> {
+    let current = state.shared.current.get()?;
+    let (workspace, _) = state.conversation.get()?;
+    let title = state.resumed.get()?;
+    (workspace == current).then(|| {
+        view! {
+            <p class="note" role="status" data-testid="chat-resumed">
+                {format!("Continuando “{title}”. As respostas que você salvar entram nesta conversa. O modelo não recebe as mensagens anteriores.")}
+            </p>
+        }
+    })
 }
 
 /// What the conversation shows before its first question: the step that is missing first, or the project's own start.

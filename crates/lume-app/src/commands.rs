@@ -18,7 +18,7 @@ use lume_core::ai::provider_key::{
 use lume_core::brain_memory::BrainMemory;
 use lume_core::contracts::Workspace;
 use lume_core::contracts::{Conversation, Message};
-use lume_core::file_change::{FileChange, FileChangeProposal};
+use lume_core::file_change::FileChange;
 use lume_core::ipc::ReplyRequest;
 use lume_core::ipc::ai::SaveAssistantRequest;
 use lume_core::ipc::brain::{
@@ -26,7 +26,7 @@ use lume_core::ipc::brain::{
 };
 use lume_core::ipc::conversations::{ConversationPage, ConversationPageRequest};
 use lume_core::ipc::settings::{AppSettings, SettingsUpdate};
-use lume_core::ipc::suggestions::{SuggestionCreation, SuggestionStatusRequest};
+use lume_core::ipc::suggestions::SuggestionStatusRequest;
 use lume_core::ipc::workspaces::{WorkspaceFavoriteRequest, WorkspacePage, WorkspacePageRequest};
 use lume_db::store::Store;
 use lume_secrets::ProviderCredentialVault;
@@ -151,7 +151,7 @@ pub async fn conversations_delete(
     .await
 }
 
-/// Deletes a memory of the conversation's project. The argument is `{ conversationId, memoryId }`.
+/// Deletes a memory of a project. The argument is `{ workspace, memoryId }`.
 #[tauri::command]
 pub async fn brain_delete(
     state: State<'_, Persistence>,
@@ -167,25 +167,8 @@ pub async fn brain_delete(
     .await
 }
 
-/// Deletes an artifact of a conversation. The argument is `{ conversationId, artifactId }`. The file the artifact names, if
-/// any, stays in the project folder.
-#[tauri::command]
-pub async fn artifacts_delete(
-    state: State<'_, Persistence>,
-    input: serde_json::Value,
-) -> Result<lume_core::ipc::artifacts::ArtifactDeletion, CommandError> {
-    let request: lume_core::ipc::artifacts::ArtifactDeleteRequest =
-        serde_json::from_value(input).map_err(|_| CommandError::InvalidInput)?;
-    let store = state.store.clone();
-    blocking(move || {
-        let guard = lock(&store)?;
-        services::artifact_delete(&guard, &default_blocked_roots(), &request)
-    })
-    .await
-}
-
-/// Creates a candidate brain memory. The argument is `{ conversationId, kind, scope, content }`, checked by the request
-/// contract before the store is read. The store lock covers the conversation lookup, the project check and the write.
+/// Creates a candidate memory of a project. The argument is `{ workspace, kind, content }`, checked by the request contract
+/// before the store is read. The store lock covers the project check and the write.
 #[tauri::command]
 pub async fn brain_create(
     state: State<'_, Persistence>,
@@ -201,7 +184,7 @@ pub async fn brain_create(
     .await
 }
 
-/// Changes a brain memory. The argument is `{ conversationId, memoryId, ... }`, where the optional fields that are present
+/// Changes a brain memory. The argument is `{ workspace, memoryId, ... }`, where the optional fields that are present
 /// are changed. The request contract checks it before the store is read. The store lock covers the lookups, the project
 /// check and the write.
 #[tauri::command]
@@ -236,23 +219,6 @@ pub async fn brain_extract(
     .await
 }
 
-/// Reads the review snapshot of an assistant reply and reconciles its suggestions. The argument is
-/// `{ conversationId, content }`. A reply without a usable snapshot is a reply with a warning, not an error.
-#[tauri::command]
-pub async fn suggestions_create(
-    state: State<'_, Persistence>,
-    input: serde_json::Value,
-) -> Result<SuggestionCreation, CommandError> {
-    let request: ReplyRequest =
-        serde_json::from_value(input).map_err(|_| CommandError::InvalidInput)?;
-    let store = state.store.clone();
-    blocking(move || {
-        let guard = lock(&store)?;
-        services::suggestions_create(&guard, &default_blocked_roots(), &request)
-    })
-    .await
-}
-
 /// Moves a suggestion to a new status, with an optional result. The argument is
 /// `{ conversationId, suggestionId, status, result? }`. The decision is recorded in the store.
 #[tauri::command]
@@ -266,22 +232,6 @@ pub async fn suggestions_status(
     blocking(move || {
         let guard = lock(&store)?;
         services::suggestions_status(&guard, &default_blocked_roots(), &request)
-    })
-    .await
-}
-
-/// Stores the model bindings of a project. The argument is the bindings object itself, as `models.setBindings` takes it.
-#[tauri::command]
-pub async fn models_set_bindings(
-    state: State<'_, Persistence>,
-    input: serde_json::Value,
-) -> Result<WorkspaceModelBindings, CommandError> {
-    let bindings: WorkspaceModelBindings =
-        serde_json::from_value(input).map_err(|_| CommandError::InvalidInput)?;
-    let store = state.store.clone();
-    blocking(move || {
-        let guard = lock(&store)?;
-        services::models_set_bindings(&guard, &default_blocked_roots(), bindings)
     })
     .await
 }
@@ -997,8 +947,8 @@ pub async fn ai_save_assistant(
     .await
 }
 
-/// Removes a project's record with its conversations and their history. The argument is the project path, as a string.
-/// Nothing is removed from the folder.
+/// Removes a project's record with what is tied to its path, such as its memories and its model. Its conversations stay in
+/// the store. The argument is the project path, as a string. Nothing is removed from the folder.
 #[tauri::command]
 pub async fn workspace_remove(
     state: State<'_, Persistence>,
@@ -1033,8 +983,8 @@ pub async fn workspace_set_favorite(
     .await
 }
 
-/// One page of conversations. The argument is a page request: a required limit from 1 to 500, and the
-/// cursor of the previous page. The unpaginated list is not a command.
+/// One page of the conversations of a project. The argument is a page request: the project, a required limit from 1 to 500,
+/// and the cursor of the previous page. The unpaginated list is not a command.
 #[tauri::command]
 pub async fn conversations_list(
     state: State<'_, Persistence>,
@@ -1047,7 +997,7 @@ pub async fn conversations_list(
     blocking(move || {
         measured(observer.as_ref(), "conversations.page", || {
             let guard = lock(&store)?;
-            services::conversations_page(&guard, &request)
+            services::conversations_page(&guard, &default_blocked_roots(), &request)
         })
     })
     .await
@@ -1185,19 +1135,6 @@ pub async fn file_changes_list(
     };
     let persistence = state.inner().clone();
     blocking(move || file_changes::list(&persistence, &default_blocked_roots(), &workspace)).await
-}
-
-/// Proposes a change to one text file of a project. The argument is `{ workspace, path, content }`. Nothing is written
-/// until the change is approved.
-#[tauri::command]
-pub async fn file_change_propose(
-    state: State<'_, Persistence>,
-    input: serde_json::Value,
-) -> Result<FileChange, CommandError> {
-    let proposal: FileChangeProposal =
-        serde_json::from_value(input).map_err(|_| CommandError::InvalidInput)?;
-    let persistence = state.inner().clone();
-    blocking(move || file_changes::propose(&persistence, &default_blocked_roots(), proposal)).await
 }
 
 /// Approves a pending change, which writes its content into the project. The argument is the change id.

@@ -7,8 +7,31 @@ use lume_core::ipc::conversations::{
 };
 use serde_json::{Value, json};
 
-fn request(value: Value) -> Result<ConversationPageRequest, serde_json::Error> {
+/// Reads a request about one project. The project is added to an object, so each case names only what it checks.
+fn request(mut value: Value) -> Result<ConversationPageRequest, serde_json::Error> {
+    if let Some(fields) = value.as_object_mut() {
+        fields.insert("workspace".to_string(), json!("/work/alpha"));
+    }
     serde_json::from_value(value)
+}
+
+#[test]
+fn the_project_is_required_and_bounded() {
+    let read = |value: Value| serde_json::from_value::<ConversationPageRequest>(value);
+    assert_eq!(
+        read(json!({ "workspace": "/work/alpha", "limit": 5 }))
+            .expect("a project and a limit are a request")
+            .workspace,
+        "/work/alpha"
+    );
+    for value in [
+        json!({ "limit": 5 }),
+        json!({ "workspace": "", "limit": 5 }),
+        json!({ "workspace": null, "limit": 5 }),
+        json!({ "workspace": "x".repeat(4_001), "limit": 5 }),
+    ] {
+        assert!(read(value.clone()).is_err(), "{value} is refused");
+    }
 }
 
 #[test]

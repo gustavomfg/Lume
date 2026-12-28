@@ -1,9 +1,8 @@
 //! The review snapshot of a reply.
 
 use lume_core::suggestions::{
-    ReviewComparison, ReviewComparisonItem, ReviewSeverityChange, SuggestionCategory,
-    SuggestionEvidence, SuggestionLevel, SuggestionSeverity, SuggestionSnapshot,
-    extract_suggestions, review_comparison_markdown,
+    SuggestionCategory, SuggestionEvidence, SuggestionLevel, SuggestionSeverity,
+    SuggestionSnapshot, extract_suggestions,
 };
 
 fn item(title: &str) -> String {
@@ -208,49 +207,6 @@ fn a_reply_without_a_snapshot_is_only_trimmed() {
     let extraction = extract_suggestions("  Só texto.  \n");
     assert_eq!(extraction.snapshot, SuggestionSnapshot::Absent);
     assert_eq!(extraction.content, "Só texto.");
-}
-
-#[test]
-fn the_comparison_text_has_the_words_of_the_interface() {
-    let comparison = |changes: Vec<ReviewSeverityChange>| ReviewComparison {
-        reviewed_at: "2026-11-17T00:00:00.000Z".to_string(),
-        new_suggestions: vec![ReviewComparisonItem {
-            id: "a".to_string(),
-            title: "New".to_string(),
-            severity: SuggestionSeverity::Low,
-        }],
-        persistent_suggestions: Vec::new(),
-        resolved_suggestions: vec![
-            ReviewComparisonItem {
-                id: "b".to_string(),
-                title: "Old".to_string(),
-                severity: SuggestionSeverity::High,
-            },
-            ReviewComparisonItem {
-                id: "c".to_string(),
-                title: "Older".to_string(),
-                severity: SuggestionSeverity::Info,
-            },
-        ],
-        severity_changes: changes,
-    };
-
-    assert_eq!(
-        review_comparison_markdown(&comparison(Vec::new())),
-        "### Comparação com a revisão anterior\n\n- Novas: 1\n- Persistentes: 0\n- Resolvidas nesta revisão: 2\n- Mudanças de severidade: nenhuma"
-    );
-    let changed = comparison(vec![ReviewSeverityChange {
-        id: "d".to_string(),
-        title: "Shifted".to_string(),
-        from: SuggestionSeverity::Low,
-        to: SuggestionSeverity::Critical,
-    }]);
-    assert!(
-        review_comparison_markdown(&changed)
-            .ends_with("- Mudanças de severidade: Shifted: low → critical"),
-        "{}",
-        review_comparison_markdown(&changed)
-    );
 }
 
 #[test]

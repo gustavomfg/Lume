@@ -14,6 +14,7 @@ pub mod credentials;
 pub mod data_backup;
 pub mod error;
 pub mod file_changes;
+pub mod library;
 pub mod local_provider;
 pub mod logging;
 pub mod model_catalog;
@@ -40,16 +41,14 @@ fn every_command<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send 
         commands::brain_create,
         commands::brain_extract,
         commands::brain_update,
-        commands::suggestions_create,
+        library::suggestions_create,
         commands::suggestions_status,
-        commands::models_set_bindings,
         commands::models_bindings_get,
         commands::models_set_default_model,
         commands::ai_save_assistant,
         commands::conversations_delete,
         commands::workspace_remove,
         commands::brain_delete,
-        commands::artifacts_delete,
         commands::conversations_create,
         commands::conversations_list,
         commands::workspace_set_favorite,
@@ -65,7 +64,6 @@ fn every_command<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send 
         commands::provider_chat_send,
         commands::provider_chat_cancel,
         commands::file_changes_list,
-        commands::file_change_propose,
         commands::file_change_approve,
         commands::file_change_reject,
         commands::file_change_undo,
@@ -97,6 +95,8 @@ fn every_command<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send 
         project_index::project_index_start,
         project_index::project_index_cancel,
         project_index::project_index_search,
+        library::conversation_messages,
+        library::brain_list,
     ]
 }
 

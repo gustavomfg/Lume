@@ -1,16 +1,15 @@
 //! The request of `brain_create`.
 
-use lume_core::brain_memory::{BrainMemoryKind, BrainMemoryScope};
+use lume_core::brain_memory::BrainMemoryKind;
 use lume_core::ipc::brain::BrainMemoryCreateRequest;
 use serde_json::{Map, Value, json};
 
-const CONVERSATION: &str = "3f0c7a52-8d1e-4b6a-9c2f-5e7d8a9b0c1d";
+const PROJECT: &str = "/work/alpha";
 
 fn with(content: Value) -> Value {
     json!({
-        "conversationId": CONVERSATION,
+        "workspace": PROJECT,
         "kind": "fact",
-        "scope": "workspace",
         "content": content,
     })
 }
@@ -26,47 +25,29 @@ fn refused(value: Value) -> bool {
 #[test]
 fn a_valid_request_is_read_with_its_content_trimmed() {
     let request = parse(with(json!("  Use vitest for the tests  "))).expect("the request is valid");
-    assert_eq!(request.conversation_id, CONVERSATION);
+    assert_eq!(request.workspace, PROJECT);
     assert_eq!(request.kind, BrainMemoryKind::Fact);
-    assert_eq!(request.scope, BrainMemoryScope::Workspace);
     assert_eq!(request.content, "Use vitest for the tests");
 }
 
 #[test]
-fn every_kind_and_scope_of_the_schema_is_accepted() {
+fn every_kind_of_the_schema_is_accepted_and_no_other() {
     for kind in ["fact", "decision", "preference", "constraint", "learning"] {
-        for scope in ["workspace", "conversation"] {
-            let value = json!({
-                "conversationId": CONVERSATION,
-                "kind": kind,
-                "scope": scope,
-                "content": "A remembered note",
-            });
-            assert!(parse(value).is_ok(), "{kind} / {scope} is accepted");
-        }
+        let mut value = with(json!("A note"));
+        value["kind"] = json!(kind);
+        assert!(parse(value).is_ok(), "{kind} is accepted");
     }
-}
-
-#[test]
-fn a_kind_or_scope_outside_the_schema_is_refused() {
     let mut value = with(json!("A note"));
     value["kind"] = json!("opinion");
     assert!(refused(value));
-    let mut value = with(json!("A note"));
-    value["scope"] = json!("global");
-    assert!(refused(value));
 }
 
 #[test]
-fn a_conversation_id_that_is_not_a_uuid_is_refused() {
-    for id in [
-        "not-a-uuid",
-        "3f0c7a52-8d1e-0b6a-9c2f-5e7d8a9b0c1d",
-        "3f0c7a52-8d1e-4b6a-1c2f-5e7d8a9b0c1d",
-    ] {
+fn a_project_that_is_empty_or_not_a_path_is_refused() {
+    for workspace in [json!(""), json!(null), json!(7), json!("x".repeat(4_001))] {
         let mut value = with(json!("A note"));
-        value["conversationId"] = json!(id);
-        assert!(refused(value), "{id} is refused");
+        value["workspace"] = workspace.clone();
+        assert!(refused(value), "{workspace} is refused");
     }
 }
 
@@ -108,7 +89,7 @@ fn an_unknown_missing_or_mistyped_field_is_refused() {
     assert!(refused(extra), "an unknown field");
 
     let mut missing = with(json!("A note"));
-    missing.as_object_mut().expect("an object").remove("scope");
+    missing.as_object_mut().expect("an object").remove("kind");
     assert!(refused(missing), "a missing field");
 
     assert!(refused(with(json!(42))), "content that is not a string");

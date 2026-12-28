@@ -34,6 +34,7 @@ import http from 'node:http'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { LIBRARY_STORE, installLibraryMock, libraryFlow } from './check-shell-library.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(path.join(root, 'package.json'))
@@ -393,6 +394,7 @@ const SCENARIOS = [
   { name: 'data-exports-previews-and-imports', mode: 'ready', theme: 'light', data: true, expectTheme: 'light' },
   { name: 'damaged-database-restores-a-chosen-copy', mode: 'ready', theme: 'dark', damaged: true, expectTheme: 'dark' },
   { name: 'project-index-runs-cancels-and-searches', mode: 'ready', theme: 'light', index: true, expectTheme: 'light' },
+  { name: 'library', mode: 'ready', theme: 'light', library: true, keyConfigured: true, expectTheme: 'light' },
 ]
 
 const TYPES = {
@@ -1680,6 +1682,7 @@ try {
       dataCopy: DATA_COPY,
       databaseDamaged: DATABASE_DAMAGED,
     })
+    if (scenario.library) await page.addInitScript(installLibraryMock, LIBRARY_STORE)
     page.on('pageerror', (error) => result.pageErrors.push(error.message))
     const check = (condition, message) => { if (!condition) result.failures.push(message) }
 
@@ -1704,6 +1707,7 @@ try {
       if (scenario.provider && scenario.mode === 'ready') await agentsFlow(page, check)
       if (scenario.local) await localFlow(page, check)
       else if (scenario.mode === 'chat') await chatFlow(page, scenario, check)
+      if (scenario.library) await libraryFlow(page, check)
       const values = page.getByTestId('settings-values')
       const themeButton = page.getByRole('button', { name: /^Usar tema (escuro|claro)$/ })
       const html = page.locator('html')
