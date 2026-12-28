@@ -2815,3 +2815,46 @@ button {
 .sugg-row__actions[hidden] {
   display: none;
 }
+
+/* The local models: the result of the connection test beside its button, and the models as plain buttons. */
+.local-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.local-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.local-list {
+  max-height: 176px;
+}
+
+.local-option {
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.local-option:hover {
+  background: var(--hover);
+}
+
+.local-option[aria-pressed="true"] {
+  background: var(--sel);
+  color: var(--accent);
+}

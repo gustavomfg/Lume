@@ -14,6 +14,7 @@ use serde::Deserialize;
 
 use crate::dom;
 use crate::ipc::{self, Failure, Outcome};
+use crate::local_panel;
 use crate::provider::{self, ModelBindingsView, ProviderView};
 use crate::sidebar::Shared;
 
@@ -136,7 +137,7 @@ fn saved_id(shared: Shared) -> String {
         Some(ProviderView::Ready(Some(bindings))) => bindings
             .default_binding
             .as_ref()
-            .map(|model| model.model_id.clone())
+            .map(|model| model.choice())
             .unwrap_or_default(),
         _ => String::new(),
     })
@@ -254,6 +255,7 @@ pub fn catalog_picker(
     let list_attr = list_id.clone();
     view! {
         <div class="picker" data-testid="model-picker">
+            {local_panel::choices(shared, selected, choose)}
             <div class="picker__bar">
                 <input
                     class="field picker__search"
