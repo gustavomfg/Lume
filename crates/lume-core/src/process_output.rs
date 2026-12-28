@@ -13,7 +13,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 
 use crate::limits::validation_run::{MAXIMUM_HEAD_BYTES, MAXIMUM_LINE_BYTES, MAXIMUM_TAIL_BYTES};
-use crate::log_redaction::redact_text;
+use crate::log_redaction::redact_credentials;
 
 const CUT_LINE: &str = "[linha cortada]";
 const REDACTED_KEY: &str = "[REDACTED-TOKEN]";
@@ -166,7 +166,7 @@ impl OutputStream {
 }
 
 fn redact(line: &str) -> String {
-    let known = redact_text(line);
+    let known = redact_credentials(line);
     let assigned = ASSIGNMENT.replace_all(&known, "${1}[REDACTED]");
     ADDRESS_USER
         .replace_all(&assigned, "://[REDACTED]@")
