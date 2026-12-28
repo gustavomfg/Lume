@@ -251,3 +251,15 @@ pub mod library {
     /// The longest title of a suggestion the person writes, in characters.
     pub const MANUAL_TITLE_CHARACTERS: usize = 200;
 }
+
+/// Limits of "Saúde do projeto".
+pub mod project_health {
+    /// The size over which a source file is reported as very large, in bytes.
+    pub const LARGE_SOURCE_BYTES: i64 = 100 * 1024;
+    /// The most characters a signal keeps of the title of a suggestion.
+    pub const MAXIMUM_SUBJECT_CHARACTERS: usize = 200;
+    /// How many evaluations the window lists.
+    pub const HISTORY: usize = 10;
+    /// The longest identifier of an insight a request may name.
+    pub const MAXIMUM_IDENTIFIER_CHARACTERS: usize = 512;
+}
