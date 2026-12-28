@@ -368,13 +368,16 @@ impl SuggestionsState {
         let id = suggestion.id.clone();
         self.deciding.set(Some(id.clone()));
         self.action_error.set(None);
-        let payload = json!({ "input": {
+        let mut input = json!({
             "conversationId": suggestion.conversation_id,
             "suggestionId": id,
             "status": status.as_str(),
-            "result": result,
-        }})
-        .to_string();
+        });
+        // The contract refuses a null result: a decision without a reason leaves it out.
+        if let Some(result) = result {
+            input["result"] = json!(result);
+        }
+        let payload = json!({ "input": input }).to_string();
         ipc::call_with(STATUS, &payload, move |outcome| {
             self.deciding.set(None);
             self.refusing.set(None);
