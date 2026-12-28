@@ -9,6 +9,7 @@ use uuid::Uuid;
 
 use super::Page;
 use crate::clock::iso_now;
+use crate::validation_store::VALIDATION_CONVERSATION_TITLE;
 use crate::{Error, Result, transaction};
 use lume_core::text::{collapse_js_whitespace, utf16_prefix};
 
@@ -100,6 +101,7 @@ impl<'a> Conversations<'a> {
     /// `after` is the key of the last row of the previous page, or `None` for the first page. Keys are
     /// compared as text, so they are ordered the way the stored ISO timestamps sort. The order is total,
     /// because `id` is unique, so a walk through the pages visits every row once even when timestamps tie.
+    /// The conversation that only holds the checks of the project (`validation_store`) is left out.
     pub fn page_after(
         &self,
         workspace: &str,
@@ -116,9 +118,17 @@ impl<'a> Conversations<'a> {
                 "SELECT {CONVERSATION_COLUMNS} FROM conversations \
                  WHERE workspace = ?4 \
                  AND (?1 IS NULL OR updated_at < ?1 OR (updated_at = ?1 AND id < ?2)) \
+                 AND NOT (title = ?5 AND NOT EXISTS \
+                     (SELECT 1 FROM messages m WHERE m.conversation_id = conversations.id)) \
                  ORDER BY updated_at DESC, id DESC LIMIT ?3"
             ),
-            params![updated_at, id, to_i64(limit), workspace],
+            params![
+                updated_at,
+                id,
+                to_i64(limit),
+                workspace,
+                VALIDATION_CONVERSATION_TITLE
+            ],
         )
     }
 
