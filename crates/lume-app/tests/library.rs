@@ -5,7 +5,8 @@ mod common;
 use common::Scratch;
 use lume_app::bootstrap::{self, Persistence};
 use lume_app::error::CommandError;
-use lume_app::{library, services};
+use lume_app::{consent, library, services};
+use lume_core::ai::consent::ProjectConsentRequest;
 use lume_core::brain_memory::{BrainMemoryKind, BrainMemoryStatus};
 use lume_core::ipc::ai::SaveAssistantRequest;
 use lume_core::ipc::brain::{BrainMemoryCreateRequest, BrainMemoryUpdateRequest};
@@ -202,4 +203,20 @@ fn a_written_suggestion_joins_the_latest_ones_and_is_not_repeated_while_it_is_op
         .set_status(&first.id, SuggestionStatus::Resolved, None)
         .expect("resolved");
     add("Testar o parser").expect("a closed one can be written again");
+}
+
+#[test]
+fn a_removed_project_loses_its_consent_and_keeps_its_conversations() {
+    let (_scratch, persistence, path) = opened("library-remove");
+    let request = ProjectConsentRequest {
+        workspace: path.clone(),
+    };
+    consent::grant(&persistence.store, request).expect("granted");
+    let store = persistence.store.lock().expect("not poisoned");
+    let conversation = services::conversation_create(&store, &[], &path).expect("created");
+    services::workspace_remove(&store, &path).expect("removed");
+    store.workspaces().touch(&path).expect("added again");
+    assert_eq!(consent::is_granted(&store, &path), Ok(false));
+    let kept = library::messages_page(&store, &[], &messages(&conversation.id, 0, 5));
+    assert!(kept.is_ok(), "the conversations come back with the project");
 }
