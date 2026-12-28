@@ -1159,18 +1159,7 @@ pub async fn file_change_reject(
     blocking(move || file_changes::reject(&persistence, &id)).await
 }
 
-/// Undoes an applied change, if the file still holds what the change wrote. The argument is the change id.
-#[tauri::command]
-pub async fn file_change_undo(
-    state: State<'_, Persistence>,
-    input: serde_json::Value,
-) -> Result<FileChange, CommandError> {
-    let id = change_id(input)?;
-    let persistence = state.inner().clone();
-    blocking(move || file_changes::undo(&persistence, &default_blocked_roots(), &id)).await
-}
-
-fn change_id(input: serde_json::Value) -> Result<String, CommandError> {
+pub(crate) fn change_id(input: serde_json::Value) -> Result<String, CommandError> {
     match input {
         serde_json::Value::String(text) if !text.is_empty() => Ok(text),
         _ => Err(CommandError::InvalidInput),

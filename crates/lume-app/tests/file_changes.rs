@@ -5,11 +5,14 @@
 mod common;
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use common::Scratch;
 use lume_app::bootstrap::{self, Persistence};
 use lume_app::error::CommandError;
 use lume_app::file_changes::{self, JOURNAL_FILE};
+use lume_app::protected_undo;
+use lume_app::rollback_worker::RollbackService;
 use lume_core::file_change::{FileChange, FileChangeProposal, FileChangeStatus};
 
 fn fixture(name: &str) -> (Scratch, Persistence) {
@@ -36,6 +39,19 @@ fn unsaved(scratch: &Scratch, name: &str) -> String {
     let folder = scratch.path().join(name);
     std::fs::create_dir_all(&folder).expect("the folder is created");
     folder.to_string_lossy().into_owned()
+}
+
+/// The two presses of a person where there is no rollback worker: the protected undo says it cannot run, and the
+/// unprotected one is chosen. The protected undo itself is in `protected_undo.rs`.
+fn undo(
+    persistence: &Persistence,
+    blocked: &[PathBuf],
+    id: &str,
+) -> Result<FileChange, CommandError> {
+    let service = RollbackService::for_tests(None, Duration::from_secs(1));
+    let refused = protected_undo::undo(persistence, blocked, &service, service.ticket(), id)?;
+    assert_eq!(refused.status, FileChangeStatus::Applied);
+    file_changes::undo_unprotected(persistence, blocked, id)
 }
 
 fn proposal(workspace: &str, path: &str, content: &str) -> FileChangeProposal {
@@ -94,7 +110,7 @@ fn undo_restores_the_text_the_file_had() {
 
     let change = propose(&persistence, &[], proposal(&root, "notes.txt", "after\n")).unwrap();
     file_changes::approve(&persistence, &[], &change.id).unwrap();
-    let undone = file_changes::undo(&persistence, &[], &change.id).expect("the change is undone");
+    let undone = undo(&persistence, &[], &change.id).expect("the change is undone");
 
     assert_eq!(undone.status, FileChangeStatus::Undone);
     assert_eq!(text(&Path::new(&root).join("notes.txt")), "before\n");
@@ -110,7 +126,7 @@ fn undo_of_a_change_that_created_its_file_removes_the_file() {
     file_changes::approve(&persistence, &[], &change.id).unwrap();
     assert!(Path::new(&root).join("created.txt").exists());
 
-    file_changes::undo(&persistence, &[], &change.id).unwrap();
+    undo(&persistence, &[], &change.id).unwrap();
     assert!(!Path::new(&root).join("created.txt").exists());
 }
 
@@ -235,7 +251,7 @@ fn undo_refuses_when_the_file_changed_after_the_approval() {
     std::fs::write(&file, "changed later\n").unwrap();
 
     assert_eq!(
-        file_changes::undo(&persistence, &[], &change.id),
+        undo(&persistence, &[], &change.id),
         Err(CommandError::ChangeConflict)
     );
     assert_eq!(text(&file), "changed later\n");
@@ -274,7 +290,7 @@ fn an_unknown_change_is_reported_as_unknown() {
         Err(CommandError::UnknownChange)
     );
     assert_eq!(
-        file_changes::undo(&persistence, &[], "no-such-change"),
+        undo(&persistence, &[], "no-such-change"),
         Err(CommandError::UnknownChange)
     );
 }
@@ -363,7 +379,7 @@ fn the_journal_survives_a_restart_and_undo_still_works_after_it() {
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].status, FileChangeStatus::Applied);
 
-    file_changes::undo(&reopened, &[], &change_id).expect("undo works after the restart");
+    undo(&reopened, &[], &change_id).expect("undo works after the restart");
     assert_eq!(text(&Path::new(&root).join("a.txt")), "before\n");
 }
 

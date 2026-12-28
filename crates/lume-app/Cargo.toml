@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 lume-core = { path = "../lume-core" }
 lume-db = { path = "../lume-db" }
+lume-native = { path = "../lume-native" }
 lume-secrets = { path = "../lume-secrets" }
 serde.workspace = true
 serde_json.workspace = true
