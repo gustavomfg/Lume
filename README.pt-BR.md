@@ -76,7 +76,7 @@ Mais em [Rodar o shell localmente](docs/rust-shell.md). As checagens que uma mud
 | `crates/lume-core` | Contratos, regras e limites, sem E/S |
 | `crates/lume-db` | SQLite: esquema, repositórios, backup, recuperação |
 | `crates/lume-secrets` | Cofre de credenciais cifrado |
-| `crates/lume-native` | Worker de rollback de arquivos, ainda não usado pelo shell |
+| `crates/lume-native` | Worker de rollback de arquivos, usado pelo "Desfazer" no Linux |
 
 As chaves dos provedores ficam cifradas no disco sob uma chave mestra guardada pelo sistema operacional, ou em um arquivo
 privado num Unix sem chaveiro funcionando. Elas nunca chegam à interface nem aos logs. O banco não é cifrado; no Unix só o seu
