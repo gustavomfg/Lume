@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { test } from 'node:test'
-import { parseOptions } from './run-rust-shell.mjs'
+import { parseOptions, workerArguments } from './run-rust-shell.mjs'
 
 test('a data folder must be absolute', () => {
   assert.throws(() => parseOptions(['--data-dir', 'relative']), /needs an absolute path/)
@@ -25,4 +25,9 @@ test('the options are read as they are written', () => {
     dataDirectory,
   })
   assert.deepEqual(parseOptions([]), { check: false, dataDirectory: undefined })
+})
+
+test('the rollback worker is built with the profile of the shell, so it is beside it', () => {
+  assert.deepEqual(workerArguments('dev'), ['build', '-p', 'lume-native'])
+  assert.deepEqual(workerArguments('release'), ['build', '-p', 'lume-native', '--release'])
 })

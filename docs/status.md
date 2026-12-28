@@ -308,3 +308,21 @@ was not. Newest first at the top, then in order of date. Names are the current o
   name the project, and `suggestions_create` stores one bounded suggestion the person wrote.
 - Fixed: Aceitar, Adiar and a refusal without a reason sent a null `result`, which the contract refuses.
 - Not checked in the real window.
+
+## Protected undo, prototype (2026-12-28) [security-review]
+
+- "Desfazer" in Construir and Documentar runs the `lume-native` worker, one per undo. It moves the approved file aside as
+  `.lume-rollback-<operation>-<file>.after` and publishes the earlier version, so an edit made at the same moment is kept. A
+  file that the change created is moved aside too. The retained files are named on the screen, never deleted by the shell, and
+  left out of the index, the context tree and the chat context.
+- Conflict, revoked, unsupported, missing worker and unknown leave the change applied, with the reason and whether the file was
+  moved. "Desfazer sem proteção" (`file_change_undo_unprotected`) is the earlier undo; the shell accepts it only after an attempt
+  that could not run and certainly moved nothing.
+- Trust boundary: the shell starts a child process, found only beside its own executable, without a shell and with an empty
+  environment, 15 seconds per command and one second at the close. The window sends a change id only. The operation journals are
+  in `<data folder>/rollback/`, without file content.
+- Offered on Linux only (tmpfs, ext4, Btrfs), from the launcher or the portable package. The other installers do not hold the
+  worker. macOS and Windows wait for a restore on a real volume, and Windows also for the folder holder in the client.
+- Checked with the real worker on tmpfs: restore, edit before and during the undo, replaced folder, missing, killed and hanging
+  worker, shutdown. Not checked: the real window, the installers, a person's own volume. Known limit: an undo that worked but
+  lost its confirmation stays unknown. See [native-rollback-v1.md](native-rollback-v1.md).

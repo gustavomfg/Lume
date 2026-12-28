@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-file-change-undo-unprotected"
+description = "Enables the file_change_undo_unprotected command without any pre-configured scope."
+commands.allow = ["file_change_undo_unprotected"]
+
+[[permission]]
+identifier = "deny-file-change-undo-unprotected"
+description = "Denies the file_change_undo_unprotected command without any pre-configured scope."
+commands.deny = ["file_change_undo_unprotected"]
