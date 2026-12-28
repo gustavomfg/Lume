@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-data-import-confirm"
+description = "Enables the data_import_confirm command without any pre-configured scope."
+commands.allow = ["data_import_confirm"]
+
+[[permission]]
+identifier = "deny-data-import-confirm"
+description = "Denies the data_import_confirm command without any pre-configured scope."
+commands.deny = ["data_import_confirm"]

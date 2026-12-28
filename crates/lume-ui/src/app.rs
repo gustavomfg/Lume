@@ -9,6 +9,7 @@ use crate::browser_guard;
 use crate::changes_panel;
 use crate::chat_panel;
 use crate::context_picker;
+use crate::data_panel;
 use crate::dom;
 use crate::ipc;
 use crate::local_panel;
@@ -347,6 +348,7 @@ pub fn App() -> impl IntoView {
                     id="main"
                 >
                     <div class="stack">
+                        {data_panel::notice()}
                         {move || {
                             if settings_open.get() {
                                 settings_panel::settings_panel(settings_view, saving, save_error, save_setting, read_settings, shared, theme, choose_theme, glass, flat_layers).into_any()

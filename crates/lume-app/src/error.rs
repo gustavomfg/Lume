@@ -85,6 +85,26 @@ pub enum CommandError {
     LocalUnreachable,
     /// The local server answered something that is not a model list, or a list over its caps.
     LocalInvalid,
+    /// The chosen file is not a backup, or one of its rows would not be accepted. Nothing is written.
+    BackupInvalid,
+    /// The backup was written for another version of the schema. Nothing is written.
+    BackupVersion,
+    /// The backup file is over the limit, or the data would not fit in one. Nothing is written.
+    BackupTooLarge,
+    /// The chosen file could not be read or written.
+    BackupFile,
+    /// The chosen file is inside the data folder of the application. Nothing is written.
+    BackupDestination,
+    /// The confirmation names a preview that is no longer held. Nothing is written.
+    BackupPreviewGone,
+    /// The database is damaged, and only the recovery commands run.
+    DatabaseDamaged,
+    /// The request names a local copy that the shell does not list. Nothing is restored.
+    UnknownCopy,
+    /// The copy could not be put in the place of the damaged database, or could not be opened after it.
+    RestoreFailed,
+    /// The database is open, so there is nothing to recover.
+    RecoveryNotNeeded,
 }
 
 impl CommandError {
@@ -128,6 +148,16 @@ impl CommandError {
             Self::LocalProviderOff => "local-provider-off",
             Self::LocalUnreachable => "local-unreachable",
             Self::LocalInvalid => "local-invalid",
+            Self::BackupInvalid => "backup-invalid",
+            Self::BackupVersion => "backup-version",
+            Self::BackupTooLarge => "backup-too-large",
+            Self::BackupFile => "backup-file",
+            Self::BackupDestination => "backup-destination",
+            Self::BackupPreviewGone => "backup-preview-gone",
+            Self::DatabaseDamaged => "database-damaged",
+            Self::UnknownCopy => "unknown-copy",
+            Self::RestoreFailed => "restore-failed",
+            Self::RecoveryNotNeeded => "recovery-not-needed",
         }
     }
 
@@ -205,6 +235,28 @@ impl CommandError {
                 "O servidor local não respondeu. Abra o programa neste computador e teste de novo."
             }
             Self::LocalInvalid => "O servidor local respondeu algo que não é uma lista de modelos.",
+            Self::BackupInvalid => {
+                "Este arquivo não é um backup válido do Lume. Nada foi alterado."
+            }
+            Self::BackupVersion => {
+                "Este backup foi feito por uma versão diferente do Lume, que esta não lê. Nada foi alterado."
+            }
+            Self::BackupTooLarge => "O backup passa do limite de 64 MiB. Nada foi alterado.",
+            Self::BackupFile => "Não foi possível ler ou gravar o arquivo escolhido.",
+            Self::BackupDestination => {
+                "Escolha uma pasta fora da pasta de dados do Lume. Nada foi gravado."
+            }
+            Self::BackupPreviewGone => {
+                "Esta prévia não vale mais. Escolha o arquivo de novo. Nada foi alterado."
+            }
+            Self::DatabaseDamaged => {
+                "O banco de dados está danificado. Restaure uma cópia para continuar."
+            }
+            Self::UnknownCopy => "Cópia não encontrada. Nada foi alterado.",
+            Self::RestoreFailed => {
+                "Não foi possível restaurar esta cópia. Os arquivos danificados foram preservados."
+            }
+            Self::RecoveryNotNeeded => "O banco de dados está aberto. Não há o que recuperar.",
         }
     }
 }

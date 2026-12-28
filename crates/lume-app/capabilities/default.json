@@ -55,6 +55,14 @@
     "allow-vault-reset",
     "allow-local-providers-list",
     "allow-local-provider-set-enabled",
-    "allow-local-provider-models"
+    "allow-local-provider-models",
+    "allow-data-export",
+    "allow-data-import-open",
+    "allow-data-import-confirm",
+    "allow-data-import-cancel",
+    "allow-data-copies-list",
+    "allow-data-copy-create",
+    "allow-recovery-status",
+    "allow-recovery-restore"
   ]
 }

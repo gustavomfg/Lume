@@ -7,6 +7,7 @@ mod changes_panel;
 mod chat;
 mod chat_panel;
 mod context_picker;
+mod data_panel;
 mod diff;
 mod dom;
 mod ipc;
@@ -24,5 +25,12 @@ mod theme;
 mod workspaces;
 
 fn main() {
-    leptos::mount::mount_to_body(app::App);
+    // With a damaged database the shell refuses the commands of the application, so the recovery is shown in its place.
+    ipc::call(data_panel::RECOVERY_STATUS, |outcome| {
+        if data_panel::recovery_needed(outcome) {
+            leptos::mount::mount_to_body(data_panel::RecoveryScreen);
+        } else {
+            leptos::mount::mount_to_body(app::App);
+        }
+    });
 }

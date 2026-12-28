@@ -1901,6 +1901,27 @@ fn a_chosen_folder_is_saved_as_an_authorized_project_once() {
     assert_eq!(services::workspace_rows(&store).expect("rows").len(), 1);
 }
 
+/// A restored project is unauthorized. Choosing its folder again authorizes it, and it stays the same project.
+#[test]
+fn choosing_the_folder_of_an_unauthorized_project_authorizes_it() {
+    let scratch = Scratch::new("add-again");
+    let project = scratch.path().join("meu-projeto");
+    std::fs::create_dir(&project).expect("the folder is created");
+    let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
+    let store = persistence.store.lock().expect("not poisoned");
+    services::workspace_add(&store, &[], &project).expect("the folder is saved");
+    store
+        .connection()
+        .execute("UPDATE workspaces SET authorized=0, favorite=1", [])
+        .expect("the project is unauthorized");
+
+    let added = services::workspace_add(&store, &[], &project).expect("the folder is chosen again");
+
+    assert!(added.authorized);
+    assert!(added.favorite, "the saved project is kept");
+    assert_eq!(services::workspace_rows(&store).expect("rows").len(), 1);
+}
+
 #[test]
 fn a_folder_that_cannot_be_a_project_is_refused_and_nothing_is_saved() {
     let scratch = Scratch::new("add-refused");
