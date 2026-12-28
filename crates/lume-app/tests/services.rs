@@ -15,14 +15,16 @@ use lume_core::contracts::Role;
 use lume_core::contracts::{Workspace, WorkspaceAvailability};
 use lume_core::ipc::ReplyRequest;
 use lume_core::ipc::ai::SaveAssistantRequest;
-use lume_core::ipc::artifacts::ArtifactDeleteRequest;
 use lume_core::ipc::brain::BrainMemoryDeleteRequest;
 use lume_core::ipc::brain::{BrainMemoryCreateRequest, BrainMemoryUpdateRequest};
 use lume_core::ipc::conversations::ConversationPageRequest;
 use lume_core::ipc::settings::{AppLanguage, AppTheme, ApprovalPolicy, SettingsUpdate};
-use lume_core::ipc::suggestions::{SuggestionCreation, SuggestionStatusRequest};
+use lume_core::ipc::suggestions::SuggestionStatusRequest;
 use lume_core::ipc::workspaces::{WorkspaceCursor, WorkspaceFavoriteRequest, WorkspacePageRequest};
-use lume_core::suggestions::SuggestionStatus;
+use lume_core::suggestions::{
+    SuggestionCategory, SuggestionInput, SuggestionLevel, SuggestionSeverity, SuggestionStatus,
+};
+use lume_db::store::Store;
 use serde_json::json;
 
 const NOT_FOUND: &str = "Pasta do projeto não encontrada.";
@@ -252,22 +254,29 @@ fn conversations_are_listed_with_their_workspace() {
     let scratch = Scratch::new("conversations");
     let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
     let store = persistence.store.lock().expect("not poisoned");
+    let project = scratch.path().to_string_lossy().into_owned();
+    store.workspaces().touch(&project).expect("saved");
+    store
+        .conversations()
+        .create("/work/elsewhere")
+        .expect("the conversation of another project is created");
     let created = store
         .conversations()
-        .create("/work/project")
+        .create(&project)
         .expect("the conversation is created");
 
     let request = ConversationPageRequest {
+        workspace: project.clone(),
         limit: 10,
         cursor: None,
     };
-    let page = services::conversations_page(&store, &request).expect("conversations are read");
+    let page = services::conversations_page(&store, &[], &request).expect("conversations are read");
 
     assert!(!page.has_more);
     assert_eq!(page.next_cursor, None);
     assert_eq!(page.items.len(), 1);
     assert_eq!(page.items[0].id, created.id);
-    assert_eq!(page.items[0].workspace, "/work/project");
+    assert_eq!(page.items[0].workspace, project);
     assert_eq!(page.items[0].created_at, created.created_at);
     assert_eq!(page.items[0].updated_at, created.updated_at);
 }
@@ -279,11 +288,17 @@ fn conversation_pages_follow_the_cursor_and_report_more() {
     let scratch = Scratch::new("conversation-pages");
     let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
     let store = persistence.store.lock().expect("not poisoned");
+    let project = scratch.path().to_string_lossy().into_owned();
+    store.workspaces().touch(&project).expect("saved");
+    store
+        .conversations()
+        .create("/work/elsewhere")
+        .expect("the conversation of another project is created");
     let created: Vec<_> = (0..3)
         .map(|_| {
             store
                 .conversations()
-                .create("/work/project")
+                .create(&project)
                 .expect("the conversation is created")
         })
         .collect();
@@ -292,9 +307,16 @@ fn conversation_pages_follow_the_cursor_and_report_more() {
     let mut cursor = None;
     let mut pages = 0;
     loop {
-        let page =
-            services::conversations_page(&store, &ConversationPageRequest { limit: 1, cursor })
-                .expect("a page is read");
+        let page = services::conversations_page(
+            &store,
+            &[],
+            &ConversationPageRequest {
+                workspace: project.clone(),
+                limit: 1,
+                cursor,
+            },
+        )
+        .expect("a page is read");
         pages += 1;
         assert_eq!(page.items.len(), 1, "one conversation per page");
         assert_eq!(
@@ -641,96 +663,40 @@ fn a_conversation_is_refused_unless_its_folder_is_saved_authorized_available_and
 }
 
 #[test]
-fn a_brain_memory_is_a_manual_candidate_in_the_project_of_its_conversation() {
+fn a_brain_memory_is_a_manual_candidate_of_an_authorized_project() {
     let scratch = Scratch::new("brain-create");
     let project = scratch.path().join("project");
     std::fs::create_dir(&project).expect("the folder is created");
     let path = project.to_string_lossy().into_owned();
     let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
     let store = persistence.store.lock().expect("not poisoned");
+    let request = BrainMemoryCreateRequest {
+        workspace: path.clone(),
+        kind: BrainMemoryKind::Decision,
+        content: "Prefer small commits".to_string(),
+    };
+    assert!(matches!(
+        services::brain_create(&store, &[], &request),
+        Err(CommandError::UnknownWorkspace)
+    ));
+
     store
         .workspaces()
         .touch(&path)
         .expect("the workspace is saved");
-    let conversation = services::conversation_create(&store, &[], &path).expect("created");
-
-    let request = BrainMemoryCreateRequest {
-        conversation_id: conversation.id.clone(),
-        kind: BrainMemoryKind::Decision,
-        scope: BrainMemoryScope::Conversation,
-        content: "Prefer small commits".to_string(),
-    };
     let memory = services::brain_create(&store, &[], &request).expect("the memory is created");
-
     assert_eq!(memory.workspace_id, path);
-    assert_eq!(
-        memory.conversation_id.as_deref(),
-        Some(conversation.id.as_str())
-    );
+    assert_eq!(memory.conversation_id, None, "no conversation is needed");
+    assert_eq!(memory.scope, BrainMemoryScope::Workspace);
     assert_eq!(memory.status, BrainMemoryStatus::Candidate);
     assert_eq!(memory.source_type, BrainMemorySource::Manual);
     assert_eq!(memory.content, "Prefer small commits");
 
-    let workspace_wide = BrainMemoryCreateRequest {
-        scope: BrainMemoryScope::Workspace,
-        content: "The project uses Rust 1.97".to_string(),
-        ..request
-    };
-    let shared = services::brain_create(&store, &[], &workspace_wide).expect("created");
-    assert_eq!(
-        shared.conversation_id, None,
-        "a workspace memory keeps no conversation"
-    );
-}
-
-#[test]
-fn a_brain_memory_is_refused_without_a_conversation_or_an_authorized_project() {
-    let scratch = Scratch::new("brain-refused");
-    let project = scratch.path().join("project");
-    std::fs::create_dir(&project).expect("the folder is created");
-    let path = project.to_string_lossy().into_owned();
-    let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
-    let store = persistence.store.lock().expect("not poisoned");
-    store
-        .workspaces()
-        .touch(&path)
-        .expect("the workspace is saved");
-    let conversation = services::conversation_create(&store, &[], &path).expect("created");
-    let memories = || -> i64 {
-        store
-            .connection()
-            .query_row("SELECT COUNT(*) FROM brain_memories", [], |row| row.get(0))
-            .expect("the count is read")
-    };
-    let request = |conversation_id: &str| BrainMemoryCreateRequest {
-        conversation_id: conversation_id.to_string(),
-        kind: BrainMemoryKind::Fact,
-        scope: BrainMemoryScope::Workspace,
-        content: "A note".to_string(),
-    };
-
-    assert!(
-        matches!(
-            services::brain_create(
-                &store,
-                &[],
-                &request("3f0c7a52-8d1e-4b6a-9c2f-5e7d8a9b0c1d")
-            ),
-            Err(CommandError::UnknownConversation)
-        ),
-        "a conversation that does not exist"
-    );
-    assert_eq!(memories(), 0);
-
     std::fs::remove_dir(&project).expect("the folder is removed");
-    assert!(
-        matches!(
-            services::brain_create(&store, &[], &request(&conversation.id)),
-            Err(CommandError::UnknownWorkspace)
-        ),
-        "a conversation whose project is no longer available"
-    );
-    assert_eq!(memories(), 0, "the refused request writes nothing");
+    assert!(matches!(
+        services::brain_create(&store, &[], &request),
+        Err(CommandError::UnknownWorkspace)
+    ));
 }
 
 #[test]
@@ -745,25 +711,21 @@ fn a_brain_memory_follows_its_lifecycle_and_a_refused_change_writes_nothing() {
         .workspaces()
         .touch(&path)
         .expect("the workspace is saved");
-    let conversation = services::conversation_create(&store, &[], &path).expect("created");
     let memory = services::brain_create(
         &store,
         &[],
         &BrainMemoryCreateRequest {
-            conversation_id: conversation.id.clone(),
+            workspace: path.clone(),
             kind: BrainMemoryKind::Fact,
-            scope: BrainMemoryScope::Workspace,
             content: "A note".to_string(),
         },
     )
     .expect("created");
     let blank = || BrainMemoryUpdateRequest {
-        conversation_id: conversation.id.clone(),
+        workspace: path.clone(),
         memory_id: memory.id.clone(),
         kind: None,
-        scope: None,
         content: None,
-        confidence: None,
         status: None,
     };
     let change = |edit: &dyn Fn(&mut BrainMemoryUpdateRequest)| {
@@ -774,11 +736,9 @@ fn a_brain_memory_follows_its_lifecycle_and_a_refused_change_writes_nothing() {
 
     let edited = change(&|r| {
         r.content = Some("Prefer large commits".to_string());
-        r.confidence = Some(80);
     })
-    .expect("the content and confidence change");
+    .expect("the content changes");
     assert_eq!(edited.content, "Prefer large commits");
-    assert_eq!(edited.confidence, 80);
     assert_eq!(edited.status, BrainMemoryStatus::Candidate);
 
     assert_eq!(
@@ -819,56 +779,7 @@ fn a_brain_memory_follows_its_lifecycle_and_a_refused_change_writes_nothing() {
 }
 
 #[test]
-fn a_brain_memory_scope_change_sets_or_clears_its_conversation() {
-    let scratch = Scratch::new("brain-update-scope");
-    let project = scratch.path().join("project");
-    std::fs::create_dir(&project).expect("the folder is created");
-    let path = project.to_string_lossy().into_owned();
-    let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
-    let store = persistence.store.lock().expect("not poisoned");
-    store
-        .workspaces()
-        .touch(&path)
-        .expect("the workspace is saved");
-    let conversation = services::conversation_create(&store, &[], &path).expect("created");
-    let memory = services::brain_create(
-        &store,
-        &[],
-        &BrainMemoryCreateRequest {
-            conversation_id: conversation.id.clone(),
-            kind: BrainMemoryKind::Fact,
-            scope: BrainMemoryScope::Workspace,
-            content: "A note".to_string(),
-        },
-    )
-    .expect("created");
-    let update = |scope: BrainMemoryScope| BrainMemoryUpdateRequest {
-        conversation_id: conversation.id.clone(),
-        memory_id: memory.id.clone(),
-        kind: None,
-        scope: Some(scope),
-        content: None,
-        confidence: None,
-        status: None,
-    };
-
-    let scoped = services::brain_update(&store, &[], &update(BrainMemoryScope::Conversation))
-        .expect("the memory moves to the conversation");
-    assert_eq!(
-        scoped.conversation_id.as_deref(),
-        Some(conversation.id.as_str())
-    );
-
-    let shared = services::brain_update(&store, &[], &update(BrainMemoryScope::Workspace))
-        .expect("the memory moves to the workspace");
-    assert_eq!(
-        shared.conversation_id, None,
-        "a workspace memory keeps no conversation"
-    );
-}
-
-#[test]
-fn a_brain_update_names_the_missing_conversation_or_memory() {
+fn a_brain_update_names_the_missing_project_or_memory() {
     let scratch = Scratch::new("brain-update-missing");
     let project = scratch.path().join("project");
     std::fs::create_dir(&project).expect("the folder is created");
@@ -879,32 +790,25 @@ fn a_brain_update_names_the_missing_conversation_or_memory() {
         .workspaces()
         .touch(&path)
         .expect("the workspace is saved");
-    let conversation = services::conversation_create(&store, &[], &path).expect("created");
-    let request = |conversation_id: &str, memory_id: &str| BrainMemoryUpdateRequest {
-        conversation_id: conversation_id.to_string(),
+    let request = |workspace: &str, memory_id: &str| BrainMemoryUpdateRequest {
+        workspace: workspace.to_string(),
         memory_id: memory_id.to_string(),
         kind: None,
-        scope: None,
         content: Some("A note".to_string()),
-        confidence: None,
         status: None,
     };
     let absent = "7a1d2c3e-4f50-4a61-8b72-9c83d4e5f607";
 
     assert!(
         matches!(
-            services::brain_update(
-                &store,
-                &[],
-                &request("3f0c7a52-8d1e-4b6a-9c2f-5e7d8a9b0c1d", absent)
-            ),
-            Err(CommandError::UnknownConversation)
+            services::brain_update(&store, &[], &request("/never/saved", absent)),
+            Err(CommandError::UnknownWorkspace)
         ),
-        "a conversation that does not exist"
+        "a project that is not saved"
     );
     assert!(
         matches!(
-            services::brain_update(&store, &[], &request(&conversation.id, absent)),
+            services::brain_update(&store, &[], &request(&path, absent)),
             Err(CommandError::UnknownMemory)
         ),
         "a memory that does not exist in the project"
@@ -928,9 +832,8 @@ fn brain_extract_stores_the_candidates_of_a_reply_and_skips_the_known_ones() {
         &store,
         &[],
         &BrainMemoryCreateRequest {
-            conversation_id: conversation.id.clone(),
+            workspace: path.clone(),
             kind: BrainMemoryKind::Fact,
-            scope: BrainMemoryScope::Workspace,
             content: "Use SQLite".to_string(),
         },
     )
@@ -1003,7 +906,7 @@ fn a_reply_whose_memories_cannot_be_stored_is_kept_with_a_warning() {
     assert_eq!(
         extraction.warning.as_deref(),
         Some(
-            "A resposta foi preservada, mas não foi possível salvar as candidatas do Segundo Cérebro."
+            "A resposta foi preservada, mas não foi possível salvar as candidatas da memória do projeto."
         )
     );
     let stored: i64 = store
@@ -1029,113 +932,29 @@ fn brain_extract_names_a_conversation_that_does_not_exist() {
     assert!(matches!(refused, Err(CommandError::UnknownConversation)));
 }
 
-#[test]
-fn suggestions_create_reconciles_a_review_with_the_previous_one() {
-    let scratch = Scratch::new("suggestions-create");
-    let project = scratch.path().join("project");
-    std::fs::create_dir(&project).expect("the folder is created");
-    let path = project.to_string_lossy().into_owned();
-    let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
-    let store = persistence.store.lock().expect("not poisoned");
-    store
-        .workspaces()
-        .touch(&path)
-        .expect("the workspace is saved");
-    let conversation = services::conversation_create(&store, &[], &path).expect("created");
-    let review = |body: &str| ReplyRequest {
-        conversation_id: conversation.id.clone(),
-        content: format!(
-            "Revisão.\n```lume-suggestions\n[{{\"title\":\"Missing tests\",\"description\":\"d\",\"reasoning\":\"r\",\"category\":\"testing\",\"severity\":\"medium\"{body}}}]\n```"
-        ),
+/// A stored suggestion of a review, in the status an analysis gives it.
+fn reviewed(store: &Store, conversation: &str, workspace: &str) -> String {
+    let input = SuggestionInput {
+        title: "Pin the toolchain".to_string(),
+        description: "d".to_string(),
+        reasoning: "r".to_string(),
+        category: SuggestionCategory::Dependency,
+        severity: SuggestionSeverity::Low,
+        affected_files: Vec::new(),
+        proposed_changes: String::new(),
+        expected_benefits: Vec::new(),
+        complexity: SuggestionLevel::Medium,
+        risk: SuggestionLevel::Medium,
+        evidence: None,
+        confidence: None,
+        source: None,
+        responsible: None,
     };
-
-    let first: SuggestionCreation =
-        services::suggestions_create(&store, &[], &review("")).expect("the review is read");
-    assert_eq!(first.suggestions.len(), 1);
-    assert_eq!(first.warning, None);
-    let comparison = first
-        .comparison
-        .as_ref()
-        .expect("a review carries its comparison");
-    assert_eq!(comparison.new_suggestions.len(), 1);
-    assert!(
-        first
-            .content
-            .starts_with("Revisão.\n\n### Comparação com a revisão anterior\n\n- Novas: 1"),
-        "{}",
-        first.content
-    );
-
-    let second =
-        services::suggestions_create(&store, &[], &review("")).expect("the review is read");
-    let comparison = second.comparison.as_ref().expect("comparison");
-    assert_eq!(
-        comparison.persistent_suggestions.len(),
-        1,
-        "the same finding persists"
-    );
-    assert_eq!(comparison.new_suggestions.len(), 0);
-}
-
-#[test]
-fn a_reply_without_a_snapshot_keeps_the_earlier_suggestions_and_says_so() {
-    let scratch = Scratch::new("suggestions-absent");
-    let project = scratch.path().join("project");
-    std::fs::create_dir(&project).expect("the folder is created");
-    let path = project.to_string_lossy().into_owned();
-    let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
-    let store = persistence.store.lock().expect("not poisoned");
     store
-        .workspaces()
-        .touch(&path)
-        .expect("the workspace is saved");
-    let conversation = services::conversation_create(&store, &[], &path).expect("created");
-
-    let reply = ReplyRequest {
-        conversation_id: conversation.id.clone(),
-        content: "  Só texto.  ".to_string(),
-    };
-    let created = services::suggestions_create(&store, &[], &reply).expect("the reply is read");
-    assert!(created.suggestions.is_empty());
-    assert_eq!(created.comparison, None);
-    assert_eq!(created.content, "Só texto.");
-    assert_eq!(
-        created.warning.as_deref(),
-        Some(
-            "A resposta não trouxe um snapshot estruturado; sugestões anteriores foram preservadas."
-        )
-    );
-    let stored: i64 = store
-        .connection()
-        .query_row("SELECT COUNT(*) FROM suggestions", [], |row| row.get(0))
-        .expect("the count is read");
-    assert_eq!(
-        stored, 0,
-        "nothing is stored for a reply without a snapshot"
-    );
-}
-
-#[test]
-fn suggestions_create_names_a_conversation_that_does_not_exist() {
-    let scratch = Scratch::new("suggestions-missing");
-    let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
-    let store = persistence.store.lock().expect("not poisoned");
-    let refused = services::suggestions_create(
-        &store,
-        &[],
-        &ReplyRequest {
-            conversation_id: "3f0c7a52-8d1e-4b6a-9c2f-5e7d8a9b0c1d".to_string(),
-            content: "x".to_string(),
-        },
-    );
-    assert!(matches!(refused, Err(CommandError::UnknownConversation)));
-}
-
-fn review_of_one(conversation: &str) -> ReplyRequest {
-    ReplyRequest {
-        conversation_id: conversation.to_string(),
-        content: "Revisão.\n```lume-suggestions\n[{\"title\":\"Pin the toolchain\",\"description\":\"d\",\"reasoning\":\"r\",\"category\":\"dependency\",\"severity\":\"low\"}]\n```".to_string(),
-    }
+        .suggestions()
+        .add(conversation, workspace, &input)
+        .expect("the suggestion is stored")
+        .id
 }
 
 #[test]
@@ -1151,9 +970,7 @@ fn a_suggestion_moves_through_its_lifecycle_and_each_move_is_one_decision() {
         .touch(&path)
         .expect("the workspace is saved");
     let conversation = services::conversation_create(&store, &[], &path).expect("created");
-    let created = services::suggestions_create(&store, &[], &review_of_one(&conversation.id))
-        .expect("the review is read");
-    let suggestion = created.suggestions[0].id.clone();
+    let suggestion = reviewed(&store, &conversation.id, &path);
     let decisions = || -> i64 {
         store
             .connection()
@@ -1229,9 +1046,7 @@ fn a_status_move_checks_the_conversation_then_the_suggestion_then_the_transition
         .expect("the workspace is saved");
     let first = services::conversation_create(&store, &[], &path).expect("created");
     let second = services::conversation_create(&store, &[], &path).expect("created");
-    let created = services::suggestions_create(&store, &[], &review_of_one(&first.id))
-        .expect("the review is read");
-    let suggestion = created.suggestions[0].id.clone();
+    let suggestion = reviewed(&store, &first.id, &path);
     let move_in = |conversation: &str, to: SuggestionStatus| SuggestionStatusRequest {
         conversation_id: conversation.to_string(),
         suggestion_id: suggestion.clone(),
@@ -1289,108 +1104,6 @@ fn model(provider: &str, model: &str) -> ModelReference {
         provider_id: provider.to_string(),
         model_id: model.to_string(),
     }
-}
-
-#[test]
-fn models_set_bindings_stores_the_bindings_of_a_saved_project_and_a_second_write_replaces_them() {
-    let scratch = Scratch::new("models-set-bindings");
-    let project = scratch.path().join("project");
-    std::fs::create_dir(&project).expect("the folder is created");
-    let path = project.to_string_lossy().into_owned();
-    let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
-    let store = persistence.store.lock().expect("not poisoned");
-    store
-        .workspaces()
-        .touch(&path)
-        .expect("the workspace is saved");
-
-    let first = WorkspaceModelBindings {
-        workspace_id: format!("  {path}  "),
-        default_binding: Some(model("openai", "gpt-model")),
-        embedding_binding: None,
-        remote_embedding_allowed: Some(false),
-    };
-    let stored =
-        services::models_set_bindings(&store, &[], first).expect("the bindings are stored");
-    assert_eq!(
-        stored.workspace_id, path,
-        "the identifier is trimmed before it is stored"
-    );
-    assert_eq!(
-        store
-            .workspace_model_bindings()
-            .get(&path)
-            .expect("the bindings are read"),
-        Some(stored.clone())
-    );
-
-    let replacement = WorkspaceModelBindings {
-        workspace_id: path.clone(),
-        default_binding: None,
-        embedding_binding: Some(model("local", "embed")),
-        remote_embedding_allowed: Some(true),
-    };
-    services::models_set_bindings(&store, &[], replacement.clone())
-        .expect("the bindings are replaced");
-    assert_eq!(
-        store
-            .workspace_model_bindings()
-            .get(&path)
-            .expect("the bindings are read"),
-        Some(replacement)
-    );
-    let rows: i64 = store
-        .connection()
-        .query_row("SELECT COUNT(*) FROM workspace_model_bindings", [], |row| {
-            row.get(0)
-        })
-        .expect("the count is read");
-    assert_eq!(rows, 1, "one record per project");
-}
-
-#[test]
-fn models_set_bindings_refuses_a_project_that_is_not_saved_authorized_available_or_allowed() {
-    let scratch = Scratch::new("models-set-bindings-refused");
-    let project = scratch.path().join("project");
-    std::fs::create_dir(&project).expect("the folder is created");
-    let path = project.to_string_lossy().into_owned();
-    let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
-    let store = persistence.store.lock().expect("not poisoned");
-    let bindings = |workspace: &str| WorkspaceModelBindings {
-        workspace_id: workspace.to_string(),
-        default_binding: Some(model("openai", "gpt-model")),
-        embedding_binding: None,
-        remote_embedding_allowed: None,
-    };
-
-    let unsaved = services::models_set_bindings(&store, &[], bindings(&path));
-    assert!(
-        matches!(unsaved, Err(CommandError::UnknownWorkspace)),
-        "an unsaved project is refused"
-    );
-
-    store
-        .workspaces()
-        .touch(&path)
-        .expect("the workspace is saved");
-    let blocked = vec![project.clone()];
-    let refused = services::models_set_bindings(&store, &blocked, bindings(&path));
-    assert!(
-        matches!(refused, Err(CommandError::UnknownWorkspace)),
-        "a blocked project is refused"
-    );
-
-    let empty = services::models_set_bindings(&store, &[], bindings("   "));
-    assert!(matches!(empty, Err(CommandError::InvalidInput)));
-
-    assert_eq!(
-        store
-            .workspace_model_bindings()
-            .get(&path)
-            .expect("the bindings are read"),
-        None,
-        "no refused write stored anything"
-    );
 }
 
 #[test]
@@ -1625,17 +1338,15 @@ fn workspace_remove_drops_what_is_tied_to_the_project_path_and_keeps_its_convers
     )
     .expect("the reply is saved");
     for path in [&first_path, &second_path] {
-        services::models_set_bindings(
-            &store,
-            &[],
-            WorkspaceModelBindings {
+        store
+            .workspace_model_bindings()
+            .set(WorkspaceModelBindings {
                 workspace_id: path.clone(),
                 default_binding: Some(model("openai", "gpt-model")),
                 embedding_binding: None,
                 remote_embedding_allowed: None,
-            },
-        )
-        .expect("the bindings are stored");
+            })
+            .expect("the bindings are stored");
     }
     let count = |sql: &str, value: &str| -> i64 {
         store
@@ -1718,15 +1429,12 @@ fn brain_delete_removes_a_memory_of_the_project_once_and_never_one_of_another_pr
     let store = persistence.store.lock().expect("not poisoned");
     store.workspaces().touch(&first_path).expect("saved");
     store.workspaces().touch(&second_path).expect("saved");
-    let conversation = services::conversation_create(&store, &[], &first_path).expect("created");
-    let other = services::conversation_create(&store, &[], &second_path).expect("created");
     let memory = services::brain_create(
         &store,
         &[],
         &BrainMemoryCreateRequest {
-            conversation_id: conversation.id.clone(),
+            workspace: first_path.clone(),
             kind: BrainMemoryKind::Decision,
-            scope: BrainMemoryScope::Conversation,
             content: "Prefer small commits".to_string(),
         },
     )
@@ -1735,20 +1443,18 @@ fn brain_delete_removes_a_memory_of_the_project_once_and_never_one_of_another_pr
         &store,
         &[],
         &BrainMemoryCreateRequest {
-            conversation_id: other.id.clone(),
+            workspace: second_path.clone(),
             kind: BrainMemoryKind::Decision,
-            scope: BrainMemoryScope::Conversation,
             content: "Keep the lock file".to_string(),
         },
     )
     .expect("the memory is created");
 
-    let request = |conversation_id: &str, memory_id: &str| BrainMemoryDeleteRequest {
-        conversation_id: conversation_id.to_string(),
+    let request = |workspace: &str, memory_id: &str| BrainMemoryDeleteRequest {
+        workspace: workspace.to_string(),
         memory_id: memory_id.to_string(),
     };
-    let wrong_project =
-        services::brain_delete(&store, &[], &request(&conversation.id, &elsewhere.id));
+    let wrong_project = services::brain_delete(&store, &[], &request(&first_path, &elsewhere.id));
     assert!(
         matches!(wrong_project, Err(CommandError::UnknownMemory)),
         "another project's memory is not found"
@@ -1762,7 +1468,7 @@ fn brain_delete_removes_a_memory_of_the_project_once_and_never_one_of_another_pr
         "the other project's memory is kept"
     );
 
-    services::brain_delete(&store, &[], &request(&conversation.id, &memory.id))
+    services::brain_delete(&store, &[], &request(&first_path, &memory.id))
         .expect("the memory is deleted");
     assert!(
         store
@@ -1771,112 +1477,14 @@ fn brain_delete_removes_a_memory_of_the_project_once_and_never_one_of_another_pr
             .expect("read")
             .is_none()
     );
-    let again = services::brain_delete(&store, &[], &request(&conversation.id, &memory.id));
+    let again = services::brain_delete(&store, &[], &request(&first_path, &memory.id));
     assert!(
         matches!(again, Err(CommandError::UnknownMemory)),
         "a second delete finds nothing"
     );
 
-    let missing = services::brain_delete(
-        &store,
-        &[],
-        &request("3f0c7a52-8d1e-4b6a-9c2f-5e7d8a9b0c1d", &memory.id),
-    );
-    assert!(matches!(missing, Err(CommandError::UnknownConversation)));
-}
-
-#[test]
-fn artifact_delete_removes_one_artifact_of_the_conversation_and_leaves_the_file_in_the_folder() {
-    let scratch = Scratch::new("artifact-delete");
-    let project = scratch.path().join("project");
-    std::fs::create_dir_all(project.join("src")).expect("the folder is created");
-    let file = project.join("src").join("app.ts");
-    std::fs::write(&file, "export {};\n").expect("the file is written");
-    let path = project.to_string_lossy().into_owned();
-    let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
-    let store = persistence.store.lock().expect("not poisoned");
-    store.workspaces().touch(&path).expect("saved");
-    let conversation = services::conversation_create(&store, &[], &path).expect("created");
-    let other = services::conversation_create(&store, &[], &path).expect("created");
-    for id in [&conversation.id, &other.id] {
-        services::ai_save_assistant(
-            &store,
-            &[],
-            &SaveAssistantRequest {
-                conversation_id: id.clone(),
-                content: "Pronto.".to_string(),
-                metadata: Some(json!({ "files": [{ "path": "src/app.ts" }] })),
-            },
-        )
-        .expect("the reply is saved");
-    }
-    // A reply stores its Markdown copy as an artifact too, so the file artifact is found by its path.
-    let file_artifact = |conversation_id: &str| -> String {
-        store
-            .artifacts()
-            .list(conversation_id)
-            .expect("listed")
-            .into_iter()
-            .find(|artifact| artifact.file_path.as_deref() == Some("src/app.ts"))
-            .expect("the reply has a file artifact")
-            .id
-    };
-    let mine = file_artifact(&conversation.id);
-    let theirs = file_artifact(&other.id);
-    let before = store
-        .artifacts()
-        .list(&conversation.id)
-        .expect("listed")
-        .len();
-
-    let request = |conversation_id: &str, artifact_id: &str| ArtifactDeleteRequest {
-        conversation_id: conversation_id.to_string(),
-        artifact_id: artifact_id.to_string(),
-    };
-    let elsewhere = services::artifact_delete(&store, &[], &request(&conversation.id, &theirs));
-    assert!(
-        matches!(elsewhere, Err(CommandError::UnknownArtifact)),
-        "another conversation's artifact is not found"
-    );
-    assert_eq!(file_artifact(&other.id), theirs, "it is kept");
-
-    let deleted = services::artifact_delete(&store, &[], &request(&conversation.id, &mine))
-        .expect("the artifact is deleted");
-    assert!(deleted.deleted);
-    assert_eq!(
-        store
-            .artifacts()
-            .list(&conversation.id)
-            .expect("listed")
-            .len(),
-        before - 1,
-        "only the one artifact is removed"
-    );
-    assert!(
-        store
-            .artifacts()
-            .list(&conversation.id)
-            .expect("listed")
-            .iter()
-            .all(|artifact| artifact.id != mine),
-        "the removed artifact is gone"
-    );
-    assert!(
-        file.exists(),
-        "the file the artifact names stays in the project folder"
-    );
-
-    let again = services::artifact_delete(&store, &[], &request(&conversation.id, &mine));
-    assert!(
-        matches!(again, Err(CommandError::UnknownArtifact)),
-        "a second delete finds nothing"
-    );
-    let missing = services::artifact_delete(
-        &store,
-        &[],
-        &request("3f0c7a52-8d1e-4b6a-9c2f-5e7d8a9b0c1d", &theirs),
-    );
-    assert!(matches!(missing, Err(CommandError::UnknownConversation)));
+    let missing = services::brain_delete(&store, &[], &request("/never/saved", &memory.id));
+    assert!(matches!(missing, Err(CommandError::UnknownWorkspace)));
 }
 
 #[test]

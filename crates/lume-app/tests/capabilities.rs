@@ -56,14 +56,12 @@ fn the_first_slice_is_the_commands_of_the_contract() {
             "brain_update",
             "suggestions_create",
             "suggestions_status",
-            "models_set_bindings",
             "models_bindings_get",
             "models_set_default_model",
             "ai_save_assistant",
             "conversations_delete",
             "workspace_remove",
             "brain_delete",
-            "artifacts_delete",
             "conversations_create",
             "conversations_list",
             "workspace_set_favorite",
@@ -77,7 +75,6 @@ fn the_first_slice_is_the_commands_of_the_contract() {
             "provider_chat_send",
             "provider_chat_cancel",
             "file_changes_list",
-            "file_change_propose",
             "file_change_approve",
             "file_change_reject",
             "file_change_undo",
@@ -110,7 +107,9 @@ fn the_first_slice_is_the_commands_of_the_contract() {
             "project_index_summary",
             "project_index_start",
             "project_index_cancel",
-            "project_index_search"
+            "project_index_search",
+            "conversation_messages",
+            "brain_list"
         ]
     );
 }

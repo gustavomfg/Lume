@@ -63,6 +63,23 @@ pub fn revoke(
     write(store, request, "")
 }
 
+/// Removes the consent of a project that leaves the list, so adding its folder again asks for it again. A project that never
+/// consented has no setting, and gets none.
+pub fn forget(store: &Store, workspace: &str) -> Result<(), CommandError> {
+    let setting = setting_of(workspace);
+    let stored = store
+        .settings()
+        .value(&setting)
+        .map_err(|_| CommandError::Persistence)?;
+    if stored.is_none_or(|value| value.is_empty()) {
+        return Ok(());
+    }
+    store
+        .settings()
+        .set(&BTreeMap::from([(setting, String::new())]))
+        .map_err(|_| CommandError::Persistence)
+}
+
 fn write(
     store: &Mutex<Store>,
     request: ProjectConsentRequest,
