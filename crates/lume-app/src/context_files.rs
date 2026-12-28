@@ -29,6 +29,7 @@ use lume_core::limits::provider_context::{
     DEFAULT_MODEL_CONTEXT_TOKENS, MAXIMUM_FILE_BYTES, MAXIMUM_IGNORE_FILE_BYTES,
     MAXIMUM_LISTED_EXCLUSIONS, MAXIMUM_SELECTED_FILES, MAXIMUM_TREE_ENTRIES,
 };
+use lume_core::undo::is_retained_name;
 use lume_db::store::Store;
 use serde::{Deserialize, Serialize};
 
@@ -272,7 +273,9 @@ pub fn walk_within(
             } else {
                 format!("{folder}/{name}")
             };
-            if metadata.file_type().is_symlink() {
+            // What a protected undo moved aside is not part of the project: it is neither listed nor counted.
+            let retained = path.rsplit('/').next().is_some_and(is_retained_name);
+            if metadata.file_type().is_symlink() || retained {
                 continue;
             }
             if metadata.is_dir() {

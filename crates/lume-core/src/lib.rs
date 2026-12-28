@@ -24,6 +24,7 @@ pub mod suggestion_analysis;
 pub mod suggestions;
 pub mod symbol_scan;
 pub mod text;
+pub mod undo;
 pub mod validation;
 pub mod validation_run;
 pub mod wire;
