@@ -6,6 +6,7 @@ mod clock;
 mod codec;
 pub mod diagnostics;
 pub mod file_log;
+pub mod index_store;
 pub mod migrations;
 pub mod observer;
 pub mod persistence;
