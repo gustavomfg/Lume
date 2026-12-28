@@ -15,8 +15,13 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use crate::clock::iso_now;
+use crate::repositories::artifacts::Artifacts;
+use crate::repositories::conversations::Conversations;
+use crate::repositories::model_catalog::ModelCatalog;
 use crate::repositories::settings::Settings;
-use crate::{Error, Result, transaction};
+use crate::repositories::suggestions::Suggestions;
+use crate::repositories::workspace_model_bindings::ModelBindings;
+use crate::{Error, Result, migrations, transaction};
 
 /// The longest text one column accepts from a backup, in UTF-16 code units.
 const MAX_IMPORT_TEXT_UNITS: usize = 10_000_000;
@@ -35,8 +40,13 @@ const DELETE_SCOPED_SQL: &str = "DELETE FROM workspace_model_bindings;
     DELETE FROM conversations;
     DELETE FROM workspaces;
     DELETE FROM workspace_memory;";
-const DELETE_FULL_SQL: &str =
-    "DELETE FROM model_catalog; DELETE FROM provider_configs; DELETE FROM settings;";
+/// The references to the vault stay: they name secrets of this computer, a backup never carries them, and without them a
+/// saved key could not be found again. Every other runtime setting goes, the consents of the projects included.
+const DELETE_FULL_SQL: &str = "DELETE FROM model_catalog; DELETE FROM provider_configs;
+    DELETE FROM settings WHERE key NOT LIKE 'maintenance.secret.%';";
+/// The prefix of the settings the runtime owns. An export never holds one, so a document that does is refused: it could
+/// otherwise grant a consent, or name a secret, that nobody gave on this computer.
+const RUNTIME_SETTING_PREFIX: &str = "maintenance.";
 /// The collections of a backup and the query that reads each one. The order is the order of the
 /// export document.
 const EXPORT_QUERIES: [(&str, &str); 12] = [
@@ -342,6 +352,7 @@ impl<'a> Backup<'a> {
                     &data.workspace_model_bindings,
                 )?;
                 if let Some(settings) = &data.settings {
+                    refuse_runtime_settings(settings)?;
                     Settings::new(conn).set(settings)?;
                 }
             }
@@ -362,6 +373,35 @@ impl<'a> Backup<'a> {
         }
         Ok(items)
     }
+}
+
+/// Checks that `data` can be imported whole, without touching the database of the application: it is imported into an empty
+/// one in memory, with the same schema and rules, and the rows that hold JSON are read back.
+pub fn check_import(data: &ImportData, scope: ImportScope) -> Result<()> {
+    let mut conn = Connection::open_in_memory()?;
+    conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+    migrations::migrate_latest(&mut conn, 0)?;
+    Backup::new(&conn).import(data, scope)?;
+    for conversation in Conversations::new(&conn).list()? {
+        Conversations::new(&conn).list_messages(&conversation.id)?;
+        Artifacts::new(&conn).list(&conversation.id)?;
+        Suggestions::new(&conn).list(&conversation.id)?;
+    }
+    ModelBindings::new(&conn).list()?;
+    ModelCatalog::new(&conn).list(None)?;
+    Ok(())
+}
+
+fn refuse_runtime_settings(settings: &BTreeMap<String, String>) -> Result<()> {
+    if settings
+        .keys()
+        .any(|key| key.starts_with(RUNTIME_SETTING_PREFIX))
+    {
+        return Err(Error::Message(
+            "O backup traz uma configuração interna do Lume.".to_string(),
+        ));
+    }
+    Ok(())
 }
 
 fn row_object(row: &Row<'_>, names: &[String]) -> Result<Map<String, Value>> {

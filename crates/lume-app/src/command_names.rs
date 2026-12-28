@@ -53,6 +53,14 @@ pub const VAULT_RESET: &str = "vault_reset";
 pub const LOCAL_PROVIDERS_LIST: &str = "local_providers_list";
 pub const LOCAL_PROVIDER_SET_ENABLED: &str = "local_provider_set_enabled";
 pub const LOCAL_PROVIDER_MODELS: &str = "local_provider_models";
+pub const DATA_EXPORT: &str = "data_export";
+pub const DATA_IMPORT_OPEN: &str = "data_import_open";
+pub const DATA_IMPORT_CONFIRM: &str = "data_import_confirm";
+pub const DATA_IMPORT_CANCEL: &str = "data_import_cancel";
+pub const DATA_COPIES_LIST: &str = "data_copies_list";
+pub const DATA_COPY_CREATE: &str = "data_copy_create";
+pub const RECOVERY_STATUS: &str = "recovery_status";
+pub const RECOVERY_RESTORE: &str = "recovery_restore";
 
 pub const ALL: &[&str] = &[
     SETTINGS_GET,
@@ -106,4 +114,12 @@ pub const ALL: &[&str] = &[
     LOCAL_PROVIDERS_LIST,
     LOCAL_PROVIDER_SET_ENABLED,
     LOCAL_PROVIDER_MODELS,
+    DATA_EXPORT,
+    DATA_IMPORT_OPEN,
+    DATA_IMPORT_CONFIRM,
+    DATA_IMPORT_CANCEL,
+    DATA_COPIES_LIST,
+    DATA_COPY_CREATE,
+    RECOVERY_STATUS,
+    RECOVERY_RESTORE,
 ];

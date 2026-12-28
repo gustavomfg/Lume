@@ -98,7 +98,15 @@ fn the_first_slice_is_the_commands_of_the_contract() {
             "vault_reset",
             "local_providers_list",
             "local_provider_set_enabled",
-            "local_provider_models"
+            "local_provider_models",
+            "data_export",
+            "data_import_open",
+            "data_import_confirm",
+            "data_import_cancel",
+            "data_copies_list",
+            "data_copy_create",
+            "recovery_status",
+            "recovery_restore"
         ]
     );
 }

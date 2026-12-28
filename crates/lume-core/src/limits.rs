@@ -204,3 +204,9 @@ pub mod local_provider {
     /// The most entries a list may hold. A longer list is refused, not cut.
     pub const MAXIMUM_MODELS: usize = 500;
 }
+
+/// Limits of the backup file (Ajustes › Dados). The file is read whole and checked in memory, so one cap covers the export
+/// and the import: an export over it is refused, since it could not be imported again.
+pub mod data_backup {
+    pub const MAXIMUM_FILE_BYTES: u64 = 64 * 1024 * 1024;
+}
