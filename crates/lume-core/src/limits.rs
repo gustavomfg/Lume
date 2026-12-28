@@ -6,17 +6,8 @@
 /// Current SQLite schema version: the number of files in `lume-db/src/migrations`.
 pub const DATABASE_SCHEMA_VERSION: u64 = 1;
 
-pub mod renderer {
-    pub const ACTIVITIES: u64 = 300;
-    pub const ACTIVITY_DETAIL_CHARACTERS: u64 = 64_000;
-    pub const CHAT_MESSAGES: u64 = 200;
-    pub const STREAM_CHARACTERS: u64 = 2_000_000;
-}
-
 pub mod persistence {
     pub const ASSISTANT_CHARACTERS: u64 = 2_000_000;
-    pub const DOCUMENT_CHARACTERS: u64 = 2_000_000;
-    pub const DOCUMENT_NAME_CHARACTERS: u64 = 200;
     pub const METADATA_CHARACTERS: u64 = 500_000;
     /// The longest brain memory content, in UTF-16 units after trimming.
     pub const BRAIN_MEMORY_CHARACTERS: u64 = 8_000;
@@ -24,25 +15,8 @@ pub mod persistence {
     pub const SUGGESTION_RESULT_CHARACTERS: u64 = 20_000;
 }
 
-/// Byte limits for files read from an authorized workspace.
-pub mod workspace_read {
-    pub const ATTACHMENT_BYTES: u64 = 1_000_000;
-    pub const WORKSPACE_CONTEXT_BYTES: u64 = 256_000;
-    pub const PROJECT_METADATA_BYTES: u64 = 256_000;
-    pub const PACKAGE_METADATA_BYTES: u64 = 1_000_000;
-    pub const CODE_INDEX_BYTES: u64 = 8_000_000;
-    pub const SUGGESTION_HISTORY_BYTES: u64 = 1_000_000;
-    pub const DOCUMENT_BYTES: u64 = 2_000_000;
-}
-
 pub mod code_intelligence {
     pub const MAX_FILES: u64 = 50_000;
-    pub const MAX_EXCLUSIONS: u64 = 2_000;
-    pub const MAX_TRAVERSAL_ENTRIES: u64 = 250_000;
-    pub const MAX_INDEXED_FILE_BYTES: u64 = 8_000_000;
-    pub const MAX_PARSE_BYTES: u64 = 2_000_000;
-    pub const MAX_OUTPUT_CHARACTERS: u64 = 20_000;
-    pub const MAX_ERROR_CHARACTERS: u64 = 2_000;
     pub const MAX_QUERY_RESULTS: u64 = 100;
 }
 
@@ -67,21 +41,7 @@ pub mod engineering_intelligence {
     pub const MAX_EVIDENCE_DETAIL_CHARACTERS: u64 = 4_000;
 }
 
-pub mod ui_timing {
-    pub const STREAM_FLUSH_MS: u64 = 80;
-    pub const ACTIVITY_FLUSH_MS: u64 = 150;
-    pub const DIAGNOSTICS_INTERVAL_MS: u64 = 10_000;
-}
-
-pub mod renderer_performance_budgets {
-    pub const STARTUP_MS: u64 = 5_000;
-    pub const CONVERSATION_LOAD_MS: u64 = 2_000;
-    pub const LONG_TASK_MS: u64 = 50;
-}
-
 pub mod collection_page {
-    pub const CONVERSATIONS: u64 = 100;
-    pub const ARTIFACTS: u64 = 50;
     pub const SUGGESTIONS: u64 = 50;
     pub const BRAIN_MEMORIES: u64 = 50;
     pub const VALIDATION: u64 = 20;
