@@ -18,6 +18,7 @@ mod select;
 mod settings;
 mod settings_panel;
 mod sidebar;
+mod suggestion_form;
 mod suggestions_panel;
 mod theme;
 mod workspaces;
