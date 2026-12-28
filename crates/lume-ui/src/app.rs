@@ -10,6 +10,7 @@ use crate::changes_panel;
 use crate::chat_panel;
 use crate::context_picker;
 use crate::dom;
+use crate::index_panel;
 use crate::ipc;
 use crate::model_picker;
 use crate::provider::ProviderView;
@@ -99,6 +100,7 @@ pub fn App() -> impl IntoView {
     // Construir and Documentar show their changes, and the conversation of the mode is one tab away.
     let work_tab = RwSignal::new(WorkTab::Changes);
     suggestions.watch();
+    let index = index_panel::IndexState::new(shared);
     // The question is asked in the mode on screen, so its agent and its rule are that mode's.
     Effect::new(move |_| chat.set_mode(mode_key(mode.get())));
     // The findings line under an answer opens Sugestões.
@@ -312,6 +314,31 @@ pub fn App() -> impl IntoView {
                                 })}
                             </button>
                         })}
+                        {move || (mode.get() == Mode::Review).then(|| view! {
+                            <button
+                                class=move || {
+                                    if review_tab.get() == ReviewTab::Index {
+                                        "icon-btn row lamp is-active"
+                                    } else {
+                                        "icon-btn row lamp"
+                                    }
+                                }
+                                type="button"
+                                aria-label="Índice do projeto"
+                                title="Índice do projeto"
+                                data-testid="open-index"
+                                aria-pressed=move || (review_tab.get() == ReviewTab::Index).to_string()
+                                on:click=move |_| review_tab.update(|tab| {
+                                    *tab = if *tab == ReviewTab::Index {
+                                        ReviewTab::Conversation
+                                    } else {
+                                        ReviewTab::Index
+                                    }
+                                })
+                            >
+                                {search_icon()}
+                            </button>
+                        })}
                         {move || (mode.get() != Mode::Review).then(|| view! {
                             <button
                                 class=move || {
@@ -353,6 +380,7 @@ pub fn App() -> impl IntoView {
                                     Mode::Review => match review_tab.get() {
                                         ReviewTab::Conversation => chat_panel::thread(chat).into_any(),
                                         ReviewTab::Suggestions => suggestions_panel::panel(suggestions, context).into_any(),
+                                        ReviewTab::Index => index_panel::panel(index).into_any(),
                                     },
                                     Mode::Build => match work_tab.get() {
                                         WorkTab::Conversation => chat_panel::thread(chat).into_any(),
@@ -399,6 +427,8 @@ fn mode_key(mode: Mode) -> &'static str {
 enum ReviewTab {
     Conversation,
     Suggestions,
+    /// The project's local index, which the magnifier in the top bar opens.
+    Index,
 }
 
 fn lamp_icon() -> impl IntoView {
@@ -455,6 +485,15 @@ fn sun_icon() -> impl IntoView {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4" />
             <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+        </svg>
+    }
+}
+
+fn search_icon() -> impl IntoView {
+    view! {
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.8-3.8" />
         </svg>
     }
 }
