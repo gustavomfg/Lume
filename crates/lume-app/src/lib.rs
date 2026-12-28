@@ -13,6 +13,7 @@ pub mod context_files;
 pub mod credentials;
 pub mod error;
 pub mod file_changes;
+pub mod library;
 pub mod logging;
 pub mod model_catalog;
 pub mod navigation;
@@ -76,6 +77,7 @@ pub fn command_handler<R: Runtime>()
         commands::agents_list,
         commands::agents_set,
         commands::agents_restore,
+        library::conversation_messages,
     ]
 }
 

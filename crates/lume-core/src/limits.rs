@@ -193,3 +193,9 @@ pub mod file_change {
     /// The most changes one answer of the assistant may propose. Blocks past it are refused.
     pub const MAXIMUM_PROPOSALS: usize = 5;
 }
+
+/// Limits of the pages of the project's library.
+pub mod library {
+    /// The most messages one page of a conversation carries. A message holds every answer of its question, so a page is short.
+    pub const MESSAGE_PAGE: usize = 20;
+}

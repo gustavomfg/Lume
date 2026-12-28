@@ -30,6 +30,7 @@ use lume_core::suggestions::{
     review_comparison_markdown,
 };
 use lume_core::validation::uuid_text;
+use lume_db::repositories::conversations::NEW_CONVERSATION_TITLE;
 use lume_db::repositories::workspaces::WorkspaceRow;
 use lume_db::store::{AssistantTurn, Store, TurnArtifact};
 
@@ -511,7 +512,7 @@ fn reply_title() -> String {
 
 /// Stores an assistant reply with its metadata, and the artifacts the metadata names: one per listed file, and a report
 /// for a diff. The conversation and its project are checked as in a conversation write. The reply comes back as the
-/// stored message.
+/// stored message. A conversation without a name takes one from the question the metadata keeps.
 pub fn ai_save_assistant(
     store: &Store,
     blocked: &[PathBuf],
@@ -545,6 +546,14 @@ pub fn ai_save_assistant(
             artifacts: &artifacts,
         })
         .map_err(|_| CommandError::Persistence)?;
+    if conversation.title == NEW_CONVERSATION_TITLE
+        && let Some(question) = question_of(request.metadata.as_ref())
+    {
+        // The answer is stored already: a name that cannot be written leaves the default one, and is not a failed save.
+        let _ = store
+            .conversations()
+            .rename_from_prompt(&conversation.id, question);
+    }
     Ok(Message {
         id: stored.id,
         conversation_id: stored.conversation_id,
@@ -553,6 +562,11 @@ pub fn ai_save_assistant(
         metadata: stored.metadata,
         created_at: stored.created_at,
     })
+}
+
+/// The question a saved answer replies to, as the interface keeps it in the metadata.
+fn question_of(metadata: Option<&serde_json::Value>) -> Option<&str> {
+    metadata?.get("question")?.as_str()
 }
 
 /// Deletes a conversation with its messages and artifacts, which the store's foreign keys remove with it. The id must be a
@@ -615,19 +629,21 @@ pub fn brain_delete(
     }
 }
 
-/// One page of conversations after the cursor of the request. The store is asked for one row more than the
+/// One page of the conversations of an authorized project, after the cursor of the request. The store is asked for one row more than the
 /// limit: that extra row says whether another page exists, and it is not returned.
 pub fn conversations_page(
     store: &Store,
+    blocked: &[PathBuf],
     request: &ConversationPageRequest,
 ) -> Result<ConversationPage, CommandError> {
+    authorized_workspace(store, blocked, &request.workspace)?;
     let after = request
         .cursor
         .as_ref()
         .map(|cursor| (cursor.updated_at.as_str(), cursor.id.as_str()));
     let mut rows = store
         .conversations()
-        .page_after(after, request.limit + 1)
+        .page_after(&request.workspace, after, request.limit + 1)
         .map_err(|_| CommandError::Persistence)?;
     let has_more = rows.len() > request.limit;
     rows.truncate(request.limit);

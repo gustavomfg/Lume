@@ -49,6 +49,7 @@
     "allow-agents-set",
     "allow-agents-restore",
     "allow-vault-status",
-    "allow-vault-reset"
+    "allow-vault-reset",
+    "allow-conversation-messages"
   ]
 }

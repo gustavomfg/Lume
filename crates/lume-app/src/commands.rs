@@ -961,8 +961,8 @@ pub async fn ai_save_assistant(
     .await
 }
 
-/// Removes a project's record with its conversations and their history. The argument is the project path, as a string.
-/// Nothing is removed from the folder.
+/// Removes a project's record with what is tied to its path, such as its memories and its model. Its conversations stay in
+/// the store. The argument is the project path, as a string. Nothing is removed from the folder.
 #[tauri::command]
 pub async fn workspace_remove(
     state: State<'_, Persistence>,
@@ -997,8 +997,8 @@ pub async fn workspace_set_favorite(
     .await
 }
 
-/// One page of conversations. The argument is a page request: a required limit from 1 to 500, and the
-/// cursor of the previous page. The unpaginated list is not a command.
+/// One page of the conversations of a project. The argument is a page request: the project, a required limit from 1 to 500,
+/// and the cursor of the previous page. The unpaginated list is not a command.
 #[tauri::command]
 pub async fn conversations_list(
     state: State<'_, Persistence>,
@@ -1011,7 +1011,7 @@ pub async fn conversations_list(
     blocking(move || {
         measured(observer.as_ref(), "conversations.page", || {
             let guard = lock(&store)?;
-            services::conversations_page(&guard, &request)
+            services::conversations_page(&guard, &default_blocked_roots(), &request)
         })
     })
     .await
@@ -1122,11 +1122,11 @@ fn open_vault(paths: &credentials::VaultPaths) -> Result<ProviderCredentialVault
     credentials::open_vault(paths)
 }
 
-fn lock(store: &Mutex<Store>) -> Result<MutexGuard<'_, Store>, CommandError> {
+pub(crate) fn lock(store: &Mutex<Store>) -> Result<MutexGuard<'_, Store>, CommandError> {
     store.lock().map_err(|_| CommandError::Internal)
 }
 
-async fn blocking<T, F>(work: F) -> Result<T, CommandError>
+pub(crate) async fn blocking<T, F>(work: F) -> Result<T, CommandError>
 where
     T: Send + 'static,
     F: FnOnce() -> Result<T, CommandError> + Send + 'static,

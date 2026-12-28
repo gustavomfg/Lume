@@ -191,11 +191,12 @@ pub mod conversations {
     use serde_json::{Map, Value};
 
     use super::pages::limit_of;
+    use super::workspaces::path_of;
     use crate::contracts::Conversation;
 
     pub use super::pages::{CURSOR_CHARACTERS_MAX, PAGE_LIMIT_MAX, PAGE_LIMIT_MIN};
 
-    const REQUEST_FIELDS: &[&str] = &["limit", "cursor"];
+    const REQUEST_FIELDS: &[&str] = &["workspace", "limit", "cursor"];
 
     /// The key of the last conversation of a page. The next page holds the conversations after it.
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -205,10 +206,11 @@ pub mod conversations {
         pub id: String,
     }
 
-    /// A request for one page. `limit` is required; `cursor` is absent for the first page, and an explicit
-    /// `null` is refused, as the other optional fields of the contracts are.
+    /// A request for one page of the conversations of one project. `workspace` and `limit` are required; `cursor` is absent
+    /// for the first page, and an explicit `null` is refused, as the other optional fields of the contracts are.
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct ConversationPageRequest {
+        pub workspace: String,
         pub limit: usize,
         pub cursor: Option<ConversationCursor>,
     }
@@ -219,17 +221,24 @@ pub mod conversations {
             D: Deserializer<'de>,
         {
             let fields = Map::<String, Value>::deserialize(deserializer)?;
+            let mut workspace = None;
             let mut limit = None;
             let mut cursor = None;
             for (key, value) in fields {
                 match key.as_str() {
+                    "workspace" => workspace = Some(path_of::<D::Error>(value)?),
                     "limit" => limit = Some(limit_of::<D::Error>(value)?),
                     "cursor" => cursor = Some(cursor_of::<D::Error>(value)?),
                     _ => return Err(de::Error::unknown_field(&key, REQUEST_FIELDS)),
                 }
             }
             let limit = limit.ok_or_else(|| de::Error::missing_field("limit"))?;
-            Ok(Self { limit, cursor })
+            let workspace = workspace.ok_or_else(|| de::Error::missing_field("workspace"))?;
+            Ok(Self {
+                workspace,
+                limit,
+                cursor,
+            })
         }
     }
 
@@ -422,7 +431,7 @@ pub mod workspaces {
     }
 
     /// A path of 1 to `PATH_CHARACTERS_MAX` characters. A null, a number or a longer path is refused.
-    fn path_of<E: de::Error>(value: Value) -> Result<String, E> {
+    pub(super) fn path_of<E: de::Error>(value: Value) -> Result<String, E> {
         let Value::String(path) = value else {
             return Err(E::custom("workspace must be a path"));
         };

@@ -94,17 +94,15 @@ fn the_main_window_runs_the_granted_commands() {
         )),
         json!({ "items": [], "hasMore": false, "nextCursor": null })
     );
-    assert_eq!(
-        ok_json(get_ipc_response(
+    let elsewhere = error_of(get_ipc_response(
+        &main,
+        request(
             &main,
-            request(
-                &main,
-                "conversations_list",
-                json!({ "input": { "limit": 10 } })
-            )
-        )),
-        json!({ "items": [], "hasMore": false, "nextCursor": null })
-    );
+            "conversations_list",
+            json!({ "input": { "workspace": "/never/saved", "limit": 10 } }),
+        ),
+    ));
+    assert_eq!(elsewhere["code"], "unknown-workspace");
 }
 
 /// A page request is checked before the store is read. A missing, out-of-range or non-integer limit, an
@@ -118,12 +116,13 @@ fn conversations_list_refuses_page_requests_outside_the_contract() {
 
     for input in [
         json!({ "input": {} }),
-        json!({ "input": { "limit": 0 } }),
-        json!({ "input": { "limit": 501 } }),
-        json!({ "input": { "limit": "10" } }),
-        json!({ "input": { "limit": 10, "offset": 5 } }),
-        json!({ "input": { "limit": 10, "cursor": null } }),
-        json!({ "input": { "limit": 10, "cursor": { "updatedAt": "2026-01-01T00:00:00.000Z" } } }),
+        json!({ "input": { "limit": 10 } }),
+        json!({ "input": { "workspace": "/work/alpha", "limit": 0 } }),
+        json!({ "input": { "workspace": "/work/alpha", "limit": 501 } }),
+        json!({ "input": { "workspace": "/work/alpha", "limit": "10" } }),
+        json!({ "input": { "workspace": "/work/alpha", "limit": 10, "offset": 5 } }),
+        json!({ "input": { "workspace": "/work/alpha", "limit": 10, "cursor": null } }),
+        json!({ "input": { "workspace": "/work/alpha", "limit": 10, "cursor": { "updatedAt": "2026-01-01T00:00:00.000Z" } } }),
         json!({ "input": null }),
     ] {
         let error = error_of(get_ipc_response(
@@ -818,7 +817,7 @@ fn conversations_delete_is_granted_and_checks_its_request() {
         request(
             &main,
             "conversations_list",
-            json!({ "input": { "limit": 10 } }),
+            json!({ "input": { "workspace": saved, "limit": 10 } }),
         ),
     ));
     assert_eq!(
@@ -1348,4 +1347,24 @@ fn assert_refused_by_the_acl(response: Result<InvokeResponseBody, Value>) {
         text.contains("not allowed") || text.contains("not found"),
         "refused by the access control list, got {text}"
     );
+}
+
+/// The library's reads are granted to the main window, and refuse a request outside their contract before the store is read.
+#[test]
+fn the_library_reads_are_granted_and_check_their_requests() {
+    let scratch = Scratch::new("library-acl");
+    let app = app_with_commands(&scratch);
+    let main = window(&app, "main");
+    let code = |command: &str, input: Value| {
+        error_of(get_ipc_response(
+            &main,
+            request(&main, command, json!({ "input": input })),
+        ))["code"]
+            .clone()
+    };
+    let absent = "3f0c7a52-8d1e-4b6a-9c2f-5e7d8a9b0c1d";
+    let page = json!({ "conversationId": absent, "offset": 0, "limit": 5 });
+    assert_eq!(code("conversation_messages", page), "unknown-conversation");
+    let unbounded = json!({ "conversationId": absent, "offset": 0, "limit": 500 });
+    assert_eq!(code("conversation_messages", unbounded), "invalid-input");
 }

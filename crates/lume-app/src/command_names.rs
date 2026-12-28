@@ -47,6 +47,7 @@ pub const AGENTS_SET: &str = "agents_set";
 pub const AGENTS_RESTORE: &str = "agents_restore";
 pub const VAULT_STATUS: &str = "vault_status";
 pub const VAULT_RESET: &str = "vault_reset";
+pub const CONVERSATION_MESSAGES: &str = "conversation_messages";
 
 pub const ALL: &[&str] = &[
     SETTINGS_GET,
@@ -94,4 +95,5 @@ pub const ALL: &[&str] = &[
     AGENTS_RESTORE,
     VAULT_STATUS,
     VAULT_RESET,
+    CONVERSATION_MESSAGES,
 ];

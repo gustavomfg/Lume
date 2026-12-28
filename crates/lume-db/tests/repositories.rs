@@ -359,6 +359,7 @@ fn walk(conversations: &Conversations<'_>, size: usize) -> Vec<String> {
     loop {
         let rows = conversations
             .page_after(
+                "/work/alpha",
                 after.as_ref().map(|(at, id)| (at.as_str(), id.as_str())),
                 size,
             )
@@ -380,6 +381,7 @@ fn keyset_pages_visit_every_conversation_once_in_the_list_order() {
         tick();
     }
     let all = ids(&conversations.list().unwrap());
+    conversations.create("/work/beta").unwrap();
 
     for size in [1, 2, 3, 5, 10] {
         assert_eq!(walk(&conversations, size), all, "pages of {size}");
