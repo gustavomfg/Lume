@@ -593,7 +593,7 @@ impl IndexJob {
 
 /// The files of a walk to read, and the ones left out with the reason of each. The rules are the chat context's, with the
 /// index's own sizes.
-fn candidates(walk: Walk) -> (Vec<WindowEntry>, Vec<DiscoveryExclusion>) {
+pub(crate) fn candidates(walk: Walk) -> (Vec<WindowEntry>, Vec<DiscoveryExclusion>) {
     let mut files = Vec::new();
     let mut exclusions: Vec<DiscoveryExclusion> = walk
         .ignored_paths
@@ -821,7 +821,7 @@ fn unit_of(
 }
 
 /// The SHA-256 of some bytes, in lower-case hexadecimal, from the ring provider that already serves the TLS client.
-fn sha256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     use rustls::crypto::ring::cipher_suite::TLS13_AES_128_GCM_SHA256;
     let rustls::SupportedCipherSuite::Tls13(suite) = TLS13_AES_128_GCM_SHA256 else {
         unreachable!("the suite is a TLS 1.3 one");
@@ -944,11 +944,11 @@ pub fn search(
     })
 }
 
-fn is_allowed(path: &str) -> bool {
+pub(crate) fn is_allowed(path: &str) -> bool {
     is_sendable_path(path) && check_relative_path(path).is_ok()
 }
 
-fn persistence(_: lume_db::Error) -> CommandError {
+pub(crate) fn persistence(_: lume_db::Error) -> CommandError {
     CommandError::Persistence
 }
 
@@ -957,7 +957,7 @@ fn lock(store: &Mutex<Store>) -> Result<MutexGuard<'_, Store>, CommandError> {
 }
 
 /// Now, in the form the store keeps: UTC with milliseconds.
-fn now_iso() -> String {
+pub(crate) fn now_iso() -> String {
     let format = time::macros::format_description!(
         "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z"
     );

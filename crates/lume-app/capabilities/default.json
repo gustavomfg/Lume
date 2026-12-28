@@ -66,6 +66,9 @@
     "allow-project-index-cancel",
     "allow-project-index-search",
     "allow-conversation-messages",
-    "allow-brain-list"
+    "allow-brain-list",
+    "allow-project-health-report",
+    "allow-project-health-evaluate",
+    "allow-project-health-resolve-insight"
   ]
 }
