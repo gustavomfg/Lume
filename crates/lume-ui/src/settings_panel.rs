@@ -5,6 +5,7 @@
 use leptos::prelude::*;
 
 use crate::agents_panel;
+use crate::data_panel;
 use crate::dom;
 use crate::provider_panel;
 use crate::select::{self, Choice};
@@ -243,6 +244,8 @@ pub fn settings_panel(
                     })
                 }}
             </div>
+
+            {data_panel::data_group()}
         </div>
     }
 }

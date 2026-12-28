@@ -109,6 +109,29 @@ extern "C" {
     /// `window.localStorage.setItem`. A storage that is full or blocked throws, which `catch` reports.
     #[wasm_bindgen(catch, js_namespace = ["window", "localStorage"], js_name = setItem)]
     fn storage_set(key: &str, value: &str) -> Result<(), JsValue>;
+
+    /// `window.sessionStorage`, which lives as long as the window. A blocked storage throws, which `catch` reports.
+    #[wasm_bindgen(catch, js_namespace = ["window", "sessionStorage"], js_name = getItem)]
+    fn session_get(key: &str) -> Result<Option<String>, JsValue>;
+
+    #[wasm_bindgen(catch, js_namespace = ["window", "sessionStorage"], js_name = setItem)]
+    fn session_set(key: &str, value: &str) -> Result<(), JsValue>;
+
+    #[wasm_bindgen(catch, js_namespace = ["window", "sessionStorage"], js_name = removeItem)]
+    fn session_remove(key: &str) -> Result<(), JsValue>;
+
+    /// `window.location.reload`, which loads the page of the application again.
+    #[wasm_bindgen(js_namespace = ["window", "location"], js_name = reload)]
+    fn location_reload();
+
+    /// A JavaScript date, read from a text and written for a language in the time zone of the system.
+    type Date;
+
+    #[wasm_bindgen(constructor)]
+    fn new(text: &str) -> Date;
+
+    #[wasm_bindgen(method, js_name = toLocaleString)]
+    fn to_locale_string(this: &Date, locale: &str) -> String;
 }
 
 /// The key under which the glass choice is remembered for this viewer.
@@ -278,4 +301,31 @@ pub fn focused_id() -> String {
     query_selector(":focus")
         .map(|element| element.id())
         .unwrap_or_default()
+}
+
+/// The key of the notice that one page leaves for the page loaded after it.
+const NOTICE_KEY: &str = "lume.notice";
+
+/// Leaves a notice for the page that is loaded next in this window. A refused write loses the notice only.
+pub fn store_notice(notice: &str) {
+    let _ = session_set(NOTICE_KEY, notice);
+}
+
+/// The notice left by the page before this one. It is removed, so it is shown once.
+pub fn take_notice() -> Option<String> {
+    let notice = session_get(NOTICE_KEY).ok().flatten();
+    if notice.is_some() {
+        let _ = session_remove(NOTICE_KEY);
+    }
+    notice
+}
+
+/// Loads the page again, so every view reads its data from the shell again.
+pub fn reload() {
+    location_reload();
+}
+
+/// An ISO 8601 instant as a local date and time in Portuguese.
+pub fn local_date(instant: &str) -> String {
+    Date::new(instant).to_locale_string("pt-BR")
 }
