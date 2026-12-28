@@ -1,6 +1,7 @@
 # Chat com o provedor (beta 1)
 
-Este documento descreve o chat da seção **Revisar** que pergunta sobre um projeto ao OpenRouter. O chat vem **ligado**
+Este documento descreve o chat da seção **Revisar** que pergunta sobre um projeto ao OpenRouter ou a um modelo deste
+computador (Ollama ou LM Studio, veja [Modelos locais](#modelos-locais)). O chat vem **ligado**
 desde que o dono testou a chave na janela real (2026-11-18), e pode ser desligado em **Ajustes**.
 
 ## Estado
@@ -21,13 +22,15 @@ Uma pergunta só é enviada se todas as verificações passarem, nesta ordem:
 1. o interruptor está ligado;
 2. a pergunta tem texto e até 8000 caracteres;
 3. o projeto está salvo, disponível e **autorizado** (um projeto restaurado precisa ser escolhido de novo);
-4. o projeto tem **consentimento** para o OpenRouter na versão atual do texto de consentimento;
-5. há um **modelo** do OpenRouter para pelo menos um dos agentes da pergunta: o do agente, se ele tiver um próprio, ou o modelo
-   padrão do projeto. Um agente sem modelo falha sozinho, no seu cartão, e os outros respondem;
-6. há uma **chave** salva no cofre do sistema.
+4. se algum agente usa o OpenRouter, o projeto tem **consentimento** para ele na versão atual do texto de consentimento;
+5. há um **modelo** para pelo menos um dos agentes da pergunta: o do agente, se ele tiver um próprio, ou o modelo
+   padrão do projeto. Um agente sem modelo falha sozinho, no seu cartão, e os outros respondem; o mesmo
+   vale para um agente cujo provedor local está desligado;
+6. se algum agente usa o OpenRouter, há uma **chave** salva no cofre do sistema.
 
 A pergunta tem de 1 a 3 agentes (`MAXIMUM_AGENTS_PER_QUESTION`), cada um uma vez; sem lista, responde o agente do modo. As
-verificações 1 a 4 e 6 valem para a pergunta inteira: um projeto sem consentimento recusa todos os agentes. Só então o projeto é
+verificações 1 a 4 e 6 valem para a pergunta inteira: um projeto sem consentimento recusa todos os agentes, mesmo que só um
+deles use o OpenRouter. Só então o projeto é
 lido, **uma vez**, e cada agente faz **a sua** chamada, ao mesmo tempo que os outros: o custo multiplica pelo número de agentes.
 Um agente não vê a resposta de outro, e nenhum agente chama outro. Cada chamada tem os mesmos limites de contexto e de tamanho de
 uma pergunta com um agente. O envio de cada agente contém:
@@ -48,8 +51,25 @@ uma pergunta com um agente. O envio de cada agente contém:
   Y mil do modelo" (multiplicado pelos agentes quando há mais de um) e "Ver lista" mostra o que entrou e o que ficou de fora,
   com o motivo. O consentimento do projeto é da versão `openrouter-v3`, e mostra esses números antes do aceite.
 
-A chave é lida no processo principal e vai no cabeçalho `Authorization` da chamada. Ela não entra no corpo, nos eventos
+A chave é lida no processo principal e vai no cabeçalho `Authorization` da chamada ao OpenRouter, e só dela. Ela não entra no corpo, nos eventos
 enviados à interface, nos erros nem nos logs.
+
+## Modelos locais
+
+Em **Ajustes › Modelo local** a pessoa liga o Ollama (`127.0.0.1:11434`) ou o LM Studio (`127.0.0.1:1234`). Os dois começam
+desligados. Ligar já testa a conexão: o Lume lê a lista de modelos do servidor e mostra "Conectado · N modelos", ou o motivo da
+falha. Um modelo local pode ser o padrão do projeto ou o de um agente, e responde no mesmo fluxo de eventos.
+
+- Uma pergunta só para modelos locais não pede consentimento nem chave, e não lê a lista do OpenRouter: nada sai do
+  computador. A linha do contexto diz o destino ("para Ollama, neste computador"), e o cartão de permissão só aparece quando
+  algum agente usa o OpenRouter. A análise de Sugestões e **Gerar alteração** seguem as mesmas regras.
+- O modelo é escrito `preset@modelo` (`ollama@llama3.2:3b`) no pedido da janela e no agente. No vínculo do projeto, o provedor é
+  o preset. Um identificador sem `@` continua sendo do OpenRouter.
+- Modelos em nuvem do Ollama (`:cloud`, `-cloud`) ficam de fora: eles levariam o projeto para fora do computador.
+- O Lume não sabe a janela de contexto de um modelo local e conta com 32 mil tokens. A API compatível do Ollama não permite
+  definir esse tamanho no pedido; se o servidor estiver configurado com menos, ele pode cortar o contexto sem avisar.
+- Desligar o provedor guarda a escolha do modelo. Enquanto ele está desligado, a pergunta é recusada com `local-provider-off`.
+- A política de rede está em [provider-allowlist-design.md](provider-allowlist-design.md), seção 13.2.
 
 ## Somente leitura
 
@@ -74,6 +94,9 @@ grava o texto da resposta com `ai_save_assistant`. A pergunta não é guardada p
 | `provider_chat_status` | nenhuma | `{ enabled }`; `false` nesta versão |
 | `provider_chat_send` | `{ input: { workspace, question, mode, agents? }, onEvent }`, com `mode` `review`, `build` ou `docs` e `agents` uma lista de 1 a 3 desses, sem repetição | nada, quando as chamadas começaram; os eventos chegam no canal |
 | `provider_chat_cancel` | nenhuma | nada |
+| `local_providers_list` | nenhuma | `[{ preset, name, address, enabled }]` |
+| `local_provider_set_enabled` | `{ input: { preset, enabled } }`, com `preset` `ollama` ou `lm-studio` | a lista, como ficou salva |
+| `local_provider_models` | `{ input: { preset } }` | `[{ id, name }]`, com `id` no formato `preset@modelo` |
 
 Cada evento do canal traz `agent` (o modo do agente da resposta) e o seu `kind`. Os eventos são `agent` (com `name` e `model`), `delta` (com `text`), `proposed` (com `changes`, `refused` e `notice`), `findings`, `done` e `failed` (com `code`). Uma chamada termina com exatamente um
 `done` ou um `failed`, salvo cancelamento; a falha de um agente não encerra os outros. Uma resposta cancelada não envia mais
@@ -97,7 +120,8 @@ responde; uma segunda recebe `chat-busy`.
 - Redirecionamentos são recusados, e o endereço é fixado aos endereços aprovados pela política de rede.
 - Sem proxy do sistema (`no_proxy`); o atualizador habilita proxy no workspace, e o chat não herda isso.
 - Falhas de texto fixo: `provider-unauthorized`, `provider-rate-limited`, `provider-unavailable`, `timeout`,
-  `stream-truncated`, `stream-malformed`, `response-too-large`, `provider-error`, `provider-rejected`, `transport`. Nenhum
+  `stream-truncated`, `stream-malformed`, `response-too-large`, `provider-error`, `provider-rejected`, `transport`. De um modelo local: `local-unreachable`,
+  `local-refused` e `local-provider-off`. Nenhum
   texto do provedor é mostrado; cada falha diz que nada foi salvo.
 
 ## Interface
@@ -111,12 +135,14 @@ de ordem (a interface reordena pelo índice). Cancelar mantém o texto já receb
   binários e limite de tamanho), corpo sem chave, streaming, truncamento, JSON inválido, redirecionamento, IP privado, erro
   sem chave, cancelamento e exclusão mútua.
 - `crates/lume-app/tests/provider_transport.rs`: transporte contra servidor de loopback (19 testes).
+- `crates/lume-app/tests/local_provider.rs`: provedores locais contra um servidor de loopback: configuração salva, linha
+  adulterada, chamada sem `Authorization`, redirecionamento, consentimento e chave só quando há OpenRouter, e a ACL.
 - `crates/lume-app/tests/mode_permissions.rs`: uma regra de permissão por modo (Revisar não grava; Documentar só aceita Markdown; Construir mantém as recusas de caminho).
 - `crates/lume-ui/src/chat.rs`: sessão de uma pergunta, execuções antigas, cancelamento e salvamento (testes nativos).
 - `scripts/check-shell-ui.mjs`: cenário `chat-off-by-default` e cinco cenários com o canal simulado (ordem, salvamento,
   cancelamento, recusa e falha).
 
-**Não verificado:** uma chamada real ao OpenRouter. Todos os testes usam servidor de loopback. Também não foi verificado no
+**Não verificado:** uma chamada real ao OpenRouter, ao Ollama ou ao LM Studio. Todos os testes usam servidor de loopback. Também não foi verificado no
 Windows nem no macOS.
 
 ## O que ainda falta verificar
