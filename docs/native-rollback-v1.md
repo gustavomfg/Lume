@@ -18,28 +18,28 @@ observed. Once structural loss is known, no further workspace mutation is admitt
 These are feature restrictions, not certification of all filesystem versions or
 all application target OS versions. Focused CI exercises Linux x64, macOS
 arm64/APFS and Windows x64/NTFS; packaged validation is a separate gate.
-The application can still capture BEFORE/AFTER, inspect diffs and accept changes
-on unsupported backends. Whole-Build rollback reports unavailable; rejecting a
-file that requires restoration fails explicitly, preserves bytes and records a
-conflicted decision. Manual recovery from checkpoints remains necessary there.
+The shell offers the worker on Linux only. The macOS and Windows backends exist, but no
+restore was checked on a person's own APFS or NTFS volume, so the shell answers
+`UNSUPPORTED` there without starting anything. Changes can still be proposed, approved
+and inspected everywhere.
 Restoring missing directory hierarchies, symlinks, special files, mount crossings,
 special permission bits and files larger than 32 MiB is not supported.
 
 ## Native worker
 
 The worker is the `lume-native` binary (`crates/lume-native`), with one backend per system
-([backends](rust-native-rollback-backends.md)). The shell does not start it yet, so the rules below for its client are
-requirements, not a description of running code.
+([backends](rust-native-rollback-backends.md)). The shell's client is `crates/lume-app/src/rollback_worker.rs`, and
+"Desfazer" uses it through `protected_undo.rs` ([below](#desfazer-in-the-shell)).
 
-Only the main process starts this trusted executable, with `shell: false` and a
-minimal environment. The renderer receives no native handle or generic filesystem
+Only the main process starts this trusted executable, without a shell and with an
+empty environment. It is looked for only beside the application's own executable, as a
+regular file. The renderer receives no native handle or generic filesystem
 API. One worker owns one bounded rollback operation, including its root, current
 parent, observed file, staged source and journal capabilities. Commands
 are serialized. A lost response/transport or 15-second command deadline means
 `UNKNOWN`; shutdown closes workers with a bounded one-second grace interval.
 Shutdown also advances an in-memory admission epoch and disposes the service
-owner. File/whole-Build requests retain the epoch captured before queueing or
-asynchronous preparation. They cannot start a new helper after cleanup overtakes
+owner. An undo request retains the epoch captured before it is queued. They cannot start a new helper after cleanup overtakes
 them. The epoch is a lifecycle cutoff, not a persisted filesystem capability.
 
 Linux root/parent acquisition uses `openat2` beneath/no-symlink/no-magic-link
@@ -47,8 +47,8 @@ constraints; parents additionally disallow mount crossings. Mutations use retain
 directory descriptors and single entry names. Fresh pathname observations can
 revoke authority but cannot replace retained capabilities. Root/parent substitution
 therefore cannot redirect a mutation to a newly substituted directory.
-Read-only root custody spans asynchronous preflight and all decisions of a
-whole-Build rollback; native acquisition must match that still-retained object.
+The client holds the project folder open from before its authorization is checked until
+the operation ends; native acquisition must match that still-retained object.
 A replacement with identical AFTER bytes is not a newly authorized root. The
 retained descriptor also prevents identity recycling during this preparation.
 
@@ -102,12 +102,12 @@ certification.
 
 Displaced entries stay in their acquired parent as
 `.lume-rollback-<operation>-<file>.after`. This avoids cross-volume copy/delete
-and preserves external hardlink aliases. They are excluded from indexing,
-checkpoint capture and watcher notifications. They are not automatically deleted
+and preserves external hardlink aliases. They are left out of the project walk that the index, the
+context tree and the chat context share, and no change may name one. They are not automatically deleted
 on success or failure. No automatic retention/GC policy is introduced here.
 
-An ordered `steps.jsonl` and diagnostic `operation.json` live in the private
-checkpoint store's `rollback/<operation>` directory, separate from project paths.
+An ordered `steps.jsonl` and diagnostic `operation.json` live in
+`<data folder>/rollback/<operation>` (folders 0700, files 0600), separate from project paths.
 The operation records intent before displacement/publication, verification after
 each file, retained entry labels and the observed outcome. A failed journal write
 prevents the next mutation. Snapshot writes can be incomplete on crash; the
@@ -118,22 +118,42 @@ The append log stores compact per-step observations, not repeated cumulative
 snapshots. Entries are limited to 64 KiB and the diagnostic snapshot to 1 MiB;
 exceeding a journal budget aborts further mutations rather than dropping evidence.
 
-Only individually verified files appear in `restored`. A later conflict preserves
-earlier restorations as partial work; no automatic compensation or destructive
-pathname cleanup runs. `CONFLICT`, `REVOKED`, `UNSUPPORTED` and `UNKNOWN` all map
-to non-successful decisions. Filesystem verification does not commit SQLite:
-decision persistence can still fail, in which case the decision remains conflicted.
-Rollback invoked by Change Control records the reserved decision-operation,
-change and ChangeSet IDs in each journal step. A native journal's `restored`
-status describes filesystem verification only; consult the linked SQLite
-decision operation for decision persistence. A lost commit acknowledgment is
-not a successful decision and does not grant authority to compensate.
+No automatic compensation or destructive pathname cleanup runs. `CONFLICT`,
+`REVOKED`, `UNSUPPORTED` and `UNKNOWN` are never a success. Each journal step names
+the operation, the change and the retained entry, and holds no file content. The step
+`restored` describes filesystem verification only. The state of the change is in
+`file-changes.json`, and saving it can still fail, in which case the change stays
+applied with an unknown result.
 An intent without confirmation means **possibly executed**, not "not executed".
 
 Restart does not replay a worker, numeric descriptor, file identity or path.
-Startup decision reconciliation remains conservative; the journal and retained
+There is no reconciliation at startup: an interrupted undo is shown as unknown. The journal and retained
 bytes are evidence for manual reconciliation, not reusable authority. JSON content
 backup does not include these rollback bytes or operational journals.
+
+## "Desfazer" in the shell
+
+One operation undoes one change, with these commands: `INIT`, `JOURNAL` (started), `OPEN`, `STAGE`, `JOURNAL`
+(displace-intent), `DISPLACE`, `JOURNAL` (publish-intent), `PUBLISH`, `JOURNAL` (restored), `CLOSE`. The undo of a change that
+created its file sends no `STAGE`: `PUBLISH` then verifies the absence, and the file stays as the displaced entry instead of
+being deleted.
+
+- Before a worker starts, the shell checks the project, the path and that the file holds what the approval wrote. A file that
+  changed is refused there (`change-conflict`). The worker repeats the check on the object it holds.
+- `file-changes.json` says "unknown" and names the retained file before the worker starts, and is corrected when the end is
+  known. A shell that stops in between leaves "unknown".
+- `file_change_undo` answers with the change: `undone`, or still `applied` with `undo` (`outcome` and `moved`). The outcomes are
+  `workerMissing`, `unsupported`, `conflict`, `revoked` and `unknown`. `moved` says whether the approved file left its place:
+  `no`, `possibly` or `yes`. Construir and Documentar show both, and the place of every retained file, also after the undo.
+- An attempt that could not run and certainly moved nothing (`workerMissing`, `unsupported`, or `unknown` before `DISPLACE`)
+  makes "Desfazer sem proteção" available (`file_change_undo_unprotected`). It is the undo from before the worker: it checks
+  the file and writes over it, or removes a created file, so an edit made between the two is lost. The person chooses it; the
+  shell refuses it in every other case, and nothing falls back to it.
+- A file with special permission bits and a path through a `.lume` folder are `unsupported` for the worker.
+- When the application closes, no new worker starts, the running one has one second to finish, and then it is killed.
+
+Limits: after an unknown result that did restore the file, the change stays applied and a new undo is a conflict, because
+nothing compares the file with the earlier version. The operation journals and the retained files have no automatic cleanup.
 
 ## Threat-model limits
 
@@ -151,5 +171,5 @@ backend. A passing unsupported-backend test is not working rollback certificatio
 Real-platform source tests and packaged-worker launch checks remain separate;
 unsupported operations must never silently fall back.
 For targeted local filesystem verification, set `LUME_NATIVE_TEST_ROOT` to an
-explicitly created disposable directory and run the native/snapshot tests. Fixtures
+explicitly created disposable directory and run the native tests. Fixtures
 are created beneath it; no existing files are used as rollback targets.

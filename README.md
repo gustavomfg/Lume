@@ -74,7 +74,7 @@ More in [Running the shell locally](docs/rust-shell.md). The checks a change mus
 | `crates/lume-core` | Contracts, rules and limits, without I/O |
 | `crates/lume-db` | SQLite: schema, repositories, backup, recovery |
 | `crates/lume-secrets` | Encrypted credential vault |
-| `crates/lume-native` | File rollback worker, not used by the shell yet |
+| `crates/lume-native` | File rollback worker, used by "Desfazer" on Linux |
 
 Provider keys are encrypted on disk under a master key kept by the operating system, or in a private file on a Unix system
 without a working keyring. They never reach the interface or the logs. The database is not encrypted; on Unix only your
