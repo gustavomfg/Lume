@@ -2953,3 +2953,34 @@ button {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+
+/* Revisar › Saúde do projeto: the checks behind each category, and the evidence of a signal. */
+.health-why {
+  flex: 1 1 100%;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.health-why > summary {
+  width: fit-content;
+  min-height: 28px;
+  padding: 4px 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.health-why > ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}
+
+.health-why > ul > li + li {
+  margin-top: 4px;
+}
+
+.tag--neutral {
+  background: var(--sel);
+  color: var(--muted);
+}
