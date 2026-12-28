@@ -113,6 +113,11 @@ impl IndexControl {
         }
     }
 
+    /// Whether a run of any project is going on.
+    pub fn is_busy(&self) -> bool {
+        self.lock().is_some()
+    }
+
     pub fn is_running(&self, workspace: &str) -> bool {
         self.lock()
             .as_ref()
