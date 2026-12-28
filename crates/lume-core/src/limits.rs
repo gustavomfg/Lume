@@ -193,3 +193,9 @@ pub mod file_change {
     /// The most changes one answer of the assistant may propose. Blocks past it are refused.
     pub const MAXIMUM_PROPOSALS: usize = 5;
 }
+
+/// Limits of the backup file (Ajustes › Dados). The file is read whole and checked in memory, so one cap covers the export
+/// and the import: an export over it is refused, since it could not be imported again.
+pub mod data_backup {
+    pub const MAXIMUM_FILE_BYTES: u64 = 64 * 1024 * 1024;
+}
