@@ -2840,3 +2840,27 @@ button {
 .picker__cancel {
   align-self: flex-start;
 }
+
+/* The controls of a project in the sidebar, and the confirmation of a delete. */
+.project__controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.project .confirm {
+  padding: 8px 10px;
+}
+
+.confirm {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.btn--danger {
+  border-color: var(--bad);
+  color: var(--bad);
+}

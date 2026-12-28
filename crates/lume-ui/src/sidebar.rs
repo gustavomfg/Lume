@@ -8,6 +8,7 @@ use lume_core::contracts::Workspace;
 use crate::chat::ChatStatus;
 use crate::dom;
 use crate::ipc;
+use crate::library_panel;
 use crate::model_picker::CatalogView;
 use crate::provider::{self, KeyStatus, ModelBindingsView, ProviderView, VaultStatus};
 use crate::workspaces::{self, WorkspacesView};
@@ -351,6 +352,7 @@ fn project_item(shared: Shared, workspace: &Workspace) -> impl IntoView {
                     {workspaces::short_path(&workspace.path)}
                 </span>
             </button>
+            {library_panel::project_controls(shared, workspace)}
         </li>
     }
 }
