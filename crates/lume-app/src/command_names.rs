@@ -61,6 +61,10 @@ pub const DATA_COPIES_LIST: &str = "data_copies_list";
 pub const DATA_COPY_CREATE: &str = "data_copy_create";
 pub const RECOVERY_STATUS: &str = "recovery_status";
 pub const RECOVERY_RESTORE: &str = "recovery_restore";
+pub const PROJECT_INDEX_SUMMARY: &str = "project_index_summary";
+pub const PROJECT_INDEX_START: &str = "project_index_start";
+pub const PROJECT_INDEX_CANCEL: &str = "project_index_cancel";
+pub const PROJECT_INDEX_SEARCH: &str = "project_index_search";
 
 pub const ALL: &[&str] = &[
     SETTINGS_GET,
@@ -122,4 +126,8 @@ pub const ALL: &[&str] = &[
     DATA_COPY_CREATE,
     RECOVERY_STATUS,
     RECOVERY_RESTORE,
+    PROJECT_INDEX_SUMMARY,
+    PROJECT_INDEX_START,
+    PROJECT_INDEX_CANCEL,
+    PROJECT_INDEX_SEARCH,
 ];

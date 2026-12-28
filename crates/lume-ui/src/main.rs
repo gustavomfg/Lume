@@ -10,6 +10,7 @@ mod context_picker;
 mod data_panel;
 mod diff;
 mod dom;
+mod index_panel;
 mod ipc;
 mod local_panel;
 mod markdown;

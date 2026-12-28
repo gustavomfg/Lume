@@ -87,6 +87,8 @@ pub struct Walk {
     pub truncated: bool,
     /// How many files and folders the `.gitignore` files and the ignored folders left out. They are not listed.
     pub ignored: usize,
+    /// The paths of the first of them, at most as many as the entries.
+    pub ignored_paths: Vec<String>,
 }
 
 /// The size the context is fitted to: the context window of the smallest model among the agents, and how many agents
@@ -219,12 +221,27 @@ impl Gathered {
 /// Walks the project: files only, in name order, folder by folder, no link followed, ignored folders and what the
 /// `.gitignore` files ignore skipped.
 pub fn walk(root: &Path) -> Result<Walk, CommandError> {
+    let walked = walk_within(root, MAXIMUM_TREE_ENTRIES, &|| false)?;
+    walked.ok_or(CommandError::Internal)
+}
+
+/// Walks the project as [`walk`] does, up to `maximum` files. `stopped` is asked before each folder; once it is true, the
+/// walk ends with nothing.
+pub fn walk_within(
+    root: &Path,
+    maximum: usize,
+    stopped: &dyn Fn() -> bool,
+) -> Result<Option<Walk>, CommandError> {
     let mut entries = Vec::new();
+    let mut ignored_paths = Vec::new();
     let mut folders = vec![String::new()];
     let mut truncated = false;
     let mut ignored = 0;
     let mut rules = IgnoreRules::default();
     while let Some(folder) = folders.pop() {
+        if stopped() {
+            return Ok(None);
+        }
         let directory = if folder.is_empty() {
             root.to_path_buf()
         } else {
@@ -261,15 +278,21 @@ pub fn walk(root: &Path) -> Result<Walk, CommandError> {
             if metadata.is_dir() {
                 if context::is_ignored_relative_path(&path) || rules.is_ignored(&path, true) {
                     ignored += 1;
+                    if ignored_paths.len() < maximum {
+                        ignored_paths.push(path);
+                    }
                 } else {
                     subfolders.push(path);
                 }
             } else if metadata.is_file() {
                 if rules.is_ignored(&path, false) {
                     ignored += 1;
+                    if ignored_paths.len() < maximum {
+                        ignored_paths.push(path);
+                    }
                     continue;
                 }
-                if entries.len() >= MAXIMUM_TREE_ENTRIES {
+                if entries.len() >= maximum {
                     truncated = true;
                     break;
                 }
@@ -293,11 +316,12 @@ pub fn walk(root: &Path) -> Result<Walk, CommandError> {
         // The stack takes the last folder first, so the folders are pushed in reverse to be walked in name order.
         folders.extend(subfolders.into_iter().rev());
     }
-    Ok(Walk {
+    Ok(Some(Walk {
         entries,
         truncated,
         ignored,
-    })
+        ignored_paths,
+    }))
 }
 
 /// The text of a `.gitignore`: a regular file within its cap, read without following a link. Anything else is not read.

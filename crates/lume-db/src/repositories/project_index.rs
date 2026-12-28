@@ -428,11 +428,16 @@ impl<'a> ProjectIndex<'a> {
         let limit = limit
             .unwrap_or(SYMBOLS_DEFAULT_LIMIT)
             .clamp(1, MAX_QUERY_RESULTS as usize);
-        let pattern = format!("%{query}%");
+        // `_` is common in names, and a wildcard of LIKE.
+        let literal = query
+            .replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_");
+        let pattern = format!("%{literal}%");
         let mut statement = self.conn.prepare(&format!(
             "SELECT {SYMBOL_COLUMNS} FROM project_index_symbols \
-             WHERE workspace=?1 AND (?2='' OR lower(name) LIKE lower(?3) \
-               OR lower(COALESCE(qualified_name,'')) LIKE lower(?3)) \
+             WHERE workspace=?1 AND (?2='' OR lower(name) LIKE lower(?3) ESCAPE '\\' \
+               OR lower(COALESCE(qualified_name,'')) LIKE lower(?3) ESCAPE '\\') \
              ORDER BY relative_path, start_line, name LIMIT ?4"
         ))?;
         let rows =
@@ -487,6 +492,44 @@ impl<'a> ProjectIndex<'a> {
              AND (?2 IS NULL OR source_path=?2) ORDER BY source_path, start_line"
         ))?;
         let rows = statement.query_map(params![workspace, relative_path], export_row)?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(Error::from)
+    }
+
+    /// The languages of the source files of a workspace with how many files each has, the most common first.
+    pub fn language_counts(&self, workspace: &str) -> Result<Vec<(String, i64)>> {
+        self.counts(
+            "SELECT language, COUNT(*) AS files FROM project_index_files \
+             WHERE workspace=?1 AND classification='source' AND excluded=0 \
+             GROUP BY language ORDER BY files DESC, language",
+            workspace,
+        )
+    }
+
+    /// The reasons of the exclusions of a workspace with how many each has, the most common first.
+    pub fn exclusion_counts(&self, workspace: &str) -> Result<Vec<(String, i64)>> {
+        self.counts(
+            "SELECT reason, COUNT(*) AS files FROM project_index_exclusions WHERE workspace=?1 \
+             GROUP BY reason ORDER BY files DESC, reason",
+            workspace,
+        )
+    }
+
+    fn counts(&self, sql: &str, workspace: &str) -> Result<Vec<(String, i64)>> {
+        let mut statement = self.conn.prepare(sql)?;
+        let rows = statement.query_map([workspace], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(Error::from)
+    }
+
+    /// The first files of a workspace whose analysis failed, ordered by path.
+    pub fn failed_files(&self, workspace: &str, limit: usize) -> Result<Vec<ProjectIndexFile>> {
+        let mut statement = self.conn.prepare(&format!(
+            "SELECT {FILE_COLUMNS} FROM project_index_files WHERE workspace=?1 AND state='failed' \
+             ORDER BY relative_path LIMIT ?2"
+        ))?;
+        let limit = limit.clamp(1, MAX_FILES as usize);
+        let rows = statement.query_map(params![workspace, limit as i64], file_row)?;
         rows.collect::<rusqlite::Result<Vec<_>>>()
             .map_err(Error::from)
     }

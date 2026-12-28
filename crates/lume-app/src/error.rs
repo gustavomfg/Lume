@@ -105,6 +105,8 @@ pub enum CommandError {
     RestoreFailed,
     /// The database is open, so there is nothing to recover.
     RecoveryNotNeeded,
+    /// A project is already being indexed. The new run is not started.
+    IndexBusy,
 }
 
 impl CommandError {
@@ -158,6 +160,7 @@ impl CommandError {
             Self::UnknownCopy => "unknown-copy",
             Self::RestoreFailed => "restore-failed",
             Self::RecoveryNotNeeded => "recovery-not-needed",
+            Self::IndexBusy => "index-busy",
         }
     }
 
@@ -257,6 +260,7 @@ impl CommandError {
                 "Não foi possível restaurar esta cópia. Os arquivos danificados foram preservados."
             }
             Self::RecoveryNotNeeded => "O banco de dados está aberto. Não há o que recuperar.",
+            Self::IndexBusy => "Já existe uma indexação em andamento.",
         }
     }
 }

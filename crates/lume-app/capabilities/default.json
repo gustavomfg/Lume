@@ -63,6 +63,10 @@
     "allow-data-copies-list",
     "allow-data-copy-create",
     "allow-recovery-status",
-    "allow-recovery-restore"
+    "allow-recovery-restore",
+    "allow-project-index-summary",
+    "allow-project-index-start",
+    "allow-project-index-cancel",
+    "allow-project-index-search"
   ]
 }
