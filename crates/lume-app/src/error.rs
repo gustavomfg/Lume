@@ -107,6 +107,8 @@ pub enum CommandError {
     RecoveryNotNeeded,
     /// A project is already being indexed. The new run is not started.
     IndexBusy,
+    /// The request names an insight that is not open in the project.
+    UnknownInsight,
 }
 
 impl CommandError {
@@ -161,6 +163,7 @@ impl CommandError {
             Self::RestoreFailed => "restore-failed",
             Self::RecoveryNotNeeded => "recovery-not-needed",
             Self::IndexBusy => "index-busy",
+            Self::UnknownInsight => "unknown-insight",
         }
     }
 
@@ -263,6 +266,7 @@ impl CommandError {
             }
             Self::RecoveryNotNeeded => "O banco de dados está aberto. Não há o que recuperar.",
             Self::IndexBusy => "Já existe uma indexação em andamento.",
+            Self::UnknownInsight => "Este ponto não está mais aberto.",
         }
     }
 }

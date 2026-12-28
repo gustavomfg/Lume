@@ -25,7 +25,7 @@ const SEARCH: &str = "project_index_search";
 const QUERY_ID: &str = "index-query";
 
 #[derive(Debug, Clone, PartialEq)]
-enum View<T> {
+pub(crate) enum View<T> {
     /// Nothing was asked for yet.
     Idle,
     Loading,
@@ -200,7 +200,7 @@ impl IndexState {
     }
 }
 
-fn settle<T: DeserializeOwned>(outcome: Outcome) -> View<T> {
+pub(crate) fn settle<T: DeserializeOwned>(outcome: Outcome) -> View<T> {
     let reply = ipc::reply(outcome)
         .and_then(|text| serde_json::from_str(&text).map_err(|_| ipc::invalid_response()));
     match reply {
@@ -569,7 +569,7 @@ fn run_words(run: &IndexRunSummary, running: bool) -> String {
 }
 
 /// `2026-12-28T14:03:09.000Z` as `28/12/2026, 14:03 (UTC)`.
-fn date_words(iso: &str) -> Option<String> {
+pub(crate) fn date_words(iso: &str) -> Option<String> {
     let (date, time) = iso.split_once('T')?;
     let mut parts = date.split('-');
     let (year, month, day) = (parts.next()?, parts.next()?, parts.next()?);

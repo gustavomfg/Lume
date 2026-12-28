@@ -12,6 +12,7 @@ use crate::context_picker;
 use crate::conversations_panel;
 use crate::data_panel;
 use crate::dom;
+use crate::health_panel;
 use crate::index_panel;
 use crate::ipc;
 use crate::library_panel::Area;
@@ -109,6 +110,7 @@ pub fn App() -> impl IntoView {
     let work_tab = RwSignal::new(WorkTab::Changes);
     suggestions.watch();
     let index = index_panel::IndexState::new(shared);
+    let health = health_panel::HealthState::new(shared);
     // The question is asked in the mode on screen, so its agent and its rule are that mode's.
     Effect::new(move |_| chat.set_mode(mode_key(mode.get())));
     // The findings line under an answer opens Sugestões.
@@ -359,6 +361,31 @@ pub fn App() -> impl IntoView {
                                 {search_icon()}
                             </button>
                         })}
+                        {move || (mode.get() == Mode::Review).then(|| view! {
+                            <button
+                                class=move || {
+                                    if review_tab.get() == ReviewTab::Health {
+                                        "icon-btn row lamp is-active"
+                                    } else {
+                                        "icon-btn row lamp"
+                                    }
+                                }
+                                type="button"
+                                aria-label="Saúde do projeto"
+                                title="Saúde do projeto"
+                                data-testid="open-health"
+                                aria-pressed=move || (review_tab.get() == ReviewTab::Health).to_string()
+                                on:click=move |_| review_tab.update(|tab| {
+                                    *tab = if *tab == ReviewTab::Health {
+                                        ReviewTab::Conversation
+                                    } else {
+                                        ReviewTab::Health
+                                    }
+                                })
+                            >
+                                {pulse_icon()}
+                            </button>
+                        })}
                         {move || (mode.get() != Mode::Review).then(|| view! {
                             <button
                                 class=move || {
@@ -407,6 +434,7 @@ pub fn App() -> impl IntoView {
                                         ReviewTab::Conversation => chat_panel::thread(chat).into_any(),
                                         ReviewTab::Suggestions => suggestions_panel::panel(suggestions, context).into_any(),
                                         ReviewTab::Index => index_panel::panel(index).into_any(),
+                                        ReviewTab::Health => health_panel::panel(health, move || review_tab.set(ReviewTab::Index)).into_any(),
                                     },
                                     Mode::Build => match work_tab.get() {
                                         WorkTab::Conversation => chat_panel::thread(chat).into_any(),
@@ -455,6 +483,8 @@ enum ReviewTab {
     Suggestions,
     /// The project's local index, which the magnifier in the top bar opens.
     Index,
+    /// The evaluation of the project from local data, which the pulse in the top bar opens.
+    Health,
 }
 
 fn lamp_icon() -> impl IntoView {
@@ -523,6 +553,14 @@ fn search_icon() -> impl IntoView {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7" />
             <path d="M20 20l-3.8-3.8" />
+        </svg>
+    }
+}
+
+fn pulse_icon() -> impl IntoView {
+    view! {
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12h4l3-8 4 16 3-8h4" />
         </svg>
     }
 }
