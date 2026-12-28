@@ -2836,3 +2836,7 @@ button {
 .form__files {
   width: 100%;
 }
+
+.picker__cancel {
+  align-self: flex-start;
+}
