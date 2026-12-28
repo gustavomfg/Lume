@@ -34,6 +34,7 @@ import http from 'node:http'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
+import { LIBRARY_STORE, installLibraryMock, libraryFlow } from './check-shell-library.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(path.join(root, 'package.json'))
@@ -372,6 +373,7 @@ const SCENARIOS = [
     },
     expectTheme: 'light',
   },
+  { name: 'library', mode: 'ready', theme: 'light', library: true, keyConfigured: true, expectTheme: 'light' },
 ]
 
 const TYPES = {
@@ -1383,6 +1385,7 @@ try {
       conflict: CONFLICT,
       vaultLost: VAULT_LOST_ERROR,
     })
+    if (scenario.library) await page.addInitScript(installLibraryMock, LIBRARY_STORE)
     page.on('pageerror', (error) => result.pageErrors.push(error.message))
     const check = (condition, message) => { if (!condition) result.failures.push(message) }
 
@@ -1400,6 +1403,7 @@ try {
       if (scenario.vault) await vaultFlow(page, check)
       if (scenario.provider && scenario.mode === 'ready') await agentsFlow(page, check)
       if (scenario.mode === 'chat') await chatFlow(page, scenario, check)
+      if (scenario.library) await libraryFlow(page, check)
       const values = page.getByTestId('settings-values')
       const themeButton = page.getByRole('button', { name: /^Usar tema (escuro|claro)$/ })
       const html = page.locator('html')
