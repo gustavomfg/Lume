@@ -20,8 +20,10 @@ pub mod logging;
 pub mod model_catalog;
 pub mod navigation;
 pub mod project_index;
+pub mod protected_undo;
 pub mod provider_chat;
 pub mod provider_transport;
+pub mod rollback_worker;
 pub mod services;
 pub mod startup_recovery;
 pub mod suggestion_analysis;
@@ -66,7 +68,7 @@ fn every_command<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send 
         commands::file_changes_list,
         commands::file_change_approve,
         commands::file_change_reject,
-        commands::file_change_undo,
+        protected_undo::file_change_undo,
         commands::workspace_add,
         commands::provider_chat_set_enabled,
         commands::models_list,
@@ -97,6 +99,7 @@ fn every_command<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send 
         project_index::project_index_search,
         library::conversation_messages,
         library::brain_list,
+        protected_undo::file_change_undo_unprotected,
     ]
 }
 
@@ -153,6 +156,9 @@ pub fn run() {
             app.manage(std::sync::Arc::new(provider_chat::ChatControl::default()));
             app.manage(std::sync::Arc::new(model_catalog::ModelCatalog::default()));
             app.manage(std::sync::Arc::new(project_index::IndexControl::default()));
+            app.manage(std::sync::Arc::new(
+                rollback_worker::RollbackService::beside_application(),
+            ));
             window::create_main_window(app)?;
             Ok(())
         });
@@ -161,6 +167,14 @@ pub fn run() {
     let builder =
         updater::with_plugin(builder, context.config()).expect("the updater configuration is safe");
     builder
-        .run(context)
-        .expect("error while running the Lume shell");
+        .build(context)
+        .expect("error while running the Lume shell")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event
+                && let Some(undo) =
+                    app.try_state::<std::sync::Arc<rollback_worker::RollbackService>>()
+            {
+                undo.shutdown();
+            }
+        });
 }

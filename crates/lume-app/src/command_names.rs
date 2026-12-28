@@ -64,6 +64,7 @@ pub const PROJECT_INDEX_CANCEL: &str = "project_index_cancel";
 pub const PROJECT_INDEX_SEARCH: &str = "project_index_search";
 pub const CONVERSATION_MESSAGES: &str = "conversation_messages";
 pub const BRAIN_LIST: &str = "brain_list";
+pub const FILE_CHANGE_UNDO_UNPROTECTED: &str = "file_change_undo_unprotected";
 
 pub const ALL: &[&str] = &[
     SETTINGS_GET,
@@ -128,4 +129,5 @@ pub const ALL: &[&str] = &[
     PROJECT_INDEX_SEARCH,
     CONVERSATION_MESSAGES,
     BRAIN_LIST,
+    FILE_CHANGE_UNDO_UNPROTECTED,
 ];

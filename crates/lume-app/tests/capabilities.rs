@@ -109,7 +109,8 @@ fn the_first_slice_is_the_commands_of_the_contract() {
             "project_index_cancel",
             "project_index_search",
             "conversation_messages",
-            "brain_list"
+            "brain_list",
+            "file_change_undo_unprotected"
         ]
     );
 }
