@@ -357,4 +357,5 @@ was not. Newest first at the top, then in order of date. Names are the current o
 - A notice lists what this start found interrupted. Nothing is repeated or undone.
 - Known limits: a process that leaves the group survives, and so does a check when Lume gets SIGKILL; Windows runs no check; tools
   inside a virtual environment of the project are not used; a run is not tied to the approved changes.
-- Not checked: real cargo, npm and pytest through the area, the real window, macOS, and a build for Windows.
+- Checked once by hand through the service, on temporary projects: real cargo (check, clippy, test) and npm (test, lint). Not
+  checked: pytest, the real window, macOS, and a build for Windows.

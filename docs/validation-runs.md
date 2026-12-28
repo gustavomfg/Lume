@@ -70,9 +70,9 @@ What this does not cover:
 ## The output
 
 The output is untrusted. The output and the errors are read together. Each line loses its terminal sequences, control characters
-and invisible or direction characters. A private key block is hidden. The log redaction (`log_redaction`) runs next, with two more
-rules: `NAME_TOKEN=value` and the user of an address. The redaction knows shapes of secrets: a password printed alone in a line is
-kept in the database and shown.
+and invisible or direction characters. A private key block is hidden. The credential rules of the log redaction
+(`log_redaction`) run next, so a message such as `error: 'name'` stays, with two more rules: `NAME_TOKEN=value` and the user of
+an address. The redaction knows shapes of secrets: a password printed alone in a line is kept in the database and shown.
 
 Lume keeps the first 12 KiB and the last 36 KiB, with the number of lines left out, and at most 8 KiB of a line. The bound holds in
 memory while the process runs. The latest 20 runs of a project keep their output. The window draws it as text.

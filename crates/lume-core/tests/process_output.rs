@@ -59,6 +59,23 @@ fn secrets_are_hidden_before_the_text_is_kept() {
 }
 
 #[test]
+fn what_a_tool_says_about_an_error_is_kept() {
+    let output = concat!(
+        "error: 'cargo-clippy' is not installed\n",
+        "{\"message\": \"x is not defined\", \"password\": \"hunter2\"}\n",
+        "api_key: 'hunter2'\n",
+    );
+    assert_eq!(
+        kept(output.as_bytes(), 7),
+        concat!(
+            "error: 'cargo-clippy' is not installed\n",
+            "{\"message\": \"x is not defined\", \"[REDACTED]\"}\n",
+            "api_key: [REDACTED]",
+        )
+    );
+}
+
+#[test]
 fn a_long_output_keeps_its_start_and_its_end() {
     let output: String = (0..50_000).map(|line| format!("linha {line}\n")).collect();
     let text = kept(output.as_bytes(), 4_096);
