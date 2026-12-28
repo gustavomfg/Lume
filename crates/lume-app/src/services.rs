@@ -176,7 +176,8 @@ pub fn workspaces_from_rows(rows: Vec<WorkspaceRow>, blocked: &[PathBuf]) -> Vec
 }
 
 /// Saves a folder the person chose as a project. The path must be absolute, an existing folder that can be read, outside
-/// the blocked roots, and not saved already. The checks run before the write, under the store lock the caller holds, so
+/// the blocked roots, and not saved already, unless the saved project is unauthorized: choosing its folder again is how a
+/// restored project is authorized, and its history stays. The checks run before the write, under the store lock the caller holds, so
 /// nothing is written when one fails. The project is saved as opened now and authorized, since the person chose it.
 pub fn workspace_add(
     store: &Store,
@@ -197,7 +198,10 @@ pub fn workspace_add(
                 .unwrap_or("Não foi possível validar a pasta do projeto."),
         ));
     }
-    if workspace_rows(store)?.iter().any(|row| row.path == path) {
+    if workspace_rows(store)?
+        .iter()
+        .any(|row| row.path == path && row.authorized)
+    {
         return Err(CommandError::WorkspaceExists);
     }
     store
