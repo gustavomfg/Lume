@@ -16,6 +16,7 @@ use crate::chat::{self, CreatedConversation, Phase, Session};
 use crate::context_picker;
 use crate::dom;
 use crate::ipc;
+use crate::local_panel;
 use crate::markdown;
 use crate::model_picker;
 use crate::provider::{self, ConsentStatus, ProviderView};
@@ -141,6 +142,11 @@ impl ChatState {
         });
     }
 
+    /// Whether the permission card is asked for. A question that turned local meanwhile needs no permission.
+    fn asks_permission(self) -> bool {
+        self.awaiting.with(Option::is_some) && local_panel::leaves_the_machine(self.shared)
+    }
+
     fn enabled(self) -> bool {
         self.chat_gate() == Gate::Ready
     }
@@ -186,8 +192,32 @@ impl ChatState {
             && !self.busy()
     }
 
+    /// The local provider of the project's model: ready when it is on, or when the model is not a local one. When the agents
+    /// asked have another provider that answers, the project's one does not hold the question back.
+    fn local_gate(self) -> Gate {
+        if local_panel::is_planned(self.shared) {
+            return Gate::Ready;
+        }
+        let preset = self
+            .shared
+            .bindings
+            .with(|bindings| local_panel::project_route(bindings).and_then(|route| route.preset()));
+        match preset.map(|preset| self.shared.local.enabled(preset)) {
+            None | Some(Some(true)) => Gate::Ready,
+            Some(Some(false)) => Gate::Missing,
+            Some(None) => self.shared.local.providers.with(|view| match view {
+                ProviderView::Failed(_) => Gate::Failed,
+                _ => Gate::Loading,
+            }),
+        }
+    }
+
     /// The OpenRouter key, as the shell last said it. The chat sends only when a key is configured.
+    /// A question that only local models answer needs none.
     fn key_gate(self) -> Gate {
+        if !local_panel::leaves_the_machine(self.shared) {
+            return Gate::Ready;
+        }
         self.shared.key.with(|key| match key {
             ProviderView::Ready(status) if status.configured => Gate::Ready,
             ProviderView::Ready(_) => Gate::Missing,
@@ -225,7 +255,11 @@ impl ChatState {
 
     /// The permission of a project, as the shell last said it. A project whose reply has not come, or whose reply is for
     /// another project, is loading.
+    /// Nothing of the project leaves this machine for a local model, so no permission is needed.
     fn permission_of(self, path: &str) -> Gate {
+        if !local_panel::leaves_the_machine(self.shared) {
+            return Gate::Ready;
+        }
         self.consent.with(|consent| match consent {
             Some((known, ProviderView::Ready(status))) if known.as_str() == path => {
                 if status.granted {
@@ -244,6 +278,7 @@ impl ChatState {
     fn may_send(self, path: &str) -> bool {
         self.key_gate() == Gate::Ready
             && self.model_gate() == Gate::Ready
+            && self.local_gate() == Gate::Ready
             && matches!(self.permission_of(path), Gate::Ready | Gate::Missing)
     }
 
@@ -292,7 +327,7 @@ impl ChatState {
         if !self.enabled() || !chat::question_is_sendable(&question) || self.busy() {
             return;
         }
-        if self.key_gate() != Gate::Ready || self.model_gate() != Gate::Ready {
+        if [self.key_gate(), self.model_gate(), self.local_gate()] != [Gate::Ready; 3] {
             return;
         }
         match self.permission_of(&workspace) {
@@ -550,7 +585,7 @@ impl ChatState {
             Some(ProviderView::Ready(Some(bindings))) => bindings
                 .default_binding
                 .as_ref()
-                .map(|model| model.model_id.clone())
+                .map(|model| model.label())
                 .unwrap_or_else(|| "Sem modelo".to_string()),
             _ => "Sem modelo".to_string(),
         })
@@ -573,7 +608,7 @@ pub fn thread(state: ChatState) -> impl IntoView {
                     .sum::<usize>()
             })
         });
-        let awaiting = state.awaiting.with(Option::is_some);
+        let awaiting = state.asks_permission();
         let force = previous != Some(count) || awaiting;
         // The blocks of the answer are drawn by their own effects, after this one: the heights are read in the next frame.
         dom::next_frame(move || {
@@ -1125,7 +1160,7 @@ pub fn composer(state: ChatState) -> impl IntoView {
                     >
                         <span
                             class=move || {
-                                if state.model_gate() == Gate::Ready && state.key_gate() == Gate::Ready {
+                                if [state.model_gate(), state.key_gate(), state.local_gate()] == [Gate::Ready; 3] {
                                     "dot"
                                 } else {
                                     "dot dot--off"
@@ -1221,7 +1256,7 @@ pub fn consent_card(state: ChatState) -> impl IntoView {
         let (Some(path), Some(asked)) = (state.shared.current.get(), state.awaiting.get()) else {
             return ().into_any();
         };
-        if path != asked {
+        if path != asked || !state.asks_permission() {
             return ().into_any();
         }
         let granted = state.permission_of(&path) == Gate::Ready;
@@ -1312,6 +1347,7 @@ fn files_line(plan: Option<(context_picker::Plan, bool)>) -> String {
 enum Need {
     Project,
     ChatOff,
+    LocalOff,
     Key,
     Model,
     Permission,
@@ -1323,6 +1359,7 @@ fn need_of(state: ChatState) -> Option<Need> {
     let path = state.shared.current.get()?;
     let gates = [
         (state.chat_gate(), Need::ChatOff),
+        (state.local_gate(), Need::LocalOff),
         (state.key_gate(), Need::Key),
         (state.model_gate(), Need::Model),
         (state.permission_of(&path), Need::Permission),
@@ -1364,6 +1401,10 @@ fn need_view(state: ChatState) -> AnyView {
         Need::ChatOff => (
             "O chat está desligado. Nada é enviado.",
             Some(("Ligar", Box::new(move || state.turn_on()))),
+        ),
+        Need::LocalOff => (
+            "O provedor local deste modelo está desligado.",
+            Some(("Abrir Ajustes", Box::new(move || shared.open_settings()))),
         ),
         Need::Key => (
             "Falta a chave do OpenRouter.",
@@ -1412,7 +1453,7 @@ fn shield_icon() -> impl IntoView {
 /// What the conversation shows before its first question: the step that is missing first, or the project's own start.
 fn empty_state(state: ChatState) -> AnyView {
     // The permission card takes the place of the start, so the card is in view with the composer under it.
-    if state.turns.with(|turns| !turns.is_empty()) || state.awaiting.with(Option::is_some) {
+    if state.turns.with(|turns| !turns.is_empty()) || state.asks_permission() {
         return ().into_any();
     }
     if state.shared.current.with(Option::is_none) {
@@ -1521,7 +1562,7 @@ fn no_key_view(shared: Shared) -> impl IntoView {
         <section class="empty" data-testid="empty-no-key">
             <div class="empty__icon" aria-hidden="true">{key_icon()}</div>
             <h1 class="empty__title">"Conecte um modelo para começar"</h1>
-            <p class="empty__lead">"Cole a sua chave do OpenRouter. Ela fica no cofre do sistema e nunca volta para a tela."</p>
+            <p class="empty__lead">"Cole a sua chave do OpenRouter. Ela fica no cofre do sistema e nunca volta para a tela. Para usar um modelo deste computador, ligue o Ollama ou o LM Studio em Ajustes."</p>
             <div class="actions">
                 <button class="btn btn--primary" type="button" on:click=move |_| shared.open_settings()>
                     "Adicionar chave"

@@ -11,6 +11,7 @@ use crate::chat_panel;
 use crate::context_picker;
 use crate::dom;
 use crate::ipc;
+use crate::local_panel;
 use crate::model_picker;
 use crate::provider::ProviderView;
 use crate::settings::{self, SettingsView};
@@ -68,6 +69,7 @@ pub fn App() -> impl IntoView {
         suggestions_requests: RwSignal::new(0),
         suggestions_version: RwSignal::new(0),
         agent_edit: RwSignal::new(None),
+        local: local_panel::LocalState::new(),
     };
     let settings_open = shared.settings_open;
 
@@ -368,7 +370,7 @@ pub fn App() -> impl IntoView {
                     </div>
                 </main>
                 {move || in_chat().then(|| view! {
-                    <div class="ctx-dock">{context_picker::summary(context, "ctx-open-chat")}</div>
+                    <div class="ctx-dock">{context_picker::summary(context, context_picker::CHAT_SUMMARY_ID)}</div>
                     {chat_panel::composer(chat)}
                 })}
             </div>

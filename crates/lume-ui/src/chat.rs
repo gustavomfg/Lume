@@ -317,7 +317,7 @@ pub fn switch_words(enabled: bool) -> &'static str {
     if enabled {
         "Ligado. Vão os arquivos escolhidos e a lista de nomes do projeto."
     } else {
-        "Desligado. Nada é enviado ao OpenRouter."
+        "Desligado. Nada é enviado a nenhum modelo."
     }
 }
 
@@ -361,6 +361,15 @@ pub fn stream_failure_words(code: &str) -> &'static str {
         "response-too-large" => "A resposta passou do limite e foi interrompida. Nada foi salvo.",
         "provider-error" | "provider-rejected" => {
             "O OpenRouter não conseguiu responder. Nada foi salvo."
+        }
+        "local-unreachable" => {
+            "O servidor local não respondeu. Veja se o programa está aberto neste computador. Nada foi salvo."
+        }
+        "local-refused" => {
+            "O servidor local recusou a pergunta. Confira se o modelo está instalado e se o contexto cabe nele. Nada foi salvo."
+        }
+        "local-provider-off" => {
+            "O provedor local deste agente está desligado em Ajustes. Nada foi salvo."
         }
         _ => "A resposta foi interrompida por um erro do provedor. Nada foi salvo.",
     }
