@@ -23,7 +23,6 @@ use crate::{Error, Result, transaction};
 
 const INVALID_IMPORTS: &str = "A relação persistida possui nomes importados inválidos.";
 const SYMBOLS_FOR_FILE_LIMIT: usize = 2_000;
-const RUNS_DEFAULT_LIMIT: usize = 20;
 const SYMBOLS_DEFAULT_LIMIT: usize = 100;
 
 const RUN_COLUMNS: &str = "id, workspace, index_version, kind, status, phase, total_files, \
@@ -144,20 +143,6 @@ impl<'a> ProjectIndex<'a> {
         ))?;
         let mut rows = statement.query_map([workspace], run_row)?;
         rows.next().transpose().map_err(Error::from)
-    }
-
-    /// The most recent runs of a workspace. The limit is kept between 1 and 100.
-    pub fn list_runs(&self, workspace: &str, limit: Option<usize>) -> Result<Vec<ProjectIndexRun>> {
-        let limit = limit
-            .unwrap_or(RUNS_DEFAULT_LIMIT)
-            .clamp(1, MAX_QUERY_RESULTS as usize);
-        let mut statement = self.conn.prepare(&format!(
-            "SELECT {RUN_COLUMNS} FROM project_index_runs WHERE workspace=?1 \
-             ORDER BY updated_at DESC LIMIT ?2"
-        ))?;
-        let rows = statement.query_map(params![workspace, limit as i64], run_row)?;
-        rows.collect::<rusqlite::Result<Vec<_>>>()
-            .map_err(Error::from)
     }
 
     /// The files of a workspace, ordered by path. The limit is kept between 1 and 50,000.
@@ -288,10 +273,6 @@ impl<'a> ProjectIndex<'a> {
         })
     }
 
-    pub fn mark_file_state(&self, file: &ProjectIndexFile) -> Result<()> {
-        transaction::run(self.conn, |conn| upsert_file(conn, file))
-    }
-
     /// Removes the files of a workspace that are not among the present paths. Without any present
     /// path, every file of the workspace goes.
     pub fn remove_missing_files(&self, workspace: &str, present_paths: &[String]) -> Result<()> {
@@ -410,43 +391,6 @@ impl<'a> ProjectIndex<'a> {
         })
     }
 
-    /// After a change to some paths, removes the indexed files under them that are gone. A path
-    /// names a file or a directory, and separators and a leading `./` or trailing `/` are ignored.
-    pub fn remove_missing_for_change(
-        &self,
-        workspace: &str,
-        requested_paths: &[String],
-        present_paths: &[String],
-    ) -> Result<()> {
-        transaction::run(self.conn, |conn| {
-            let existing: Vec<String> = {
-                let mut statement = conn
-                    .prepare("SELECT relative_path FROM project_index_files WHERE workspace=?1")?;
-                statement
-                    .query_map([workspace], |row| row.get(0))?
-                    .collect::<rusqlite::Result<Vec<_>>>()?
-            };
-            let present: HashSet<&str> = present_paths.iter().map(String::as_str).collect();
-            let requested: Vec<String> = requested_paths
-                .iter()
-                .filter(|item| !item.is_empty())
-                .map(|item| normalize_requested(item))
-                .collect();
-            let mut statement = conn.prepare(
-                "DELETE FROM project_index_files WHERE workspace=?1 AND relative_path=?2",
-            )?;
-            for path in &existing {
-                let under_change = requested
-                    .iter()
-                    .any(|item| path == item || path.starts_with(&format!("{item}/")));
-                if under_change && !present.contains(path.as_str()) {
-                    statement.execute(params![workspace, path])?;
-                }
-            }
-            Ok(())
-        })
-    }
-
     pub fn list_exclusions(&self, workspace: &str) -> Result<Vec<DiscoveryExclusion>> {
         let mut statement = self.conn.prepare(
             "SELECT relative_path, reason FROM project_index_exclusions WHERE workspace=?1 \
@@ -547,29 +491,6 @@ impl<'a> ProjectIndex<'a> {
             .map_err(Error::from)
     }
 
-    /// Copies the current hash of each local target into the relations that point at it.
-    pub fn refresh_relation_hashes(&self, workspace: &str) -> Result<()> {
-        transaction::run(self.conn, |conn| {
-            conn.execute(
-                "UPDATE project_index_imports SET target_hash=(\
-                   SELECT analyzed_hash FROM project_index_files target \
-                   WHERE target.workspace=project_index_imports.workspace \
-                     AND target.relative_path=project_index_imports.target_path\
-                 ) WHERE workspace=?1 AND target_path IS NOT NULL",
-                [workspace],
-            )?;
-            conn.execute(
-                "UPDATE project_index_exports SET target_hash=(\
-                   SELECT analyzed_hash FROM project_index_files target \
-                   WHERE target.workspace=project_index_exports.workspace \
-                     AND target.relative_path=project_index_exports.target_path\
-                 ) WHERE workspace=?1 AND target_path IS NOT NULL",
-                [workspace],
-            )?;
-            Ok(())
-        })
-    }
-
     pub fn summary(&self, workspace: &str) -> Result<ProjectIndexSummary> {
         let (files, indexed_files, failed_files, unsupported_files) = self.conn.query_row(
             "SELECT COUNT(*), \
@@ -656,13 +577,6 @@ fn detection_time(value: Option<&str>) -> Result<String> {
         Some(value) => Ok(value.to_string()),
         None => iso_now(),
     }
-}
-
-/// A path: separators become `/`, a leading `./` and a trailing `/` are removed.
-fn normalize_requested(value: &str) -> String {
-    let slashes = value.replace('\\', "/");
-    let relative = slashes.strip_prefix("./").unwrap_or(&slashes);
-    relative.strip_suffix('/').unwrap_or(relative).to_string()
 }
 
 /// The imported names, stored as a JSON array of strings.
