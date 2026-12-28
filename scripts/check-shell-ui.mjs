@@ -77,6 +77,8 @@ const PROVIDER_WRITES = ['provider_key_save', 'provider_key_remove', 'provider_c
 const CHAT_COMMANDS = ['provider_chat_send', 'provider_chat_cancel', 'conversations_create', 'ai_save_assistant']
 // The agents' writes: the person saves or restores one agent in Ajustes › Agentes.
 const AGENT_WRITES = ['agents_set', 'agents_restore']
+// The project index: its summary and search, and the run the person starts and may cancel. The index flow checks the payloads.
+const INDEX_COMMANDS = ['project_index_summary', 'project_index_start', 'project_index_cancel', 'project_index_search']
 // The vault's only write: the reset, sent after its confirmation in Ajustes.
 const VAULT_WRITES = ['vault_reset']
 // The words of the vault, copied from crates/lume-ui/src/provider.rs and crates/lume-app/src/error.rs.
@@ -372,6 +374,7 @@ const SCENARIOS = [
     },
     expectTheme: 'light',
   },
+  { name: 'project-index-runs-cancels-and-searches', mode: 'ready', theme: 'light', index: true, expectTheme: 'light' },
 ]
 
 const TYPES = {
@@ -585,6 +588,43 @@ function installMock(config) {
     return Promise.resolve(null)
   }
 
+  // The project index: not indexed at first. A run waits for `__lumeIndexEnd`, and a cancel ends it.
+  const indexState = { overview: { running: false, lastRun: null, files: 0, symbols: 0, languages: [], stack: [], excluded: [], failedFiles: 0, failures: [] }, channel: null, sent: 0 }
+  const indexEvent = (event) => {
+    window.__TAURI_INTERNALS__.runCallback(indexState.channel, { message: event, index: indexState.sent })
+    indexState.sent += 1
+  }
+  const endIndex = (kind) => {
+    indexState.overview = {
+      ...indexState.overview,
+      lastRun: { status: kind === 'done' ? 'completed' : 'cancelled', startedAt: '2026-01-03T10:00:00.000Z', completedAt: '2026-01-03T10:05:00.000Z', note: null },
+      files: 2, symbols: 1, languages: [{ name: 'Rust', files: 2 }], stack: ['Cargo'], excluded: [{ name: 'sensitive', files: 1 }],
+      failedFiles: 1, failures: [{ path: 'src/fechado.rs', message: 'Não foi possível ler o arquivo.' }],
+    }
+    indexEvent({ kind, overview: indexState.overview })
+  }
+  window.__lumeIndexEnd = () => endIndex('done')
+  const answerIndex = (command, payload) => {
+    if (command === 'project_index_summary') return Promise.resolve(indexState.overview)
+    if (command === 'project_index_cancel') {
+      setTimeout(() => endIndex('cancelled'), 0)
+      return Promise.resolve(null)
+    }
+    if (command === 'project_index_start') {
+      Object.assign(indexState, { channel: Number(payload.onEvent.slice('__CHANNEL__:'.length)), sent: 0 })
+      setTimeout(() => { indexEvent({ kind: 'discovering' }); indexEvent({ kind: 'progress', processed: 1, total: 2 }) }, 0)
+      return Promise.resolve(null)
+    }
+    if (payload.input.query === 'falha') return Promise.reject(config.shellError)
+    if (payload.input.query !== 'abrir') return Promise.resolve({ symbols: [], moreSymbols: false, texts: [], moreTexts: false })
+    return Promise.resolve({
+      symbols: [{ path: 'src/mapa.rs', line: 4, kind: 'method', name: 'Mapa.abrir', signature: 'pub fn abrir(&self)' }],
+      moreSymbols: false,
+      texts: [{ path: `src/${'pasta-longa/'.repeat(12)}a.rs`, line: 9, excerpt: '<img src=x onerror="window.__lumeInjected = true"> abrir' }],
+      moreTexts: true,
+    })
+  }
+
   window.__TAURI_INTERNALS__ = {
     transformCallback(callback) {
       callbackCount += 1
@@ -607,6 +647,7 @@ function installMock(config) {
       // The first approval of the Construir scenario meets a file that changed since the proposal.
       if (command === 'file_change_approve' && config.scenario.changes && attempt === 1) return Promise.reject(config.conflict)
       if (command === 'provider_chat_send') return startChat(payload)
+      if (command.startsWith('project_index_')) return answerIndex(command, payload)
       if (command === 'provider_chat_cancel') return cancelChat()
       if (command === 'ai_save_assistant' && config.scenario.chat?.saveFails) return Promise.reject(config.scenario.chat.saveFails)
       // The shell refuses an identifier with no vendor, as the core does.
@@ -676,6 +717,62 @@ async function agentsFlow(page, check) {
     (await editor.locator('textarea').inputValue()) === 'Você responde perguntas sobre o projeto. Use o contexto abaixo e diga quando ele não bastar.',
     'a restore puts the default instruction back in the field',
   )
+}
+
+// Revisar › Índice do projeto: the first run and its cancel, a run to its end with the summary and a failure, and the search,
+// whose matches are drawn as text and fit the smallest window.
+async function indexFlow(page, check) {
+  await page.getByRole('button', { name: 'Revisar', exact: true }).click()
+  await page.getByTestId('open-index').click()
+  const panel = page.getByTestId('project-index')
+  await panel.getByTestId('index-empty').waitFor({ timeout: 8000 })
+  check((await page.getByTestId('open-index').getAttribute('aria-pressed')) === 'true', 'the magnifier is pressed while the index is open')
+  check((await panel.textContent())?.includes('nada é enviado'), 'the index says that nothing is sent')
+
+  await panel.getByRole('button', { name: 'Indexar projeto', exact: true }).click()
+  await panel.getByText('Indexando: 1 de 2 arquivos.', { exact: true }).waitFor({ timeout: 8000 })
+  check((await panel.getByTestId('index-start').count()) === 0, 'a second run cannot start while one goes on')
+  await panel.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  await panel.getByText('Indexação cancelada.', { exact: false }).waitFor({ timeout: 8000 })
+  check((await panel.getByTestId('index-summary').textContent())?.includes('Cancelada em 03/01/2026, 10:05 (UTC)'), 'the summary says the last run was cancelled')
+
+  await panel.getByRole('button', { name: 'Indexar de novo', exact: true }).click()
+  await panel.getByText('Indexando: 1 de 2 arquivos.', { exact: true }).waitFor({ timeout: 8000 })
+  await page.evaluate(() => window.__lumeIndexEnd())
+  await panel.getByText('Indexação concluída.', { exact: true }).waitFor({ timeout: 8000 })
+  const summary = (await panel.getByTestId('index-summary').textContent()) ?? ''
+  check(['Arquivos: 2', 'Rust (2)', 'Cargo', 'sensíveis (1)'].every((words) => summary.includes(words)), 'the summary shows files, languages, stack and exclusions')
+  check((await panel.getByTestId('index-failures').textContent())?.includes('src/fechado.rs'), 'a file that failed is named')
+
+  const field = panel.getByLabel('Buscar no índice', { exact: true })
+  await field.fill('nada')
+  await field.press('Enter')
+  await panel.getByTestId('index-no-results').waitFor({ timeout: 8000 })
+  await field.fill('falha')
+  await field.press('Enter')
+  await panel.getByRole('alert').getByText(SHELL_ERROR.message, { exact: false }).waitFor({ timeout: 8000 })
+  await field.fill('  abrir ')
+  await panel.getByRole('button', { name: 'Buscar', exact: true }).click()
+  await panel.getByTestId('index-symbols').getByText('src/mapa.rs:4', { exact: true }).waitFor({ timeout: 8000 })
+  const texts = panel.getByTestId('index-texts')
+  check((await texts.textContent())?.includes('a.rs:9') && (await texts.textContent())?.includes('<img src=x'), 'a text match shows its line, and its markup as text')
+  check((await texts.locator('img, a').count()) === 0 && !(await page.evaluate(() => window.__lumeInjected)), 'a match makes no image and no link')
+  for (const size of SIZES) {
+    await page.setViewportSize(size)
+    const fits = await page.evaluate(() => {
+      const main = document.querySelector('#main')
+      const modes = document.querySelector('.segmented').getBoundingClientRect()
+      const actions = document.querySelector('.topbar__end').getBoundingClientRect()
+      return main.scrollWidth <= main.clientWidth && document.documentElement.scrollWidth <= window.innerWidth && modes.right <= actions.left && actions.right <= window.innerWidth
+    })
+    check(fits, `the index fits ${size.width}x${size.height}`)
+  }
+
+  const calls = (await page.evaluate(() => window.__lumeCalls ?? [])).filter((call) => call.command.startsWith('project_index_'))
+  const inputs = (command) => calls.filter((call) => call.command === command).map((call) => JSON.stringify(call.payload.input))
+  check(inputs('project_index_start').join() === '{"workspace":"/work/alpha"},{"workspace":"/work/alpha"}', 'each run names its project and nothing else')
+  check(inputs('project_index_search').at(-1) === '{"workspace":"/work/alpha","query":"abrir"}', 'a search sends its project and its text')
+  check(inputs('project_index_cancel').length === 1, 'the cancel is sent once')
 }
 
 // The provider section of Ajustes. The key field is write-only: it is a password field, it is emptied when the key is
@@ -1398,6 +1495,10 @@ try {
       await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
       if (scenario.provider) await providerFlow(page, scenario, check)
       if (scenario.vault) await vaultFlow(page, check)
+      if (scenario.index) {
+        await indexFlow(page, check)
+        await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+      }
       if (scenario.provider && scenario.mode === 'ready') await agentsFlow(page, check)
       if (scenario.mode === 'chat') await chatFlow(page, scenario, check)
       const values = page.getByTestId('settings-values')
@@ -1748,10 +1849,10 @@ try {
         const count = (command) => calls.filter((call) => call.command === command).length
         check(calls.length >= 2, 'the interface calls the shell for settings and projects')
         check(
-          calls.every((call) => [...READ_COMMANDS, 'settings_set', ...PROVIDER_WRITES, ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES].includes(call.command)),
+          calls.every((call) => [...READ_COMMANDS, 'settings_set', ...PROVIDER_WRITES, ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES, ...INDEX_COMMANDS].includes(call.command)),
           'only the read commands, the setting saves, the provider writes and the chat commands are called',
         )
-        const reads = calls.filter((call) => ![...PROVIDER_WRITES, 'settings_set', ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES].includes(call.command))
+        const reads = calls.filter((call) => ![...PROVIDER_WRITES, 'settings_set', ...CHAT_COMMANDS, ...AGENT_WRITES, ...VAULT_WRITES, ...INDEX_COMMANDS].includes(call.command))
         check(
           reads.every((call) =>
             call.command === 'context_tree'
