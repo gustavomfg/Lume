@@ -52,6 +52,10 @@
     "allow-agents-set",
     "allow-agents-restore",
     "allow-vault-status",
-    "allow-vault-reset"
+    "allow-vault-reset",
+    "allow-project-index-summary",
+    "allow-project-index-start",
+    "allow-project-index-cancel",
+    "allow-project-index-search"
   ]
 }

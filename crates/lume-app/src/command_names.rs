@@ -50,6 +50,10 @@ pub const AGENTS_SET: &str = "agents_set";
 pub const AGENTS_RESTORE: &str = "agents_restore";
 pub const VAULT_STATUS: &str = "vault_status";
 pub const VAULT_RESET: &str = "vault_reset";
+pub const PROJECT_INDEX_SUMMARY: &str = "project_index_summary";
+pub const PROJECT_INDEX_START: &str = "project_index_start";
+pub const PROJECT_INDEX_CANCEL: &str = "project_index_cancel";
+pub const PROJECT_INDEX_SEARCH: &str = "project_index_search";
 
 pub const ALL: &[&str] = &[
     SETTINGS_GET,
@@ -100,4 +104,8 @@ pub const ALL: &[&str] = &[
     AGENTS_RESTORE,
     VAULT_STATUS,
     VAULT_RESET,
+    PROJECT_INDEX_SUMMARY,
+    PROJECT_INDEX_START,
+    PROJECT_INDEX_CANCEL,
+    PROJECT_INDEX_SEARCH,
 ];
