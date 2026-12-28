@@ -18,6 +18,7 @@ pub mod local_provider;
 pub mod logging;
 pub mod model_catalog;
 pub mod navigation;
+pub mod project_index;
 pub mod provider_chat;
 pub mod provider_transport;
 pub mod services;
@@ -92,6 +93,10 @@ fn every_command<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send 
         data_backup::data_copy_create,
         startup_recovery::recovery_status,
         startup_recovery::recovery_restore,
+        project_index::project_index_summary,
+        project_index::project_index_start,
+        project_index::project_index_cancel,
+        project_index::project_index_search,
     ]
 }
 
@@ -147,6 +152,7 @@ pub fn run() {
             app.manage(std::sync::Arc::new(data_backup::PendingImport::default()));
             app.manage(std::sync::Arc::new(provider_chat::ChatControl::default()));
             app.manage(std::sync::Arc::new(model_catalog::ModelCatalog::default()));
+            app.manage(std::sync::Arc::new(project_index::IndexControl::default()));
             window::create_main_window(app)?;
             Ok(())
         });

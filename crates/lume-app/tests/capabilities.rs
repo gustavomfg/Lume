@@ -106,7 +106,11 @@ fn the_first_slice_is_the_commands_of_the_contract() {
             "data_copies_list",
             "data_copy_create",
             "recovery_status",
-            "recovery_restore"
+            "recovery_restore",
+            "project_index_summary",
+            "project_index_start",
+            "project_index_cancel",
+            "project_index_search"
         ]
     );
 }

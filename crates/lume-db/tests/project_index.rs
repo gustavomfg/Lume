@@ -459,3 +459,68 @@ fn exclusions_replace_or_merge_by_path() {
         ]
     );
 }
+
+#[test]
+fn a_name_with_an_underscore_is_searched_as_it_is_written() {
+    let db = open("project-index-underscore");
+    let index = ProjectIndex::new(db.connection());
+    let symbols = vec![
+        symbol("s1", "src/app.ts", "read_file"),
+        symbol("s2", "src/app.ts", "readXfile"),
+    ];
+    index
+        .save_file_analysis(&analysis("src/app.ts", symbols))
+        .expect("save");
+
+    let names = |query: &str| -> Vec<String> {
+        let found = index.list_symbols(ALPHA, query, None).expect("query");
+        found.into_iter().map(|symbol| symbol.name).collect()
+    };
+    assert_eq!(names("d_f"), ["read_file"]);
+    assert!(names("%").is_empty() && names("\\").is_empty());
+}
+
+#[test]
+fn the_counts_and_the_failures_of_a_project_are_its_own() {
+    let db = open("project-index-counts");
+    let index = ProjectIndex::new(db.connection());
+    index
+        .upsert_file(&file("src/a.ts", ProjectIndexFileState::Indexed))
+        .expect("file");
+    index
+        .upsert_file(&file("src/b.ts", ProjectIndexFileState::Failed))
+        .expect("file");
+    let excluded = [
+        ("x.log", "ignored"),
+        ("y.log", "ignored"),
+        (".env", "sensitive"),
+    ];
+    let excluded: Vec<DiscoveryExclusion> = excluded
+        .iter()
+        .map(|(path, reason)| DiscoveryExclusion {
+            relative_path: path.to_string(),
+            reason: reason.to_string(),
+        })
+        .collect();
+    index
+        .replace_exclusions(ALPHA, &excluded, Some(AT))
+        .expect("exclusions");
+
+    assert_eq!(
+        index.language_counts(ALPHA).expect("languages"),
+        [("TypeScript".to_string(), 2)]
+    );
+    assert_eq!(
+        index.exclusion_counts(ALPHA).expect("exclusions"),
+        [("ignored".to_string(), 2), ("sensitive".to_string(), 1)]
+    );
+    let failed = index.failed_files(ALPHA, 10).expect("failures");
+    assert_eq!(failed.len(), 1);
+    assert_eq!(failed[0].relative_path, "src/b.ts");
+    assert!(
+        index
+            .language_counts("/work/beta")
+            .expect("beta")
+            .is_empty()
+    );
+}
