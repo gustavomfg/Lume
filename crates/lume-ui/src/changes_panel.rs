@@ -2,7 +2,7 @@
 //! after. Documentar shows the changes to Markdown files and Construir the others; the flow is the same. Each
 //! pending change shows its file and a line diff against the text the file had when it was proposed. Nothing is written
 //! until the person presses Aprovar; the shell checks again that the file still holds that text, and refuses otherwise.
-//! An applied change can be undone while the file still holds what the approval wrote.
+//! An applied change can be undone while the file still holds what the approval wrote (`undo_control`).
 
 use leptos::prelude::*;
 use lume_core::file_change::{self, FileChange, FileChangeStatus};
@@ -11,11 +11,11 @@ use crate::agents_panel;
 use crate::diff::{self, Line};
 use crate::ipc::{self, Failure};
 use crate::sidebar::{self, Shared};
+use crate::undo_control;
 
 const LIST: &str = "file_changes_list";
 const APPROVE: &str = "file_change_approve";
 const REJECT: &str = "file_change_reject";
-const UNDO: &str = "file_change_undo";
 /// The most diff lines drawn for one change; a longer diff says how many lines are left out.
 const SHOWN_LINES: usize = 400;
 
@@ -193,28 +193,7 @@ fn lists_view(
                     <div class="list">
                         {applied
                             .into_iter()
-                            .map(|change| {
-                                let id = change.id.clone();
-                                let label = format!("Desfazer a alteração em {}", change.path);
-                                let busy_id = change.id.clone();
-                                view! {
-                                    <div class="item">
-                                        <div class="item__txt">
-                                            <div class="item__name mono">{change.path.clone()}</div>
-                                            <div class="item__desc">"Aplicada. Pode ser desfeita enquanto o arquivo não mudar."</div>
-                                        </div>
-                                        <button
-                                            class="btn"
-                                            type="button"
-                                            aria-label=label
-                                            disabled=move || busy.get().is_some_and(|working| working == busy_id)
-                                            on:click=move |_| decide(UNDO, id.clone())
-                                        >
-                                            "Desfazer"
-                                        </button>
-                                    </div>
-                                }
-                            })
+                            .map(|change| undo_control::applied_item(change, busy, decide))
                             .collect_view()}
                     </div>
                 </div>
@@ -236,6 +215,7 @@ fn lists_view(
                                     <div class="item">
                                         <div class="item__txt">
                                             <div class="item__name mono">{change.path.clone()}</div>
+                                            {undo_control::retained_note(&change)}
                                         </div>
                                         <span class="badge">{state}</span>
                                     </div>

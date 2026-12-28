@@ -8,6 +8,8 @@
 //      `build.devUrl`. The Trunk server stops when the shell exits.
 // release: `trunk build --release` writes the interface, and a release build compiled with the
 //      `custom-protocol` feature embeds it and loads it. No dev server is needed.
+// Both modes first build the rollback worker (`lume-native`) with the same profile, so it is beside the shell's executable,
+// the only place where the shell looks for it.
 // --data-dir sets LUME_DATA_DIR for the shell. Without it the shell uses its default data folder.
 // --check prints the plan, verifies the tools and the dev port configuration, and starts nothing.
 import { spawn, spawnSync } from 'node:child_process'
@@ -101,10 +103,21 @@ function run(command, args, options) {
   })
 }
 
+// Builds the worker of "Desfazer" beside the shell's executable.
+function buildWorker(env, profile) {
+  return run('cargo', workerArguments(profile), { cwd: root, env })
+}
+
+export function workerArguments(profile) {
+  return ['build', '-p', 'lume-native', ...(profile === 'release' ? ['--release'] : [])]
+}
+
 async function runDev(env) {
   if (await devServerAnswers()) {
     throw new Error(`port ${DEV_PORT} already answers. Stop the other server, or the shell would load it.`)
   }
+  const worker = await buildWorker(env, 'dev')
+  if (worker !== 0) return worker
   const trunk = spawn('trunk', ['serve', '--port', String(DEV_PORT)], { cwd: uiDirectory, stdio: 'inherit' })
   const stopTrunk = () => {
     if (trunk.exitCode === null) trunk.kill()
@@ -121,6 +134,8 @@ async function runDev(env) {
 async function runRelease(env) {
   const build = await run('trunk', ['build', '--release'], { cwd: uiDirectory, env })
   if (build !== 0) return build
+  const worker = await buildWorker(env, 'release')
+  if (worker !== 0) return worker
   return run('cargo', ['run', '-p', 'lume-app', '--release', '--features', 'custom-protocol'], { cwd: root, env })
 }
 
@@ -129,15 +144,17 @@ function plan(mode, dataDirectory) {
   if (mode === 'dev') {
     return [
       `mode: dev`,
-      `1. trunk serve --port ${DEV_PORT}   (in crates/lume-ui; stopped when the shell exits)`,
-      `2. cargo run -p lume-app            (debug build; loads http://localhost:${DEV_PORT})`,
+      `1. cargo build -p lume-native       (the rollback worker, beside the shell)`,
+      `2. trunk serve --port ${DEV_PORT}   (in crates/lume-ui; stopped when the shell exits)`,
+      `3. cargo run -p lume-app            (debug build; loads http://localhost:${DEV_PORT})`,
       `data folder: ${data}`,
     ]
   }
   return [
     `mode: release`,
     `1. trunk build --release            (in crates/lume-ui; writes crates/lume-ui/dist)`,
-    `2. cargo run -p lume-app --release --features custom-protocol   (embeds dist; no dev server)`,
+    `2. cargo build -p lume-native --release   (the rollback worker, beside the shell)`,
+    `3. cargo run -p lume-app --release --features custom-protocol   (embeds dist; no dev server)`,
     `data folder: ${data}`,
   ]
 }

@@ -19,9 +19,17 @@ OpenRouter, por HTTPS, com a sua chave. Ainda não há suporte a modelos locais 
 
 ## Rollback de arquivos
 
-O worker de rollback ([contrato](native-rollback-v1.md), [backends](rust-native-rollback-backends.md)) aceita tmpfs, ext4
-e Btrfs locais no Linux, APFS no macOS e NTFS fixo no Windows, e responde `UNSUPPORTED` nos demais. O aplicativo ainda não
-o inicia. Desfazer uma alteração em Construir não depende dele.
+O "Desfazer" de Construir e Documentar usa o worker de rollback ([contrato](native-rollback-v1.md),
+[backends](rust-native-rollback-backends.md)), que guarda o arquivo substituído no projeto em vez de gravar por cima dele.
+
+| Onde | Desfazer protegido |
+| --- | --- |
+| Linux, `tar.gz` portátil ou compilado do código, projeto em tmpfs, ext4 ou Btrfs local | Sim |
+| Linux, `.deb` ou AppImage | Não: o worker ainda não está nesses pacotes |
+| Linux, outro sistema de arquivos | Não |
+| macOS e Windows | Não: os backends existem e passam nos testes no CI, mas o aplicativo ainda não os oferece |
+
+Onde ele não está disponível, o aplicativo avisa e oferece o desfazer sem proteção como uma escolha separada.
 
 ## Desenvolvimento
 

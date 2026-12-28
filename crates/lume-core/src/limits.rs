@@ -251,3 +251,11 @@ pub mod library {
     /// The longest title of a suggestion the person writes, in characters.
     pub const MANUAL_TITLE_CHARACTERS: usize = 200;
 }
+
+/// Limits of the client of the rollback worker (docs/native-rollback-v1.md).
+pub mod rollback_worker {
+    /// The longest one command may take. A later answer is not read, and the result is unknown.
+    pub const COMMAND_DEADLINE_MS: u64 = 15_000;
+    /// How long a worker may take to end, on its own and when the application closes, before it is killed.
+    pub const SHUTDOWN_GRACE_MS: u64 = 1_000;
+}

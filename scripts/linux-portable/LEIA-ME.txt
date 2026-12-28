@@ -2,6 +2,7 @@ Lume - pacote Linux portátil
 
 Conteúdo
 - lume: o programa (binário de release).
+- rollback-boundary: o programa auxiliar do "Desfazer". Deixe na mesma pasta do lume.
 - icon.png: o ícone, para o atalho.
 - lume.desktop: exemplo de atalho do menu. Antes de usar, troque os dois caminhos
   pela pasta onde você extraiu este pacote.

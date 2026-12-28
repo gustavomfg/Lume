@@ -127,3 +127,13 @@ fn the_installer_workflow_runs_by_hand_reads_no_secret_and_cannot_write() {
         assert!(workflow.contains(installer), "{installer}");
     }
 }
+
+#[test]
+fn the_portable_package_puts_the_rollback_worker_beside_the_shell() {
+    let script = include_str!("../../../scripts/package-linux-portable.sh").replace("\r\n", "\n");
+    assert!(script.contains("\"$work/$name/lume\""));
+    assert!(script.contains("cp \"$worker\" \"$work/$name/rollback-boundary\""));
+    let workflow = workflow();
+    assert!(workflow.contains("cargo build --locked --release -p lume-native"));
+    assert!(workflow.contains("target/release/lume-app target/release/rollback-boundary"));
+}
