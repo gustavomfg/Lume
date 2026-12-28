@@ -259,27 +259,18 @@ pub fn conversation_create(
     })
 }
 
-/// Creates a candidate brain memory in the project of a conversation. The conversation must exist, and its project
-/// must pass the same check as a conversation write. A conversation-scoped memory keeps its conversation; a
-/// workspace-scoped one keeps none. The repository writes the memory and its history entry in one transaction.
+/// Creates a candidate memory of a project. The project must pass the same check as a conversation write. The memory belongs
+/// to the project and names no conversation. The repository writes it and its history entry in one transaction.
 pub fn brain_create(
     store: &Store,
     blocked: &[PathBuf],
     request: &BrainMemoryCreateRequest,
 ) -> Result<BrainMemory, CommandError> {
-    let conversation = store
-        .conversations()
-        .get(&request.conversation_id)
-        .map_err(|_| CommandError::Persistence)?
-        .ok_or(CommandError::UnknownConversation)?;
-    authorized_workspace(store, blocked, &conversation.workspace)?;
+    authorized_workspace(store, blocked, &request.workspace)?;
     let input = CreateBrainMemoryInput {
-        conversation_id: match request.scope {
-            BrainMemoryScope::Conversation => Some(request.conversation_id.clone()),
-            BrainMemoryScope::Workspace => None,
-        },
+        conversation_id: None,
         kind: request.kind,
-        scope: request.scope,
+        scope: BrainMemoryScope::Workspace,
         content: request.content.clone(),
         confidence: None,
         source_type: Some(BrainMemorySource::Manual),
@@ -288,30 +279,22 @@ pub fn brain_create(
     };
     store
         .brain_memories()
-        .create(&conversation.workspace, &input)
+        .create(&request.workspace, &input)
         .map_err(|_| CommandError::Persistence)
 }
 
-/// Changes a brain memory of a conversation's project. The conversation must exist, and its project must pass the check
-/// of a conversation write. The memory must exist in that project, and a status change must follow the lifecycle; a
-/// status that stays the same is not a change. The conversation of a conversation-scoped memory is the one of the
-/// request, and a workspace-scoped memory keeps none. The repository writes the change and its history entry in one
-/// transaction.
+/// Changes a memory of a project. The project must pass the check of a conversation write, the memory must exist in it, and a
+/// status change must follow the lifecycle; a status that stays the same is not a change. The scope and the conversation of
+/// the memory are kept. The repository writes the change and its history entry in one transaction.
 pub fn brain_update(
     store: &Store,
     blocked: &[PathBuf],
     request: &BrainMemoryUpdateRequest,
 ) -> Result<BrainMemory, CommandError> {
-    let conversation = store
-        .conversations()
-        .get(&request.conversation_id)
-        .map_err(|_| CommandError::Persistence)?
-        .ok_or(CommandError::UnknownConversation)?;
-    authorized_workspace(store, blocked, &conversation.workspace)?;
-    let workspace = conversation.workspace.as_str();
+    authorized_workspace(store, blocked, &request.workspace)?;
     let current = store
         .brain_memories()
-        .get(&request.memory_id, workspace)
+        .get(&request.memory_id, &request.workspace)
         .map_err(|_| CommandError::Persistence)?
         .ok_or(CommandError::UnknownMemory)?;
     if let Some(status) = request.status
@@ -322,25 +305,19 @@ pub fn brain_update(
     }
     let input = UpdateBrainMemoryInput {
         kind: request.kind,
-        scope: request.scope,
-        conversation_id: match request.scope {
-            Some(BrainMemoryScope::Conversation) => Some(Some(request.conversation_id.clone())),
-            Some(BrainMemoryScope::Workspace) => Some(None),
-            None => None,
-        },
         content: request.content.clone(),
-        confidence: request.confidence,
         status: request.status,
+        ..UpdateBrainMemoryInput::default()
     };
     store
         .brain_memories()
-        .update(&request.memory_id, workspace, &input)
+        .update(&request.memory_id, &request.workspace, &input)
         .map_err(|_| CommandError::Persistence)
 }
 
 /// The warning of a reply whose memories could not be stored. The reply itself is kept.
 const CANDIDATES_NOT_SAVED: &str =
-    "A resposta foi preservada, mas não foi possível salvar as candidatas do Segundo Cérebro.";
+    "A resposta foi preservada, mas não foi possível salvar as candidatas da memória do projeto.";
 
 /// Reads the memory blocks of an assistant reply and stores its candidates in the project of the conversation. The
 /// conversation and its project are checked as in a conversation write. A failure to store is not an error: the reply
@@ -605,22 +582,17 @@ pub fn workspace_remove(store: &Store, workspace: &str) -> Result<(), CommandErr
         .map_err(|_| CommandError::Persistence)
 }
 
-/// Deletes a memory of the conversation's project. The conversation and its project are checked as in a memory write.
-/// A memory that is not in that project, or was already removed, is `unknown-memory`.
+/// Deletes a memory of a project. The project is checked as in a memory write. A memory that is not in that project, or was
+/// already removed, is `unknown-memory`.
 pub fn brain_delete(
     store: &Store,
     blocked: &[PathBuf],
     request: &BrainMemoryDeleteRequest,
 ) -> Result<(), CommandError> {
-    let conversation = store
-        .conversations()
-        .get(&request.conversation_id)
-        .map_err(|_| CommandError::Persistence)?
-        .ok_or(CommandError::UnknownConversation)?;
-    authorized_workspace(store, blocked, &conversation.workspace)?;
+    authorized_workspace(store, blocked, &request.workspace)?;
     let removed = store
         .brain_memories()
-        .delete(&request.memory_id, &conversation.workspace)
+        .delete(&request.memory_id, &request.workspace)
         .map_err(|_| CommandError::Persistence)?;
     if removed {
         Ok(())

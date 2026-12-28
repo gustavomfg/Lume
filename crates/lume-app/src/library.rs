@@ -1,10 +1,10 @@
-//! The project's library: the messages of a saved conversation. The commands here read one project or one conversation of an
+//! The project's library: the messages of a saved conversation and the memories of the project. The commands here read one project or one conversation of an
 //! authorized project, a bounded page at a time, and nothing here reaches a provider.
 
 use std::path::PathBuf;
 
 use lume_core::contracts::{Message, Role};
-use lume_core::library::{MessagePage, MessagesRequest};
+use lume_core::library::{MemoryListRequest, MemoryPage, MessagePage, MessagesRequest};
 use lume_db::repositories::conversations::MessageRow;
 use lume_db::store::Store;
 use tauri::State;
@@ -74,6 +74,49 @@ pub async fn conversation_messages(
     blocking(move || {
         let guard = lock(&store)?;
         messages_page(&guard, &default_blocked_roots(), &request)
+    })
+    .await
+}
+
+/// One page of the memories of an authorized project, the last changed first. The memories are read for the window only: no
+/// provider call carries them.
+pub fn memories_page(
+    store: &Store,
+    blocked: &[PathBuf],
+    request: &MemoryListRequest,
+) -> Result<MemoryPage, CommandError> {
+    authorized_workspace(store, blocked, &request.workspace)?;
+    let page = store
+        .brain_memories()
+        .list_page(
+            &request.workspace,
+            request.offset as usize,
+            Some(request.limit),
+            "",
+            request.status,
+        )
+        .map_err(|_| CommandError::Persistence)?;
+    Ok(MemoryPage {
+        items: page.items,
+        has_more: page.has_more,
+    })
+}
+
+/// The memories of a project. The argument is `{ workspace, offset, limit, status? }`, with at most
+/// `limits::collection_page::BRAIN_MEMORIES` memories in one page.
+#[tauri::command]
+pub async fn brain_list(
+    state: State<'_, Persistence>,
+    input: serde_json::Value,
+) -> Result<MemoryPage, CommandError> {
+    let request = serde_json::from_value::<MemoryListRequest>(input)
+        .ok()
+        .and_then(|request| request.validated().ok())
+        .ok_or(CommandError::InvalidInput)?;
+    let store = state.store.clone();
+    blocking(move || {
+        let guard = lock(&store)?;
+        memories_page(&guard, &default_blocked_roots(), &request)
     })
     .await
 }
