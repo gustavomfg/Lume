@@ -33,6 +33,8 @@ pub enum CommandError {
     VaultInsecure,
     /// The request names a suggestion that does not belong to the conversation.
     UnknownSuggestion,
+    /// The person writes a suggestion that is open already in the project, with the same title and category.
+    SuggestionExists,
     /// The request moves a suggestion to a status its lifecycle does not allow. Unlike the memory message, this one
     /// names the area, but not the two statuses.
     InvalidSuggestionTransition,
@@ -94,6 +96,7 @@ impl CommandError {
             Self::VaultUnrecoverable => "vault-unrecoverable",
             Self::VaultInsecure => "vault-insecure",
             Self::UnknownSuggestion => "unknown-suggestion",
+            Self::SuggestionExists => "suggestion-exists",
             Self::InvalidSuggestionTransition => "invalid-suggestion-transition",
             Self::ChatDisabled => "chat-disabled",
             Self::ConsentRequired => "consent-required",
@@ -141,6 +144,9 @@ impl CommandError {
                 "O arquivo da chave do cofre está aberto a outros usuários ou não pertence a você, então não foi usado. Deixe a pasta com permissão 0700 e o arquivo com 0600, ou redefina o cofre."
             }
             Self::UnknownSuggestion => "Sugestão não pertence a esta conversa.",
+            Self::SuggestionExists => {
+                "Já existe uma sugestão aberta com este título e esta categoria."
+            }
             Self::InvalidSuggestionTransition => "Transição de sugestão inválida.",
             Self::ChatDisabled => {
                 "O chat com o provedor está desligado nesta versão. Nada foi enviado."

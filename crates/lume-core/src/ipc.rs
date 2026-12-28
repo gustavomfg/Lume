@@ -445,8 +445,7 @@ pub mod workspaces {
     }
 }
 
-/// The request of the commands that read an assistant reply: `brain_extract` and `suggestions_create`. The reply is
-/// kept as it is, and it has at most `ASSISTANT_CHARACTERS` UTF-16 units. An unknown field is refused.
+/// The request of `brain_extract`, which reads an assistant reply. The reply is kept as it is, and it has at most `ASSISTANT_CHARACTERS` UTF-16 units. An unknown field is refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReplyRequest {
     pub conversation_id: String,
@@ -716,12 +715,12 @@ pub mod ai {
 
 pub mod suggestions {
     use serde::de;
-    use serde::{Deserialize, Deserializer, Serialize};
+    use serde::{Deserialize, Deserializer};
     use serde_json::{Map, Value};
 
     use super::brain::{enum_field, uuid_field};
     use crate::limits::persistence::SUGGESTION_RESULT_CHARACTERS;
-    use crate::suggestions::{ReviewComparison, Suggestion, SuggestionStatus};
+    use crate::suggestions::SuggestionStatus;
     use crate::text::utf16_len;
 
     /// The request of `suggestions_status`: the new status of a suggestion of a conversation, and an optional result.
@@ -777,19 +776,5 @@ pub mod suggestions {
                 result,
             })
         }
-    }
-
-    /// The reply of `suggestions_create`. A reply with a review snapshot carries the suggestions and the comparison
-    /// with the previous review. A reply without a usable snapshot carries no suggestions and a warning, and keeps the
-    /// earlier ones. `comparison` and `warning` are absent when they do not apply.
-    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-    #[serde(rename_all = "camelCase")]
-    pub struct SuggestionCreation {
-        pub suggestions: Vec<Suggestion>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        pub comparison: Option<ReviewComparison>,
-        pub content: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        pub warning: Option<String>,
     }
 }

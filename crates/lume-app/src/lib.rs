@@ -38,7 +38,7 @@ pub fn command_handler<R: Runtime>()
         commands::brain_create,
         commands::brain_extract,
         commands::brain_update,
-        commands::suggestions_create,
+        library::suggestions_create,
         commands::suggestions_status,
         commands::models_bindings_get,
         commands::models_set_default_model,

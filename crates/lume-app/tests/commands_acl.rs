@@ -510,8 +510,8 @@ fn brain_extract_is_granted_and_checks_its_request() {
     }
 }
 
-/// The suggestions command is granted to the main window. It reads a review snapshot and reconciles it; a conversation
-/// that does not exist and a request outside the contract are refused with their codes.
+/// The suggestions command is granted to the main window. It stores what the person wrote; a second one
+/// that is still open, a project that is not saved and a request outside the contract are refused with their codes.
 #[test]
 fn suggestions_create_is_granted_and_checks_its_request() {
     let scratch = Scratch::new("suggestions-create-acl");
@@ -527,54 +527,47 @@ fn suggestions_create_is_granted_and_checks_its_request() {
         .workspaces()
         .touch(&saved)
         .expect("the project is saved");
-    let conversation = ok_json(get_ipc_response(
-        &main,
-        request(
+    let written = json!({
+        "workspace": saved,
+        "title": "Pin the toolchain",
+        "description": "d",
+        "category": "dependency",
+        "severity": "low",
+        "affectedFiles": ["Cargo.toml"],
+    });
+    let create = |input: Value| {
+        get_ipc_response(
             &main,
-            "conversations_create",
-            json!({ "input": saved.clone() }),
-        ),
-    ));
-    let conversation_id = conversation["id"].as_str().expect("an id").to_string();
+            request(&main, "suggestions_create", json!({ "input": input })),
+        )
+    };
+    let with = |field: &str, value: Value| {
+        let mut input = written.clone();
+        input[field] = value;
+        input
+    };
+    let suggestion = ok_json(create(written.clone()));
+    assert_eq!(suggestion["title"], "Pin the toolchain");
+    assert_eq!(suggestion["status"], "new");
+    assert_eq!(suggestion["responsible"], "Você");
 
-    let reply = "Revisão.\n```lume-suggestions\n[{\"title\":\"Pin the toolchain\",\"description\":\"d\",\"reasoning\":\"r\",\"category\":\"dependency\",\"severity\":\"low\"}]\n```";
-    let creation = ok_json(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "suggestions_create",
-            json!({ "input": { "conversationId": conversation_id.clone(), "content": reply } }),
-        ),
-    ));
-    assert_eq!(creation["suggestions"][0]["title"], "Pin the toolchain");
-    assert_eq!(creation["suggestions"][0]["status"], "new");
     assert_eq!(
-        creation["comparison"]["newSuggestions"]
-            .as_array()
-            .map(Vec::len),
-        Some(1)
+        error_of(create(written.clone()))["code"],
+        "suggestion-exists"
     );
-    assert!(creation.get("warning").is_none());
-
-    let unknown = error_of(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "suggestions_create",
-            json!({ "input": { "conversationId": "3f0c7a52-8d1e-4b6a-9c2f-5e7d8a9b0c1d", "content": "x" } }),
-        ),
-    ));
-    assert_eq!(unknown["code"], "unknown-conversation");
-
-    for input in [
-        json!({ "input": { "conversationId": conversation_id.clone(), "content": null } }),
-        json!({ "input": { "conversationId": conversation_id.clone(), "content": "x", "mode": "review" } }),
+    let elsewhere = with("workspace", json!("/never/saved"));
+    assert_eq!(error_of(create(elsewhere))["code"], "unknown-workspace");
+    for (field, value) in [
+        ("title", json!("  ")),
+        ("affectedFiles", json!(["../outside"])),
+        ("status", json!("accepted")),
     ] {
-        let error = error_of(get_ipc_response(
-            &main,
-            request(&main, "suggestions_create", input.clone()),
-        ));
-        assert_eq!(error["code"], "invalid-input", "{input} is refused");
+        let refused = with(field, value);
+        assert_eq!(
+            error_of(create(refused.clone()))["code"],
+            "invalid-input",
+            "{refused} is refused"
+        );
     }
 }
 
@@ -595,28 +588,24 @@ fn suggestions_status_is_granted_and_checks_its_request() {
         .workspaces()
         .touch(&saved)
         .expect("the project is saved");
-    let conversation = ok_json(get_ipc_response(
-        &main,
-        request(
-            &main,
-            "conversations_create",
-            json!({ "input": saved.clone() }),
-        ),
-    ));
-    let conversation_id = conversation["id"].as_str().expect("an id").to_string();
-    let reply = "Revisão.\n```lume-suggestions\n[{\"title\":\"Pin the toolchain\",\"description\":\"d\",\"reasoning\":\"r\",\"category\":\"dependency\",\"severity\":\"low\"}]\n```";
     let creation = ok_json(get_ipc_response(
         &main,
         request(
             &main,
             "suggestions_create",
-            json!({ "input": { "conversationId": conversation_id.clone(), "content": reply } }),
+            json!({ "input": {
+                "workspace": saved,
+                "title": "Pin the toolchain",
+                "description": "d",
+                "category": "dependency",
+                "severity": "low",
+                "affectedFiles": [],
+            } }),
         ),
     ));
-    let suggestion_id = creation["suggestions"][0]["id"]
-        .as_str()
-        .expect("an id")
-        .to_string();
+    let text = |field: &str| creation[field].as_str().expect("a text").to_string();
+    let conversation_id = text("conversationId");
+    let suggestion_id = text("id");
 
     let moved = ok_json(get_ipc_response(
         &main,

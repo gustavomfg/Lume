@@ -19,9 +19,12 @@ use lume_core::ipc::brain::BrainMemoryDeleteRequest;
 use lume_core::ipc::brain::{BrainMemoryCreateRequest, BrainMemoryUpdateRequest};
 use lume_core::ipc::conversations::ConversationPageRequest;
 use lume_core::ipc::settings::{AppLanguage, AppTheme, ApprovalPolicy, SettingsUpdate};
-use lume_core::ipc::suggestions::{SuggestionCreation, SuggestionStatusRequest};
+use lume_core::ipc::suggestions::SuggestionStatusRequest;
 use lume_core::ipc::workspaces::{WorkspaceCursor, WorkspaceFavoriteRequest, WorkspacePageRequest};
-use lume_core::suggestions::SuggestionStatus;
+use lume_core::suggestions::{
+    SuggestionCategory, SuggestionInput, SuggestionLevel, SuggestionSeverity, SuggestionStatus,
+};
+use lume_db::store::Store;
 use serde_json::json;
 
 const NOT_FOUND: &str = "Pasta do projeto não encontrada.";
@@ -929,113 +932,29 @@ fn brain_extract_names_a_conversation_that_does_not_exist() {
     assert!(matches!(refused, Err(CommandError::UnknownConversation)));
 }
 
-#[test]
-fn suggestions_create_reconciles_a_review_with_the_previous_one() {
-    let scratch = Scratch::new("suggestions-create");
-    let project = scratch.path().join("project");
-    std::fs::create_dir(&project).expect("the folder is created");
-    let path = project.to_string_lossy().into_owned();
-    let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
-    let store = persistence.store.lock().expect("not poisoned");
-    store
-        .workspaces()
-        .touch(&path)
-        .expect("the workspace is saved");
-    let conversation = services::conversation_create(&store, &[], &path).expect("created");
-    let review = |body: &str| ReplyRequest {
-        conversation_id: conversation.id.clone(),
-        content: format!(
-            "Revisão.\n```lume-suggestions\n[{{\"title\":\"Missing tests\",\"description\":\"d\",\"reasoning\":\"r\",\"category\":\"testing\",\"severity\":\"medium\"{body}}}]\n```"
-        ),
+/// A stored suggestion of a review, in the status an analysis gives it.
+fn reviewed(store: &Store, conversation: &str, workspace: &str) -> String {
+    let input = SuggestionInput {
+        title: "Pin the toolchain".to_string(),
+        description: "d".to_string(),
+        reasoning: "r".to_string(),
+        category: SuggestionCategory::Dependency,
+        severity: SuggestionSeverity::Low,
+        affected_files: Vec::new(),
+        proposed_changes: String::new(),
+        expected_benefits: Vec::new(),
+        complexity: SuggestionLevel::Medium,
+        risk: SuggestionLevel::Medium,
+        evidence: None,
+        confidence: None,
+        source: None,
+        responsible: None,
     };
-
-    let first: SuggestionCreation =
-        services::suggestions_create(&store, &[], &review("")).expect("the review is read");
-    assert_eq!(first.suggestions.len(), 1);
-    assert_eq!(first.warning, None);
-    let comparison = first
-        .comparison
-        .as_ref()
-        .expect("a review carries its comparison");
-    assert_eq!(comparison.new_suggestions.len(), 1);
-    assert!(
-        first
-            .content
-            .starts_with("Revisão.\n\n### Comparação com a revisão anterior\n\n- Novas: 1"),
-        "{}",
-        first.content
-    );
-
-    let second =
-        services::suggestions_create(&store, &[], &review("")).expect("the review is read");
-    let comparison = second.comparison.as_ref().expect("comparison");
-    assert_eq!(
-        comparison.persistent_suggestions.len(),
-        1,
-        "the same finding persists"
-    );
-    assert_eq!(comparison.new_suggestions.len(), 0);
-}
-
-#[test]
-fn a_reply_without_a_snapshot_keeps_the_earlier_suggestions_and_says_so() {
-    let scratch = Scratch::new("suggestions-absent");
-    let project = scratch.path().join("project");
-    std::fs::create_dir(&project).expect("the folder is created");
-    let path = project.to_string_lossy().into_owned();
-    let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
-    let store = persistence.store.lock().expect("not poisoned");
     store
-        .workspaces()
-        .touch(&path)
-        .expect("the workspace is saved");
-    let conversation = services::conversation_create(&store, &[], &path).expect("created");
-
-    let reply = ReplyRequest {
-        conversation_id: conversation.id.clone(),
-        content: "  Só texto.  ".to_string(),
-    };
-    let created = services::suggestions_create(&store, &[], &reply).expect("the reply is read");
-    assert!(created.suggestions.is_empty());
-    assert_eq!(created.comparison, None);
-    assert_eq!(created.content, "Só texto.");
-    assert_eq!(
-        created.warning.as_deref(),
-        Some(
-            "A resposta não trouxe um snapshot estruturado; sugestões anteriores foram preservadas."
-        )
-    );
-    let stored: i64 = store
-        .connection()
-        .query_row("SELECT COUNT(*) FROM suggestions", [], |row| row.get(0))
-        .expect("the count is read");
-    assert_eq!(
-        stored, 0,
-        "nothing is stored for a reply without a snapshot"
-    );
-}
-
-#[test]
-fn suggestions_create_names_a_conversation_that_does_not_exist() {
-    let scratch = Scratch::new("suggestions-missing");
-    let persistence = bootstrap::open(&scratch.path().join("data")).expect("the shell opens");
-    let store = persistence.store.lock().expect("not poisoned");
-    let refused = services::suggestions_create(
-        &store,
-        &[],
-        &ReplyRequest {
-            conversation_id: "3f0c7a52-8d1e-4b6a-9c2f-5e7d8a9b0c1d".to_string(),
-            content: "x".to_string(),
-        },
-    );
-    assert!(matches!(refused, Err(CommandError::UnknownConversation)));
-}
-
-fn review_of_one(conversation: &str) -> ReplyRequest {
-    ReplyRequest {
-        conversation_id: conversation.to_string(),
-        content: "Revisão.\n```lume-suggestions\n[{\"title\":\"Pin the toolchain\",\"description\":\"d\",\"reasoning\":\"r\",\"category\":\"dependency\",\"severity\":\"low\"}]\n```".to_string(),
-    }
+        .suggestions()
+        .add(conversation, workspace, &input)
+        .expect("the suggestion is stored")
+        .id
 }
 
 #[test]
@@ -1051,9 +970,7 @@ fn a_suggestion_moves_through_its_lifecycle_and_each_move_is_one_decision() {
         .touch(&path)
         .expect("the workspace is saved");
     let conversation = services::conversation_create(&store, &[], &path).expect("created");
-    let created = services::suggestions_create(&store, &[], &review_of_one(&conversation.id))
-        .expect("the review is read");
-    let suggestion = created.suggestions[0].id.clone();
+    let suggestion = reviewed(&store, &conversation.id, &path);
     let decisions = || -> i64 {
         store
             .connection()
@@ -1129,9 +1046,7 @@ fn a_status_move_checks_the_conversation_then_the_suggestion_then_the_transition
         .expect("the workspace is saved");
     let first = services::conversation_create(&store, &[], &path).expect("created");
     let second = services::conversation_create(&store, &[], &path).expect("created");
-    let created = services::suggestions_create(&store, &[], &review_of_one(&first.id))
-        .expect("the review is read");
-    let suggestion = created.suggestions[0].id.clone();
+    let suggestion = reviewed(&store, &first.id, &path);
     let move_in = |conversation: &str, to: SuggestionStatus| SuggestionStatusRequest {
         conversation_id: conversation.to_string(),
         suggestion_id: suggestion.clone(),

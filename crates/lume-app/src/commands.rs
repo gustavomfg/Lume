@@ -25,7 +25,7 @@ use lume_core::ipc::brain::{
 };
 use lume_core::ipc::conversations::{ConversationPage, ConversationPageRequest};
 use lume_core::ipc::settings::{AppSettings, SettingsUpdate};
-use lume_core::ipc::suggestions::{SuggestionCreation, SuggestionStatusRequest};
+use lume_core::ipc::suggestions::SuggestionStatusRequest;
 use lume_core::ipc::workspaces::{WorkspaceFavoriteRequest, WorkspacePage, WorkspacePageRequest};
 use lume_db::store::Store;
 use lume_secrets::ProviderCredentialVault;
@@ -215,23 +215,6 @@ pub async fn brain_extract(
     blocking(move || {
         let guard = lock(&store)?;
         services::brain_extract(&guard, &default_blocked_roots(), &request)
-    })
-    .await
-}
-
-/// Reads the review snapshot of an assistant reply and reconciles its suggestions. The argument is
-/// `{ conversationId, content }`. A reply without a usable snapshot is a reply with a warning, not an error.
-#[tauri::command]
-pub async fn suggestions_create(
-    state: State<'_, Persistence>,
-    input: serde_json::Value,
-) -> Result<SuggestionCreation, CommandError> {
-    let request: ReplyRequest =
-        serde_json::from_value(input).map_err(|_| CommandError::InvalidInput)?;
-    let store = state.store.clone();
-    blocking(move || {
-        let guard = lock(&store)?;
-        services::suggestions_create(&guard, &default_blocked_roots(), &request)
     })
     .await
 }

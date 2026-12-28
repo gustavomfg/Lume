@@ -198,4 +198,6 @@ pub mod file_change {
 pub mod library {
     /// The most messages one page of a conversation carries. A message holds every answer of its question, so a page is short.
     pub const MESSAGE_PAGE: usize = 20;
+    /// The longest title of a suggestion the person writes, in characters.
+    pub const MANUAL_TITLE_CHARACTERS: usize = 200;
 }

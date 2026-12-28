@@ -1,10 +1,14 @@
-//! The project's library: the messages of a saved conversation and the memories of the project. The commands here read one project or one conversation of an
+//! The project's library: the messages of a saved conversation, the memories of the project
+//! and a suggestion the person writes. The commands here read one project or one conversation of an
 //! authorized project, a bounded page at a time, and nothing here reaches a provider.
 
 use std::path::PathBuf;
 
 use lume_core::contracts::{Message, Role};
-use lume_core::library::{MemoryListRequest, MemoryPage, MessagePage, MessagesRequest};
+use lume_core::library::{
+    ManualSuggestionRequest, MemoryListRequest, MemoryPage, MessagePage, MessagesRequest,
+};
+use lume_core::suggestions::{Suggestion, SuggestionInput, suggestion_identity};
 use lume_db::repositories::conversations::MessageRow;
 use lume_db::store::Store;
 use tauri::State;
@@ -12,7 +16,8 @@ use tauri::State;
 use crate::bootstrap::Persistence;
 use crate::commands::{blocking, lock};
 use crate::error::CommandError;
-use crate::services::authorized_workspace;
+use crate::services::{authorized_workspace, conversation_create};
+use crate::suggestion_analysis::LISTED_SUGGESTIONS;
 use crate::workspace_scope::default_blocked_roots;
 
 /// One page of the messages of a conversation, oldest first, counted from the newest. The conversation's project must be
@@ -117,6 +122,60 @@ pub async fn brain_list(
     blocking(move || {
         let guard = lock(&store)?;
         memories_page(&guard, &default_blocked_roots(), &request)
+    })
+    .await
+}
+
+/// Stores a suggestion the person writes, as new. It joins the conversation of the project's latest suggestions, so the next
+/// analysis is reconciled with it, or a new conversation when there is none. A title that is open already in the same category
+/// is refused, because the next analysis would match only one of them.
+pub fn suggestion_add(
+    store: &Store,
+    blocked: &[PathBuf],
+    workspace: &str,
+    input: &SuggestionInput,
+) -> Result<Suggestion, CommandError> {
+    authorized_workspace(store, blocked, workspace)?;
+    let suggestions = store.suggestions();
+    let identity = suggestion_identity(input.category, &input.title);
+    let open = suggestions
+        .for_workspace(workspace, LISTED_SUGGESTIONS)
+        .map_err(|_| CommandError::Persistence)?
+        .iter()
+        .any(|other| {
+            other.status.is_active()
+                && suggestion_identity(other.category, &other.title) == identity
+        });
+    if open {
+        return Err(CommandError::SuggestionExists);
+    }
+    let conversation = match suggestions
+        .latest_conversation(workspace)
+        .map_err(|_| CommandError::Persistence)?
+    {
+        Some(id) => id,
+        None => conversation_create(store, blocked, workspace)?.id,
+    };
+    suggestions
+        .add(&conversation, workspace, input)
+        .map_err(|_| CommandError::Persistence)
+}
+
+/// Stores a suggestion the person writes. The argument is `{ workspace, title, description, category, severity,
+/// affectedFiles }`; nothing is sent to a provider.
+#[tauri::command]
+pub async fn suggestions_create(
+    state: State<'_, Persistence>,
+    input: serde_json::Value,
+) -> Result<Suggestion, CommandError> {
+    let (workspace, suggestion) = serde_json::from_value::<ManualSuggestionRequest>(input)
+        .ok()
+        .and_then(|request| request.into_input().ok())
+        .ok_or(CommandError::InvalidInput)?;
+    let store = state.store.clone();
+    blocking(move || {
+        let guard = lock(&store)?;
+        suggestion_add(&guard, &default_blocked_roots(), &workspace, &suggestion)
     })
     .await
 }
