@@ -8,7 +8,7 @@ use lume_core::contracts::Workspace;
 use crate::chat::ChatStatus;
 use crate::dom;
 use crate::ipc;
-use crate::library_panel;
+use crate::library_panel::{self, Area};
 use crate::model_picker::CatalogView;
 use crate::provider::{self, KeyStatus, ModelBindingsView, ProviderView, VaultStatus};
 use crate::workspaces::{self, WorkspacesView};
@@ -47,12 +47,19 @@ pub struct Shared {
     pub suggestions_version: RwSignal<u64>,
     /// The agent whose editor Ajustes opens next, from the chip over the composer: `review`, `build` or `docs`.
     pub agent_edit: RwSignal<Option<&'static str>>,
+    /// The area of the project's library on screen, in place of the mode. `None` shows the mode, or Ajustes.
+    pub library: RwSignal<Option<Area>>,
+    /// Counts the requests to show the chat, from a saved conversation that is continued.
+    pub chat_requests: RwSignal<u64>,
 }
 
 impl Shared {
     /// Opens Ajustes. A value that is already open is not written again, so the panel is not rebuilt, and the shell is not
     /// asked for the key a second time.
     pub fn open_settings(self) {
+        if self.library.get_untracked().is_some() {
+            self.library.set(None);
+        }
         if !self.settings_open.get_untracked() {
             self.settings_open.set(true);
         }
@@ -93,8 +100,17 @@ impl Shared {
         });
     }
 
-    /// Leaves Ajustes, if they are open.
+    /// Opens an area of the project's library, in place of the mode or of Ajustes.
+    pub fn open_library(self, area: Area) {
+        self.close_settings();
+        self.library.set(Some(area));
+    }
+
+    /// Leaves Ajustes and the library, if one of them is open.
     pub fn close_settings(self) {
+        if self.library.get_untracked().is_some() {
+            self.library.set(None);
+        }
         if self.settings_open.get_untracked() {
             self.settings_open.set(false);
         }
@@ -201,6 +217,7 @@ pub fn sidebar(shared: Shared) -> impl IntoView {
                     </span>
                 </span>
             </button>
+            {library_panel::entries(shared)}
             <button
                 type="button"
                 class="nav__item"

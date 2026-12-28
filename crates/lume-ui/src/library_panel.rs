@@ -1,9 +1,11 @@
-//! The parts of the project's library. A delete is never one click: it opens [`confirmation`] in place, which says what is
-//! lost.
+//! The project's library: which of its areas is open, the entries of the sidebar that open them, and the parts they share.
+//! `conversations_panel.rs` draws the saved conversations. A delete is never one click:
+//! it opens [`confirmation`] in place, which says what is lost.
 
 use leptos::prelude::*;
 use lume_core::contracts::Workspace;
 use serde_json::json;
+use wasm_bindgen::prelude::*;
 
 use crate::dom;
 use crate::ipc;
@@ -14,6 +16,54 @@ const REMOVE: &str = "workspace_remove";
 
 /// What removing a project does, as `workspace_remove` does it.
 const REMOVE_WORDS: &str = "O projeto sai desta lista. Os arquivos no disco não são tocados. As conversas e as sugestões ficam guardadas e voltam se você adicionar a pasta de novo. As memórias, o modelo escolhido e a permissão de envio são apagados.";
+
+/// One area of the library.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Area {
+    Conversations,
+}
+
+impl Area {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Conversations => "Conversas",
+        }
+    }
+}
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_name = Date)]
+    type JsDate;
+
+    #[wasm_bindgen(constructor, js_class = "Date")]
+    fn new(text: &str) -> JsDate;
+
+    #[wasm_bindgen(method, js_name = toLocaleString)]
+    fn to_locale_string(this: &JsDate, locale: &str) -> String;
+}
+
+/// A stored date, in the person's own time.
+pub fn date_words(stored: &str) -> String {
+    JsDate::new(stored).to_locale_string("pt-BR")
+}
+
+/// The sidebar entries that open the areas.
+pub fn entries(shared: Shared) -> impl IntoView {
+    [Area::Conversations].map(|area| {
+        view! {
+            <button
+                type="button"
+                class="nav__item"
+                aria-current=move || (shared.library.get() == Some(area)).then_some("page")
+                on:click=move |_| shared.open_library(area)
+            >
+                {icon(area)}
+                {area.label()}
+            </button>
+        }
+    })
+}
 
 /// The confirmation of a delete, in place: what is lost, the delete and the way back. The focus starts on the way back, and
 /// Esc takes it.
@@ -127,6 +177,37 @@ pub fn project_controls(shared: Shared, workspace: &Workspace) -> impl IntoView 
             },
         ))}
         {move || error.get().map(|message| view! { <p class="note note--error project__state" role="alert">{message}</p> })}
+    }
+}
+
+/// The area without a project: there is nothing to read.
+pub fn no_project() -> impl IntoView {
+    view! {
+        <div class="empty">
+            <h2 class="empty__title">"Nenhum projeto escolhido"</h2>
+            <p class="empty__lead">"Escolha um projeto na barra lateral."</p>
+        </div>
+    }
+}
+
+/// A read that failed, with the way to try again.
+pub fn failed(message: String, retry: impl Fn() + 'static) -> impl IntoView {
+    view! {
+        <div class="sugg__error">
+            <p class="note note--error" role="alert">{message}</p>
+            <button class="btn btn--sm" type="button" on:click=move |_| retry()>"Tentar de novo"</button>
+        </div>
+    }
+}
+
+fn icon(area: Area) -> impl IntoView {
+    let path = match area {
+        Area::Conversations => "M4 5h16v11H9l-5 4z M8 9h8 M8 12h5",
+    };
+    view! {
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d=path />
+        </svg>
     }
 }
 

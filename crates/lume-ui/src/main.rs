@@ -7,6 +7,7 @@ mod changes_panel;
 mod chat;
 mod chat_panel;
 mod context_picker;
+mod conversations_panel;
 mod diff;
 mod dom;
 mod ipc;
