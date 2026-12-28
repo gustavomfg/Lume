@@ -19,6 +19,7 @@ pub mod local_provider;
 pub mod logging;
 pub mod model_catalog;
 pub mod navigation;
+pub mod project_health;
 pub mod project_index;
 pub mod protected_undo;
 pub mod provider_chat;
@@ -100,6 +101,9 @@ fn every_command<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send 
         library::conversation_messages,
         library::brain_list,
         protected_undo::file_change_undo_unprotected,
+        project_health::project_health_report,
+        project_health::project_health_evaluate,
+        project_health::project_health_resolve_insight,
     ]
 }
 

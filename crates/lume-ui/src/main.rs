@@ -11,6 +11,7 @@ mod conversations_panel;
 mod data_panel;
 mod diff;
 mod dom;
+mod health_panel;
 mod index_panel;
 mod ipc;
 mod library_panel;

@@ -326,3 +326,17 @@ was not. Newest first at the top, then in order of date. Names are the current o
 - Checked with the real worker on tmpfs: restore, edit before and during the undo, replaced folder, missing, killed and hanging
   worker, shutdown. Not checked: the real window, the installers, a person's own volume. Known limit: an undo that worked but
   lost its confirmation stays unknown. See [native-rollback-v1.md](native-rollback-v1.md).
+
+## Project health, prototype (2026-12-28) [security-review]
+
+- Revisar has a "Saúde do projeto" panel: the person starts an evaluation that applies fixed rules to the project index, the
+  suggestions and the validation runs, and sees the signals with their evidence, how each check was decided, the change since
+  the previous evaluation and a short history. The rules are in [project-health.md](project-health.md).
+- There is no grade. A category without data says "Sem dados", and stale or incomplete data never shows that a problem is
+  gone. Insights join two or more signals, and the person may mark one as resolved.
+- Three commands (`project_health_report`, `project_health_evaluate`, `project_health_resolve_insight`) answer for an authorized
+  project. Nothing is sent to a provider and no command runs. The project is only listed, with the exclusion rules of the index;
+  no file is opened except the `.gitignore` files. Sensitive paths and paths outside the project are not kept or shown.
+- An evaluation is refused while the project is indexed, and checks the authorization again before it saves.
+- Limits: tests, CI, licence and lock files are recognized by name; an edited file is noticed only by the next evaluation; old
+  evaluations are not pruned. Not checked in the real window.
