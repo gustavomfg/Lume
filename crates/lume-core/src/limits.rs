@@ -193,3 +193,36 @@ pub mod file_change {
     /// The most changes one answer of the assistant may propose. Blocks past it are refused.
     pub const MAXIMUM_PROPOSALS: usize = 5;
 }
+
+/// Limits of "Índice do projeto": how much of a project one run reads, and how much one search returns.
+pub mod project_index {
+    /// The most files a walk lists. The files after it, in name order, are not indexed.
+    pub const MAXIMUM_FILES: usize = 20_000;
+    /// The most bytes of one file. A larger file is left out.
+    pub const MAXIMUM_FILE_BYTES: u64 = 256 * 1024;
+    /// The most bytes of all the files of one project. The files that do not fit are left out.
+    pub const MAXIMUM_TOTAL_BYTES: u64 = 32 * 1024 * 1024;
+    /// The most symbols kept of one file.
+    pub const MAXIMUM_SYMBOLS_PER_FILE: usize = 1_000;
+    /// The most characters of a symbol's name and of the line that declares it.
+    pub const MAXIMUM_NAME_CHARACTERS: usize = 200;
+    pub const MAXIMUM_SIGNATURE_CHARACTERS: usize = 200;
+    /// The longest line the symbol scanner reads, in bytes. A longer one is generated or data.
+    pub const MAXIMUM_SCANNED_LINE_BYTES: usize = 2_000;
+    /// The most lines and characters of one text unit.
+    pub const UNIT_LINES: usize = 40;
+    pub const MAXIMUM_UNIT_CHARACTERS: usize = 8_000;
+    /// The most manifests read for the stack of one project.
+    pub const MAXIMUM_MANIFESTS: usize = 50;
+    /// How many files are saved at one time, and the bytes that end a batch earlier. The store is locked for one batch.
+    pub const BATCH_FILES: usize = 32;
+    pub const BATCH_BYTES: u64 = 1024 * 1024;
+    /// The longest search text.
+    pub const MAXIMUM_QUERY_CHARACTERS: usize = 200;
+    /// The most symbols and the most text matches of one search.
+    pub const MAXIMUM_RESULTS: usize = 50;
+    /// The longest excerpt of a text match.
+    pub const MAXIMUM_EXCERPT_CHARACTERS: usize = 200;
+    /// The most failed files the summary names.
+    pub const MAXIMUM_LISTED_FAILURES: usize = 20;
+}
