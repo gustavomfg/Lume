@@ -5,6 +5,7 @@ pub mod catalog;
 pub mod consent;
 pub mod context;
 pub mod gitignore;
+pub mod local;
 pub mod model;
 pub mod network;
 pub mod openrouter;
