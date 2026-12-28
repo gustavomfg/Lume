@@ -64,6 +64,10 @@ pub const PROJECT_INDEX_CANCEL: &str = "project_index_cancel";
 pub const PROJECT_INDEX_SEARCH: &str = "project_index_search";
 pub const CONVERSATION_MESSAGES: &str = "conversation_messages";
 pub const BRAIN_LIST: &str = "brain_list";
+pub const VALIDATION_OVERVIEW: &str = "validation_overview";
+pub const VALIDATION_START: &str = "validation_start";
+pub const VALIDATION_CANCEL: &str = "validation_cancel";
+pub const OPERATIONS_INTERRUPTED: &str = "operations_interrupted";
 
 pub const ALL: &[&str] = &[
     SETTINGS_GET,
@@ -128,4 +132,8 @@ pub const ALL: &[&str] = &[
     PROJECT_INDEX_SEARCH,
     CONVERSATION_MESSAGES,
     BRAIN_LIST,
+    VALIDATION_OVERVIEW,
+    VALIDATION_START,
+    VALIDATION_CANCEL,
+    OPERATIONS_INTERRUPTED,
 ];

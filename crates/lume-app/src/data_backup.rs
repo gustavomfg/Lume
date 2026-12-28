@@ -35,6 +35,7 @@ use crate::bootstrap::Persistence;
 use crate::commands::blocking;
 use crate::error::CommandError;
 use crate::project_index::IndexControl;
+use crate::project_validation::ValidationControl;
 use crate::provider_chat::ChatControl;
 use crate::startup_recovery::StartupRecovery;
 
@@ -383,7 +384,7 @@ pub async fn data_import_open<R: Runtime>(
 }
 
 /// Imports the backup whose preview the person confirmed. The argument is the identifier of the preview. It is refused
-/// while a provider answers or a project is indexed, since both belong to the data that would be replaced.
+/// while a provider answers, a project is indexed or a check runs, since all belong to the data that would be replaced.
 #[tauri::command]
 pub async fn data_import_confirm<R: Runtime>(
     app: AppHandle<R>,
@@ -403,6 +404,12 @@ pub async fn data_import_confirm<R: Runtime>(
         .is_some_and(|index| index.is_busy())
     {
         return Err(CommandError::IndexBusy);
+    }
+    if app
+        .try_state::<Arc<ValidationControl>>()
+        .is_some_and(|validation| validation.is_busy())
+    {
+        return Err(CommandError::ValidationBusy);
     }
     let persistence = state.inner().clone();
     let pending = pending.inner().clone();

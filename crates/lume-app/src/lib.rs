@@ -20,16 +20,21 @@ pub mod logging;
 pub mod model_catalog;
 pub mod navigation;
 pub mod project_index;
+pub mod project_validation;
 pub mod provider_chat;
 pub mod provider_transport;
 pub mod services;
 pub mod startup_recovery;
 pub mod suggestion_analysis;
 pub mod updater;
+pub mod validation_process;
 pub mod window;
 pub mod workspace_scope;
 
 use tauri::{Manager, Runtime};
+
+/// How long the end of the application waits for a check to be ended and recorded.
+const SHUT_DOWN_PATIENCE: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// The commands of the first slice, as one handler. The same list is the one the
 /// build script grants to the capabilities, in `command_names::ALL`.
@@ -97,6 +102,10 @@ fn every_command<R: Runtime>() -> impl Fn(tauri::ipc::Invoke<R>) -> bool + Send 
         project_index::project_index_search,
         library::conversation_messages,
         library::brain_list,
+        project_validation::validation_overview,
+        project_validation::validation_start,
+        project_validation::validation_cancel,
+        project_validation::operations_interrupted,
     ]
 }
 
@@ -141,6 +150,7 @@ pub fn run() {
                     std::env::var_os("HOME"),
                 )
             };
+            let validation = project_validation::ValidationControl::starting_now();
             match startup_recovery::open_or_recover(&directory, keys)? {
                 startup_recovery::Startup::Ready(persistence) => {
                     app.manage(persistence);
@@ -153,6 +163,7 @@ pub fn run() {
             app.manage(std::sync::Arc::new(provider_chat::ChatControl::default()));
             app.manage(std::sync::Arc::new(model_catalog::ModelCatalog::default()));
             app.manage(std::sync::Arc::new(project_index::IndexControl::default()));
+            app.manage(std::sync::Arc::new(validation));
             window::create_main_window(app)?;
             Ok(())
         });
@@ -161,6 +172,15 @@ pub fn run() {
     let builder =
         updater::with_plugin(builder, context.config()).expect("the updater configuration is safe");
     builder
-        .run(context)
-        .expect("error while running the Lume shell");
+        .build(context)
+        .expect("error while running the Lume shell")
+        .run(|app, event| {
+            // A check of the project does not outlive the window. It is ended and recorded first.
+            if let tauri::RunEvent::Exit = event
+                && let Some(validation) =
+                    app.try_state::<std::sync::Arc<project_validation::ValidationControl>>()
+            {
+                validation.shut_down(SHUT_DOWN_PATIENCE);
+            }
+        });
 }

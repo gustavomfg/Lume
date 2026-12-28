@@ -31,7 +31,7 @@ use lume_core::ipc::workspaces::{WorkspaceFavoriteRequest, WorkspacePage, Worksp
 use lume_db::store::Store;
 use lume_secrets::ProviderCredentialVault;
 use tauri::ipc::Channel;
-use tauri::{Runtime, State, WebviewWindow};
+use tauri::{AppHandle, Manager, Runtime, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::agent_profiles;
@@ -44,6 +44,7 @@ use crate::file_changes;
 use crate::local_provider;
 use crate::logging::measured;
 use crate::model_catalog::{self, ModelCatalog};
+use crate::project_validation::ValidationControl;
 use crate::provider_chat::{
     self, AgentEvent, ChatControl, ChatEvent, ChatRequest, ChatRun, ChatStatus, ChatSwitchRequest,
 };
@@ -950,7 +951,8 @@ pub async fn ai_save_assistant(
 /// Removes a project's record with what is tied to its path, such as its memories and its model. Its conversations stay in
 /// the store. The argument is the project path, as a string. Nothing is removed from the folder.
 #[tauri::command]
-pub async fn workspace_remove(
+pub async fn workspace_remove<R: Runtime>(
+    app: AppHandle<R>,
     state: State<'_, Persistence>,
     input: serde_json::Value,
 ) -> Result<(), CommandError> {
@@ -958,6 +960,9 @@ pub async fn workspace_remove(
         serde_json::Value::String(text) => text,
         _ => return Err(CommandError::InvalidInput),
     };
+    if let Some(validation) = app.try_state::<Arc<ValidationControl>>() {
+        validation.cancel_project(&workspace);
+    }
     let store = state.store.clone();
     blocking(move || {
         let guard = lock(&store)?;

@@ -948,16 +948,16 @@ fn is_allowed(path: &str) -> bool {
     is_sendable_path(path) && check_relative_path(path).is_ok()
 }
 
-fn persistence(_: lume_db::Error) -> CommandError {
+pub(crate) fn persistence(_: lume_db::Error) -> CommandError {
     CommandError::Persistence
 }
 
-fn lock(store: &Mutex<Store>) -> Result<MutexGuard<'_, Store>, CommandError> {
+pub(crate) fn lock(store: &Mutex<Store>) -> Result<MutexGuard<'_, Store>, CommandError> {
     store.lock().map_err(|_| CommandError::Internal)
 }
 
 /// Now, in the form the store keeps: UTC with milliseconds.
-fn now_iso() -> String {
+pub(crate) fn now_iso() -> String {
     let format = time::macros::format_description!(
         "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z"
     );
