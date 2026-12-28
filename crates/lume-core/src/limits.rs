@@ -193,3 +193,14 @@ pub mod file_change {
     /// The most changes one answer of the assistant may propose. Blocks past it are refused.
     pub const MAXIMUM_PROPOSALS: usize = 5;
 }
+
+/// Limits of the model list of a local provider (`GET /v1/models` on this machine). The chat keeps the limits of
+/// `provider_network`.
+pub mod local_provider {
+    /// The longest a read of the list may take, in milliseconds. It is the timeout kept in the configuration.
+    pub const LIST_TIMEOUT_MS: u64 = 10_000;
+    /// The most bytes of the list that the shell reads.
+    pub const MAXIMUM_RESPONSE_BYTES: u64 = 1024 * 1024;
+    /// The most entries a list may hold. A longer list is refused, not cut.
+    pub const MAXIMUM_MODELS: usize = 500;
+}

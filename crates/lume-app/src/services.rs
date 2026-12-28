@@ -497,7 +497,7 @@ pub fn models_bindings(
         .map_err(|_| CommandError::Persistence)
 }
 
-/// Sets the default OpenRouter model of an authorized project, or clears it with `null`. The identifier is checked
+/// Sets the default model of an authorized project, or clears it with `null`. The identifier is checked
 /// before the project is read. Every other binding of the project is kept by the repository in the same transaction.
 pub fn models_set_default(
     store: &Store,
@@ -507,7 +507,7 @@ pub fn models_set_default(
     let model = request
         .model_id()
         .map_err(|_| CommandError::InvalidInput)?
-        .map(lume_core::ai::bindings::openrouter_default)
+        .map(lume_core::ai::bindings::default_model)
         .transpose()
         .map_err(|_| CommandError::InvalidInput)?;
     authorized_workspace(store, blocked, &request.workspace)?;

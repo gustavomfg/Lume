@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::agent::AgentMode;
-use crate::ai::openrouter::validated_model_id;
+use crate::ai::local::ModelRoute;
 use crate::file_change::is_markdown;
 use crate::limits::agents::{MAXIMUM_AGENTS_PER_QUESTION, MAXIMUM_INSTRUCTION_BYTES};
 use crate::validation::ContractError;
@@ -288,10 +288,11 @@ pub fn validated_instruction(text: &str) -> Result<String, ContractError> {
     Ok(trimmed.to_string())
 }
 
-/// Checks a model of an agent. Empty or absent means the project's model; otherwise it must be a model identifier.
+/// Checks a model of an agent. Empty or absent means the project's model; otherwise it must be an OpenRouter identifier, or a
+/// local model written `preset@model`.
 pub fn validated_model(model: Option<&str>) -> Result<Option<String>, ContractError> {
     match model.map(str::trim).filter(|value| !value.is_empty()) {
         None => Ok(None),
-        Some(id) => validated_model_id(id).map(|id| Some(id.to_string())),
+        Some(id) => ModelRoute::parse(id).map(|route| Some(route.choice())),
     }
 }
