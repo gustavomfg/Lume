@@ -2864,3 +2864,9 @@ button {
   border-color: var(--bad);
   color: var(--bad);
 }
+
+.memory__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
