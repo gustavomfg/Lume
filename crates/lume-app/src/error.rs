@@ -79,6 +79,12 @@ pub enum CommandError {
     ModelsBusy,
     SuggestionNotAccepted,
     SuggestionWithoutFiles,
+    /// The model belongs to a local provider that is turned off. Nothing is read or sent.
+    LocalProviderOff,
+    /// The local server did not answer: it is not running, or it took too long.
+    LocalUnreachable,
+    /// The local server answered something that is not a model list, or a list over its caps.
+    LocalInvalid,
 }
 
 impl CommandError {
@@ -119,6 +125,9 @@ impl CommandError {
             Self::ModelsBusy => "models-busy",
             Self::SuggestionNotAccepted => "suggestion-not-accepted",
             Self::SuggestionWithoutFiles => "suggestion-without-files",
+            Self::LocalProviderOff => "local-provider-off",
+            Self::LocalUnreachable => "local-unreachable",
+            Self::LocalInvalid => "local-invalid",
         }
     }
 
@@ -189,6 +198,13 @@ impl CommandError {
             Self::SuggestionWithoutFiles => {
                 "A sugestão não indica arquivos do projeto que possam ser alterados. Nada foi enviado."
             }
+            Self::LocalProviderOff => {
+                "O provedor local deste modelo está desligado em Ajustes. Nada foi enviado."
+            }
+            Self::LocalUnreachable => {
+                "O servidor local não respondeu. Abra o programa neste computador e teste de novo."
+            }
+            Self::LocalInvalid => "O servidor local respondeu algo que não é uma lista de modelos.",
         }
     }
 }

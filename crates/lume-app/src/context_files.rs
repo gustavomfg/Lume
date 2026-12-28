@@ -23,6 +23,7 @@ use lume_core::ai::context::{
     self, ContextFile, Exclusion, ProjectFile, TreeEntry, is_sendable_path,
 };
 use lume_core::ai::gitignore::IgnoreRules;
+use lume_core::ai::local::Destination;
 use lume_core::file_change::check_relative_path;
 use lume_core::limits::provider_context::{
     DEFAULT_MODEL_CONTEXT_TOKENS, MAXIMUM_FILE_BYTES, MAXIMUM_IGNORE_FILE_BYTES,
@@ -199,6 +200,8 @@ pub struct ContextTree {
     /// Whether the choice is the person's, not the automatic one.
     pub custom: bool,
     pub plan: ContextPlan,
+    /// Where a question of these agents goes, which the window names.
+    pub destination: Destination,
 }
 
 /// What one call carries.
@@ -428,6 +431,7 @@ fn tree_of(store: &Store, workspace: &str, sizing: Sizing) -> Result<ContextTree
         entries: walk.entries,
         truncated: walk.truncated,
         plan,
+        destination: Destination::default(),
     })
 }
 

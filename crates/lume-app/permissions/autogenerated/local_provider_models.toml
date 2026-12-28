@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-local-provider-models"
+description = "Enables the local_provider_models command without any pre-configured scope."
+commands.allow = ["local_provider_models"]
+
+[[permission]]
+identifier = "deny-local-provider-models"
+description = "Denies the local_provider_models command without any pre-configured scope."
+commands.deny = ["local_provider_models"]

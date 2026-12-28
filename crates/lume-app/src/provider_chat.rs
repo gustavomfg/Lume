@@ -1,9 +1,10 @@
-//! The provider chat of the review panel: a question about the project, answered by the OpenRouter provider as a stream.
+//! The provider chat of the review panel: a question about the project, answered as a stream by OpenRouter or by a local
+//! provider of this machine.
 //!
 //! The chat is off by default. `PROVIDER_CHAT_ENABLED` is `false`, and while it is, a question is refused before any file
 //! is read and before any connection is made. The owner turns it on after reviewing this beta. A question passes these
 //! checks in order, and only then the project is read and the provider is called: the switch, the question's size, an
-//! authorized project, the project's consent, a default OpenRouter model, and a saved key.
+//! authorized project, a model, and, when the model is OpenRouter's, the project's consent and a saved key.
 //!
 //! The chat is read-only. It reads the files it sends, it never runs a command, and it never writes to the project. The
 //! answer is kept only when the user saves it, through `ai_save_assistant`.
@@ -17,9 +18,9 @@ use crate::suggestion_analysis::FindingsReport;
 use lume_core::agent::AgentMode;
 use lume_core::agents::{ChangeRule, change_rule, check_change};
 use lume_core::ai::ProviderSource;
-use lume_core::ai::bindings::OPENROUTER_PROVIDER_ID;
+use lume_core::ai::local::ModelRoute;
 use lume_core::ai::network::{AddressResolver, Approval};
-use lume_core::ai::openrouter::{ChatFailure, ChatMessage, Role, chat_body, validated_model_id};
+use lume_core::ai::openrouter::{ChatFailure, ChatMessage, Role, chat_body};
 use lume_core::limits::provider_chat::MAXIMUM_QUESTION_CHARACTERS;
 use lume_db::store::Store;
 use lume_secrets::SecretString;
@@ -28,7 +29,7 @@ use serde::{Deserialize, Serialize};
 use crate::credentials::OPENROUTER_REFERENCE;
 use crate::error::CommandError;
 use crate::provider_transport::{Limits, stream_chat, verify_target};
-use crate::{consent, services};
+use crate::{consent, local_provider, services};
 
 /// The switch of the provider chat when the person has not changed it: on. The owner reviewed the beta with a real key;
 /// Ajustes can turn it off, and the choice is kept under [`CHAT_ENABLED_KEY`]. See `docs/provider-chat.md`.
@@ -120,13 +121,47 @@ impl ChatRequest {
 }
 
 /// A question that passed the checks that need no network. The key is named by its reference; the key itself is read in
-/// the main process, when the call starts.
+/// the main process, when the call starts. A question for a local model has no key.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Prepared {
     pub workspace: String,
     pub question: String,
-    pub model_id: String,
-    pub key_reference: String,
+    pub route: ModelRoute,
+    pub key_reference: Option<String>,
+}
+
+/// Whether a question with these models needs the project's consent. It does when any of them leaves this machine. A
+/// question that only local models answer sends nothing out, so it needs none; and one with no usable model at all is asked
+/// for the consent first, unless the reason is a local provider that is off.
+fn needs_consent(routes: &[&Result<ModelRoute, CommandError>]) -> bool {
+    let is_local = |route: &Result<ModelRoute, CommandError>| match route {
+        Ok(route) => route.preset().is_some(),
+        Err(error) => *error == CommandError::LocalProviderOff,
+    };
+    any_remote(routes) || !routes.iter().any(|route| is_local(route))
+}
+
+fn any_remote(routes: &[&Result<ModelRoute, CommandError>]) -> bool {
+    routes
+        .iter()
+        .any(|route| matches!(route, Ok(route) if route.preset().is_none()))
+}
+
+/// The reference of the OpenRouter key, when a model needs it. A question for local models never reads it.
+fn key_reference_for(
+    store: &Store,
+    routes: &[&Result<ModelRoute, CommandError>],
+) -> Result<Option<String>, CommandError> {
+    if !any_remote(routes) {
+        return Ok(None);
+    }
+    store
+        .settings()
+        .value(OPENROUTER_REFERENCE)
+        .map_err(|_| CommandError::Persistence)?
+        .filter(|reference| !reference.is_empty())
+        .map(Some)
+        .ok_or(CommandError::KeyNotConfigured)
 }
 
 /// Runs the checks of a question, in order, and reads nothing from the project. `enabled` is the switch: the command
@@ -147,34 +182,30 @@ pub fn prepare(
         return Err(CommandError::InvalidInput);
     }
     services::authorized_workspace(store, blocked, &request.workspace)?;
-    if !consent::is_granted(store, &request.workspace)? {
+    let route = model_of(store, &request.workspace, agent_model);
+    if needs_consent(&[&route]) && !consent::is_granted(store, &request.workspace)? {
         return Err(CommandError::ConsentRequired);
     }
-    let model_id = model_of(store, &request.workspace, agent_model)?;
-    let key_reference = store
-        .settings()
-        .value(OPENROUTER_REFERENCE)
-        .map_err(|_| CommandError::Persistence)?
-        .filter(|reference| !reference.is_empty())
-        .ok_or(CommandError::KeyNotConfigured)?;
+    let key_reference = key_reference_for(store, &[&route])?;
+    let route = route?;
     Ok(Prepared {
         workspace: request.workspace,
         question,
-        model_id,
+        route,
         key_reference,
     })
 }
 
 /// A question that passed the checks that need no network, with the model of each of its agents. The checks of the
-/// question (the switch, the question's size, the agents, an authorized project, the project's consent and a saved key)
-/// hold for every agent: a project without consent refuses the whole question. The model is each agent's own: an agent
+/// question (the switch, the question's size, the agents, an authorized project, and, when any agent uses OpenRouter, the
+/// project's consent and a saved key) hold for every agent: a project without consent refuses the whole question. The model is each agent's own: an agent
 /// without a model fails alone, unless no agent has one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PreparedAgents {
     pub workspace: String,
     pub question: String,
-    pub key_reference: String,
-    pub agents: Vec<(AgentMode, Result<String, CommandError>)>,
+    pub key_reference: Option<String>,
+    pub agents: Vec<(AgentMode, Result<ModelRoute, CommandError>)>,
 }
 
 /// Runs the checks of a question with one or more agents, in the order of [`prepare`], and reads nothing from the project.
@@ -194,9 +225,6 @@ pub fn prepare_agents(
         return Err(CommandError::InvalidInput);
     }
     services::authorized_workspace(store, blocked, &request.workspace)?;
-    if !consent::is_granted(store, &request.workspace)? {
-        return Err(CommandError::ConsentRequired);
-    }
     let agents: Vec<_> = chosen
         .into_iter()
         .map(|mode| {
@@ -208,6 +236,10 @@ pub fn prepare_agents(
             (mode, model)
         })
         .collect();
+    let routes: Vec<_> = agents.iter().map(|(_, route)| route).collect();
+    if needs_consent(&routes) && !consent::is_granted(store, &request.workspace)? {
+        return Err(CommandError::ConsentRequired);
+    }
     if let Some(Err(first)) = agents
         .iter()
         .all(|(_, model)| model.is_err())
@@ -215,12 +247,7 @@ pub fn prepare_agents(
     {
         return Err(first);
     }
-    let key_reference = store
-        .settings()
-        .value(OPENROUTER_REFERENCE)
-        .map_err(|_| CommandError::Persistence)?
-        .filter(|reference| !reference.is_empty())
-        .ok_or(CommandError::KeyNotConfigured)?;
+    let key_reference = key_reference_for(store, &routes)?;
     Ok(PreparedAgents {
         workspace: request.workspace,
         question,
@@ -229,26 +256,29 @@ pub fn prepare_agents(
     })
 }
 
-/// The model one agent answers with: its own, or the project's default OpenRouter model. A question with several agents
-/// resolves each one's model; an agent with no model to use fails alone.
+/// The model one agent answers with: its own, or the project's default. A question with several agents resolves each one's
+/// model; an agent with no model to use, or whose local provider is off, fails alone.
 pub fn model_of(
     store: &Store,
     workspace: &str,
     agent_model: Option<&str>,
-) -> Result<String, CommandError> {
-    let model_id = match agent_model {
-        Some(model) => model.to_string(),
+) -> Result<ModelRoute, CommandError> {
+    let route = match agent_model {
+        Some(model) => ModelRoute::parse(model).ok(),
         None => store
             .workspace_model_bindings()
             .get(workspace)
             .map_err(|_| CommandError::Persistence)?
             .and_then(|bindings| bindings.default_binding)
-            .filter(|model| model.provider_id == OPENROUTER_PROVIDER_ID)
-            .map(|model| model.model_id)
-            .ok_or(CommandError::ModelNotSet)?,
-    };
-    validated_model_id(&model_id).map_err(|_| CommandError::ModelNotSet)?;
-    Ok(model_id)
+            .and_then(|model| ModelRoute::from_reference(&model)),
+    }
+    .ok_or(CommandError::ModelNotSet)?;
+    match route.preset() {
+        Some(preset) if !local_provider::is_enabled(store, preset)? => {
+            Err(CommandError::LocalProviderOff)
+        }
+        _ => Ok(route),
+    }
 }
 
 /// The rules of the chat that follow the agent's instruction. They belong to the shell: an instruction can change the tone of an
@@ -460,7 +490,8 @@ pub struct ChatRun {
     pub resolver: Arc<dyn AddressResolver + Send + Sync>,
     pub source: ProviderSource,
     pub url: String,
-    pub key: SecretString,
+    /// The OpenRouter key. A call to a local source has none, and [`run_chat`] drops one that is given.
+    pub key: Option<SecretString>,
     pub body: String,
     pub limits: Limits,
 }
@@ -491,6 +522,7 @@ pub async fn run_chat(run: ChatRun, on_event: &mut (dyn FnMut(ChatEvent) + Send)
         body,
         limits,
     } = run;
+    let key = key.filter(|_| source == ProviderSource::Remote);
     let checked = tauri::async_runtime::spawn_blocking(move || {
         verify_target(&approvals, resolver.as_ref(), &url, source)
     })
@@ -515,12 +547,18 @@ pub async fn run_chat(run: ChatRun, on_event: &mut (dyn FnMut(ChatEvent) + Send)
     let mut outcome = Ok(());
     for attempt in 0..=AUTOMATIC_RETRIES {
         let mut arrived = false;
-        outcome = stream_chat(&target, &key, body.clone(), &limits, &mut |text: &str| {
-            arrived = true;
-            on_event(ChatEvent::Delta {
-                text: text.to_string(),
-            })
-        })
+        outcome = stream_chat(
+            &target,
+            key.as_ref(),
+            body.clone(),
+            &limits,
+            &mut |text: &str| {
+                arrived = true;
+                on_event(ChatEvent::Delta {
+                    text: text.to_string(),
+                })
+            },
+        )
         .await;
         match outcome {
             Err(failure) if !arrived && attempt < AUTOMATIC_RETRIES && is_passing(failure) => {}

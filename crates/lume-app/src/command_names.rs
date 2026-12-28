@@ -50,6 +50,9 @@ pub const AGENTS_SET: &str = "agents_set";
 pub const AGENTS_RESTORE: &str = "agents_restore";
 pub const VAULT_STATUS: &str = "vault_status";
 pub const VAULT_RESET: &str = "vault_reset";
+pub const LOCAL_PROVIDERS_LIST: &str = "local_providers_list";
+pub const LOCAL_PROVIDER_SET_ENABLED: &str = "local_provider_set_enabled";
+pub const LOCAL_PROVIDER_MODELS: &str = "local_provider_models";
 
 pub const ALL: &[&str] = &[
     SETTINGS_GET,
@@ -100,4 +103,7 @@ pub const ALL: &[&str] = &[
     AGENTS_RESTORE,
     VAULT_STATUS,
     VAULT_RESET,
+    LOCAL_PROVIDERS_LIST,
+    LOCAL_PROVIDER_SET_ENABLED,
+    LOCAL_PROVIDER_MODELS,
 ];

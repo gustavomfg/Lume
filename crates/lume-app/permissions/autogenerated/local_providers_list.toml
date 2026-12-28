@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-local-providers-list"
+description = "Enables the local_providers_list command without any pre-configured scope."
+commands.allow = ["local_providers_list"]
+
+[[permission]]
+identifier = "deny-local-providers-list"
+description = "Denies the local_providers_list command without any pre-configured scope."
+commands.deny = ["local_providers_list"]
